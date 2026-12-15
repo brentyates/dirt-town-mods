@@ -214,16 +214,20 @@ label('P S',-.29,1.89,6.176,.37,.119,H,1)
 for s in [-1,1]:
     x=-.29+s*.759
     plate(x,[(5.86,1.08),(6.12,1.10),(6.21,2.15),(6.05,2.24),(5.89,2.13)],.107,G)
-# Folded cheek panels, low belly, tow shoe and swept bail.
+# A high, flat push cushion carries the compressive load with the bail parked.
 plate(0,[(4.69,.90),(5.74,.885),(6.22,.97),(6.21,1.19),(4.65,1.18)],3.24,Y,.024)
-plate(0,[(6.08,1.00),(6.45,.67),(6.65,.72),(6.42,1.28),(6.19,1.43)],.86,M,.023)
-plate(0,[(6.46,.68),(6.66,.71),(6.46,1.31),(6.32,1.29)],.958,Y,.015)
+plate(0,[(5.97,.985),(6.41,1.044),(6.64,1.08),(6.64,1.34),(6.26,1.41),(6.11,1.38)],.88,M,.019)
+box(0,1.215,6.618,.98,.39,.089,Y,.016)
+box(0,1.215,6.665,.92,.35,.07,F,.012)
 for s in [-1,1]:
-    x=s*.51
-    plate(x,[(6.01,1.06),(6.06,.95),(6.48,.77),(6.33,1.36),(6.20,1.48)],.113,Y)
-    hub(x,1.219,6.194,.108,.164,W)
-    hub(s*.604,1.219,6.194,.06,.048,G,8)
-    tube([(s*.613,1.219,6.194),(s*.62,.77,6.65),(s*.47,.73,6.83),(0,.73,6.83)],.052,F)
+    # Pin clevis, hoist cylinder base and short gusset, clear of the headlamps.
+    plate(s*.54,[(6.0,1.00),(6.39,1.11),(6.36,1.335),(6.27,1.422),(6.05,1.36)],.118,Y,.014)
+    hub(s*.55,1.30,6.25,.086,.224,W)
+    plate(s*.755,[(6.08,.99),(6.455,.99),(6.479,1.078),(6.18,1.177)],.12,M,.014)
+    hub(s*.785,1.045,6.42,.065,.21,Y)
+    hub(s*.908,1.045,6.42,.033,.043,G,10)
+    for h in (1.112,1.318):
+        disk(s*.39,h,6.696,.021,.011,K,8)
     # shaped mudguards
     arch(s*1.2,.985,3.63,1.055,1.12,18,160,.929,K,9)
     arch(s*1.66,.985,3.63,1.035,1.125,25,160,.038,F,9)
@@ -440,15 +444,46 @@ for s in [-1,1]:
     box(s*1.211,1.762,-6.08,.57,.176,.131,K,.024)
     for xi in [-.119,.119]:disk(s*1.211+xi,1.77,-6.156,.064,.044,R,10)
     box(s*1.219,1.588,-6.061,.604,.077,.073,Y)
-    plate(s*.332,[(-6.028,.98),(-6.472,.779),(-6.651,.976),(-6.586,1.424),(-6.219,1.379)],.128,Y)
+    # Rear-frame vertices receive the legacy +0.78 m axle correction in part().
+    plate(s*.332,[(-6.028,.98),(-6.30,.825),(-7.31,1.025),(-7.31,1.365),(-6.219,1.379)],.128,Y,.014)
 post(-.547,-4.768,2.48,2.86,.108,K)
 post(-.547,-4.768,2.86,3.131,.062,F)
 rod((-.547,3.114,-4.768),(-.547,3.246,-4.855),.062,K)
 for j in range(11):box(0,1.291+j*.078,-6.4+.012*j,1.303,.022,.074,G)
-plate(0,[(-6.306,.86),(-6.49,.716),(-6.741,.899),(-6.71,1.389),(-6.532,1.449)],1.104,Y,.023)
-box(0,1.124,-6.742,.94,.413,.075,F,.022)
-
+# Rear thrust face at z=-6.59. The short upright tooth opens toward the sky.
+box(0,1.19,-7.263,1.02,.39,.104,Y,.014)
+box(0,1.19,-7.334,.96,.36,.072,F,.012)
+box(0,1.302,-6.829,.47,.126,.826,W,.014)
+plate(0,[(-7.26,1.34),(-7.222,1.85),(-7.17,1.91),(-7.070,1.91),
+         (-7.070,1.407),(-6.765,1.35),(-6.666,1.236),(-7.243,1.212)],.258,Y,.013)
+for s in (-1,1):
+    plate(s*.152,[(-7.23,1.29),(-7.205,1.70),(-7.12,1.40),(-6.90,1.29)],.05,M,.008)
+    hub(s*.196,1.324,-7.137,.048,.076,F,10)
 part('rear_frame',(0,.985,-4.37))
+
+# Native +X hinge. The mesh and zero joint pose are both fully stowed.
+# Both cylinder caps stay on the tractor. The rod eyes rotate with the U.
+pivot=(0,1.30,6.25)
+def along_bail(radius):
+    return pivot[1]+radius*sin(rad(72)),pivot[2]+radius*cos(rad(72))
+end_y,end_z=along_bail(1.13)
+eye_y,eye_z=along_bail(.48)
+for s in (-1,1):
+    x=s*.67
+    hub(x,1.30,6.25,.107,.122,F,14)
+    hub(s*.749,1.30,6.25,.064,.052,A,10)
+    rod((x,1.30,6.25),(x,end_y,end_z),.068,F,10)
+    rod((x,*along_bail(.12)),(x,*along_bail(.41)),.077,M,10)
+    hub(s*.742,eye_y,eye_z,.072,.254,Y,12)
+    hub(s*.88,eye_y,eye_z,.032,.042,G,10)
+    hub(x,end_y,end_z,.086,.126,F,12)
+    hub(s*.599,end_y,end_z,.073,.096,M,12)
+hub(0,end_y,end_z,.061,1.35,F,16)
+hub(0,end_y,end_z,.065,.45,G,16)
+part('bail',pivot)
+origins=[Vector(struct.unpack_from('<3f',b,36)) for b in parts]
+for s,tag in [(1,'l'),(-1,'r')]:
+    ram('bail_'+tag,0,22,(s*.812,1.045,6.42),(s*.812,eye_y,eye_z),.399,.393,.047)
 with (out/'prairie.mesh').open('wb') as f:
     f.write(struct.pack('<4s5I',b'DIGM',2,len(parts),len(ranges),len(verts),len(idx)))
     f.write(b''.join(parts+ranges+verts))
@@ -467,7 +502,7 @@ paint={
 }
 data=bytearray((dst/'prairie.mesh').read_bytes())
 magic,version,n,r,v,ni=struct.unpack_from('<4s5I',data)
-assert (magic,version,n)==(b'DIGM',2,22)
+assert (magic,version,n)==(b'DIGM',2,27)
 off=24+64*n+20*r
 assert len(data)==off+v*28+ni*4
 hits=Counter()

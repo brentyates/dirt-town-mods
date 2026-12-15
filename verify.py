@@ -4,6 +4,7 @@ from pathlib import Path
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 import tomllib
 from zipfile import ZipFile
@@ -80,6 +81,7 @@ def main():
                 test('both.lua','G14',TESTS/'baseline/g14_v2.luau',controller)
                 test('grader.lua',controller)
             else:
+                subprocess.run([sys.executable, TESTS/'bail.py', folder],check=True)
                 controller = folder/'grade.luau'
                 test('both.lua','PS14',TESTS/'baseline/ps14_v8.luau',controller)
                 test('scraper.lua',controller)

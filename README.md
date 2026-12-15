@@ -23,12 +23,16 @@ The verification command rebuilds the releases, unpacks each ZIP into a temporar
 | ZIP in `dist/` | Contents |
 | --- | --- |
 | Prairie-Line-G14-v3-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
-| Prairie-PS14-v10-Mac | Scraper with native grade hold and manual ejector |
-| Prairie-PS14-v10-Fill-Test-Mac | Alternative PS14 with [experimental auto-eject](docs/PS14-v10-Fill-Test.md) |
+| Prairie-PS14-v11-Mac | Scraper with [hydraulic bail](docs/PS14-push-pull.md), native grade hold and manual ejector |
+| Prairie-PS14-v11-Fill-Test-Mac | Alternative PS14 with [experimental auto-eject](docs/PS14-v11-Fill-Test.md) |
 | Dirt-Town-Road-Kit | Offline road planner and two gauges |
 | Shift-Change-Mac | Seven portable signs in three packs |
 
 Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Install only one PS14 variant. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
+
+### PS14 v11
+
+The new bail starts raised. Hold **J** to lower or **K** to raise. It uses the existing pump. Open the [scraper viewer](docs/PS14-Viewer.html) locally and choose **Push-pull** to see the two machines meet. [Pairing and upgrade notes](docs/PS14-push-pull.md) cover the experimental catch and chain alternative. Back up before testing a save from an earlier version.
 
 ## Working between Mac and cloud
 

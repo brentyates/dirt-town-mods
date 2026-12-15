@@ -1,12 +1,14 @@
-# Prairie Cut PS14 v10 · Auto-eject test for Mac
+# Prairie Cut PS14 v11 · Auto-eject test for Mac
 
 This build tests a possible native ground reading. It has passed simulated tests only. It works through the existing ejector ram and never creates fill material. The operator controls the apron. One centre sample cannot detect every rut or the amount of material in the bowl. An empty ejector can still move. A partly open bowl can spill even with the ejector stopped.
 
 ## Install on a test site
 
 1. Quit Dirt Town. Back up your profile. Move the previous `sc_prairie` folder outside the active mods folder. Keep it for rollback.
-2. Unzip the v10 archive and put its `sc_prairie` folder in the same place. Check that `mods/sc_prairie/mod.toml` is present, with no extra folder around it. Look for **Prairie Cut - PS14 v10 Fill Test** on the Mods page. Use a separate solo site. No extra mod or loader is needed to try this.
+2. Unzip the v11 archive and put its `sc_prairie` folder in the same place. Check that `mods/sc_prairie/mod.toml` is present, with no extra folder around it. Look for **Prairie Cut - PS14 v11 Fill Test** on the Mods page. Use a separate solo site. No extra mod or loader is needed to try this.
 3. Choose a level stick group with zero offset on ground already at the target. Plan a straight pass from that patch across a broad, gently edged hollow about 10–12 cm deep and back onto finished ground. A sharp step above 15 cm can trip the sensor check. Start with the bowl empty so you can watch the ejector without dropping a load.
+
+Leave the bail raised and run this test solo. Test two-machine contact separately.
 
 ## One pass
 
@@ -28,7 +30,7 @@ After a test, quit and use Finder's **Shift-Command-G** to open `~/Library/Appli
 | height convention or reference patch uncertain | The two samples failed the flat-ground check. Confirm that the reference patch is at the selected grade. |
 | height jump | A reading changed too fast or exceeded the test range. |
 
-To restore manual ejection, quit, move v10 outside mods and use the standard v10 folder. Don't enable both copies together.
+To restore manual ejection, quit, move v11 outside mods and use the standard v11 folder. Don't enable both copies together.
 
 ## Evidence and limits
 

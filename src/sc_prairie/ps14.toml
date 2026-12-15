@@ -7,14 +7,15 @@ step = "grade.luau"
 [[body]]
 name = "tractor"
 part = "tractor"
-mass = 14600
-center_of_mass = [0,1.22,3.73]
+mass = 14420
+center_of_mass = [0,1.212,3.696]
 inertia_box = [1.42,1.33,1.98]
 hull = true
 shape = [
  { box = [0.62, 0.36, 1.79], at = [0, 1.25, 4.03] },
  { box = [1.596, 0.117, 0.753], at = [0, 1.046, 5.455] },
- { box = [0.42, 0.179, 0.17], at = [0, 0.918, 6.42] },
+ # Flat, fixed push cushion. The previous low tow shoe is gone.
+ { box = [0.48, 0.195, 0.246], at = [0, 1.215, 6.454] },
  { box = [0.842, 0.48, 0.807], at = [-0.29, 1.685, 5.254] },
  { box = [0.73, 0.25, 0.82], at = [-0.81, 2.372, 3.83] },
  { box = [0.66, 0.77, 1.0], at = [1.005, 2.964, 4.292] },
@@ -101,7 +102,32 @@ inertia_box = [1.48,0.9,1.49]
 shape = [
  { box = [1.79, 0.199, 0.093], at = [0, 1.35, -3.151] },
  { box = [0.699, 0.723, 1.148], at = [0, 1.615, -4.423] },
- { box = [0.504, 0.226, 0.166], at = [0, 1.105, -5.747] }
+ # Thrust face, supporting beam and open-topped catch. Keep the slot open.
+ { box = [0.51, 0.195, 0.098], at = [0, 1.19, -6.492] },
+ { box = [0.395, 0.188, 0.412], at = [0, 1.155, -5.982] },
+ { box = [0.132, 0.2835, 0.075], at = [0, 1.6265, -6.365] }
+]
+
+# Separate body in its raised pose. The first box is the load-bearing crossbar.
+[[body]]
+name = "bail"
+part = "bail"
+origin = [0,1.30,6.25]
+mass = 180
+center_of_mass = [0,1.915,6.45]
+inertia_box = [0.728,0.597,0.242]
+shape = [
+ { box = [0.67, 0.065, 0.065], at = [0, 2.374694, 6.599189] },
+ { box = [0.065, 0.107, 0.088], at = [0.67, 1.461680, 6.302533] },
+ { box = [0.065, 0.107, 0.088], at = [0.67, 1.661401, 6.367426] },
+ { box = [0.065, 0.107, 0.088], at = [0.67, 1.861123, 6.432320] },
+ { box = [0.065, 0.107, 0.088], at = [0.67, 2.060845, 6.497214] },
+ { box = [0.065, 0.107, 0.088], at = [0.67, 2.260567, 6.562107] },
+ { box = [0.065, 0.107, 0.088], at = [-0.67, 1.461680, 6.302533] },
+ { box = [0.065, 0.107, 0.088], at = [-0.67, 1.661401, 6.367426] },
+ { box = [0.065, 0.107, 0.088], at = [-0.67, 1.861123, 6.432320] },
+ { box = [0.065, 0.107, 0.088], at = [-0.67, 2.060845, 6.497214] },
+ { box = [0.065, 0.107, 0.088], at = [-0.67, 2.260567, 6.562107] }
 ]
 
 [[joint]]
@@ -157,6 +183,18 @@ at = [0,0.985,-4.37]
 axis = [1,0,0]
 min_deg = -0.1
 max_deg = 0.1
+
+# Append to preserve the earlier joint order. Zero is the parked position.
+[[joint]]
+name = "bail_pin"
+kind = "hinge"
+parent = "tractor"
+child = "bail"
+at = [0,1.30,6.25]
+axis = [1,0,0]
+min_deg = 0
+max_deg = 61
+start_deg = 0
 
 [[seat]]
 name = "cab"
@@ -220,6 +258,14 @@ ends = ["retract ejector","extend ejector"]
 key = "X / Z"
 pad = "LB + RS x"
 
+[[control]]
+name = "bail_lift"
+kind = "axis"
+label = "Lower / raise push-pull bail"
+ends = ["raise bail","lower bail"]
+key = "J / K"
+pad = "LB + d-pad down / LB + d-pad up"
+
 [[steer]]
 name = "articulate"
 joint = "hitch_pin.steering"
@@ -272,6 +318,15 @@ relief = 345000
 name = "rear_hold"
 joint = "rear_mount"
 rate_deg = 1.0
+
+# One circuit runs both cylinders. Releasing the lever holds the hinge.
+[[ram]]
+name = "bail_hoist"
+joint = "bail_pin"
+pump = "hydraulics"
+ask = "bail_lift.value"
+rate_deg = 22
+relief = 41500
 
 # Dirt Town owns the grade hotkey, target selection and engagement.
 [[grade_hold]]
@@ -327,7 +382,12 @@ differential_ratio = 19
 [[recovery]]
 body = "rear_frame"
 side = "rear"
-at = [0,1.1,-5.95]
+at = [0.54,1.18,-6.54]
+
+[[recovery]]
+body = "tractor"
+side = "front"
+at = [0.54,1.18,6.64]
 
 [[engine_voice]]
 name = "engine_note"
@@ -346,5 +406,6 @@ frames = [
  { body = "tractor", at = [0,0,0] },
  { body = "bridge", at = [0,1.63,2.30] },
  { body = "bowl", at = [0,0.48,0] },
- { body = "apron", at = [0,1.75,-1.62] }
+ { body = "apron", at = [0,1.75,-1.62] },
+ { body = "bail", at = [0,1.30,6.25] }
 ]

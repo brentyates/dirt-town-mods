@@ -50,3 +50,15 @@ frame = 1
 up = "y"
 barrel = "steer_r_barrel"
 rod = "steer_r_rod"
+
+[[pinned_ram]]
+frame = 0
+up = "x"
+barrel = "bail_l_barrel"
+rod = "bail_l_rod"
+
+[[pinned_ram]]
+frame = 0
+up = "x"
+barrel = "bail_r_barrel"
+rod = "bail_r_rod"
