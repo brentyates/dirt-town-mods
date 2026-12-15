@@ -2,6 +2,8 @@
 
 The scraper can ease the bowl upward briefly when a heavy cut slows it down. It returns toward the grade you selected as the resistance falls. The valve uses the existing pump. The operator still controls travel, the apron and the ejector.
 
+**Mac field result, 15 December 2026.** [Seven Flower Hill passes](engineering.md#ps14-v13-loading-and-spreading) armed the assist. None triggered relief. If speed falls away, lift manually. Raising the grade offset by the full 6 cm did not free a buried knife in the stall test. Hold forward through engagement. Coasting into AUTO left the scraper in ordinary grade hold.
+
 ## First pass
 
 Use a fresh single-player site and a new PS14. Choose a straight approach on firm ground and a shallow bank where the selected grade will take a bite. Leave the bail raised for this test.

@@ -1,6 +1,6 @@
 # Prairie Cut PS14 v13 · Auto-eject on Mac
 
-The PS14 includes both manual and automatic ejection. Auto-eject checks the ground reading at the start of a pass. This has only been verified in simulation. It works through the existing ejector ram and never creates fill material. The operator controls the apron. One centre sample cannot detect every rut or the amount of material in the bowl. An empty ejector can still move. A partly open bowl can spill even with the ejector stopped.
+The PS14 includes both manual and automatic ejection. Auto-eject checks the ground reading at the start of a pass. Automatic feed has only succeeded in simulation. On [Flower Hill](engineering.md#ps14-v13-loading-and-spreading) all three stationary checks on worked ground fell back to manual ejection. A flat reference test remains open. It works through the existing ejector ram and never creates fill material. The operator controls the apron. One centre sample cannot detect every rut or the amount of material in the bowl. An empty ejector can still move. A partly open bowl can spill even with the ejector stopped.
 
 ## Install on a test site
 

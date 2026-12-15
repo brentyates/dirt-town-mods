@@ -16,7 +16,7 @@ python3 build.py
 python3 verify.py
 ```
 
-The verification command rebuilds the releases, unpacks each ZIP into a temporary directory, checks the models and configuration, and runs offline controller simulations. Set `LUA` to a specific interpreter if needed. The [Flower Hill test](docs/engineering.md#flower-hill-drive-on-mac) covered PS14 driving and save reloading. The G14 drive, terrain readings and PS14 load assist still need in-game testing.
+The verification command rebuilds the releases, unpacks each ZIP into a temporary directory, checks the models and configuration, and runs offline controller simulations. Set `LUA` to a specific interpreter if needed. The [Flower Hill test](docs/engineering.md#flower-hill-drive-on-mac) covered PS14 driving, grade control, loading and discharge. The G14 still needs a drive.
 
 ## What to install
 
@@ -29,7 +29,7 @@ Quit Dirt Town, back up your profile, and move previous copies of the same mods 
 
 ### PS14 v13
 
-To try [intelligent loading](docs/PS14-loading.md), fully open the apron, retract the ejector, drive forward and engage AUTO while rolling. Look for **Load assist ready**. The scraper can ease a hard cut by up to 6 cm. Start AUTO with the apron closed for a finishing pass. Use the stopped, raised-edge start for [auto-eject](docs/PS14-auto-eject.md). Manual bowl lift releases AUTO.
+To try [intelligent loading](docs/PS14-loading.md), fully open the apron, retract the ejector, drive forward and engage AUTO while rolling. Look for **Load assist ready**. The controller allows up to 6 cm of relief. In seven live runs it never requested lift, even during a stall. Use manual lift if the scraper bogs down. Start AUTO with the apron closed for a finishing pass. Use the stopped, raised-edge start for [auto-eject](docs/PS14-auto-eject.md). Manual bowl lift releases AUTO.
 
 The bail starts raised. For manual ejection, use **X** to extend and **Z** to retract. Engage AUTO with the apron closed to grade without automatic ejection. Hold **J** to lower or **K** to raise. It uses the existing pump. Open the [scraper viewer](docs/PS14-Viewer.html) locally and choose **Push-pull** to see the two machines meet. [Pairing and upgrade notes](docs/PS14-push-pull.md) cover the rear catch and chain alternative. Back up before testing a save from an earlier version.
 

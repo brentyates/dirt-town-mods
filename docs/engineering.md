@@ -54,18 +54,42 @@ The test uses synthetic drive demand above 90%, resistance above 70% of rimpull 
 | Peak edge height above target | 0 mm | 36.1 mm |
 | Geometric volume swept | 1.83 m³ | 2.16 m³ |
 
-At all three tick rates the model reduced time near a stop, left a shallower cut in the hard section and returned within 3.1 mm at the end. Returning to grade later still leaves material behind on the earlier section. Swept volume ignores material loss, fill capacity, changes in traction and added mass. Drive demand is a proxy derived from assumed resistance. No native wheel-slip signal was established. The rolling start makes this a field trial. Check the native cut force units, timing, drive load and thresholds on a fresh solo site before relying on it. The rolling load assist still needs an in-game cut. Offline tests also cover missed sensor reads, handoff, the 60 mm limit and repeated AUTO engagements switching between loading and spreading.
+At all three tick rates the model reduced time near a stop, left a shallower cut in the hard section and returned within 3.1 mm at the end. Returning to grade later still leaves material behind on the earlier section. Swept volume ignores material loss, fill capacity, changes in traction and added mass. Drive demand is a proxy derived from assumed resistance. No native wheel-slip signal was established. The rolling start makes this a field trial. Check the native cut force units, timing, drive load and thresholds on a fresh solo site before relying on it. The [live cuts](#ps14-v13-loading-and-spreading) below did not reproduce the simulated relief. Offline tests also cover missed sensor reads, handoff, the 60 mm limit and repeated AUTO engagements switching between loading and spreading.
 
 ## Flower Hill drive on Mac
 
 On 15 December 2026, Steam build 27366926 loaded PS14 v13 and G14 v3 and listed both at the station. The existing tutorial save restored the seated operator in the PS14. The game kept the scraper in place but reset its joints to rest because the saved joint layout had changed. After a normal save and relaunch, all 15 machines loaded without another joint warning.
 
-The PS14 moved forward and backward, articulated under steering input and set its parking brake. After reloading, the apron opened and closed and the scraper drove and parked again. The G14 still needs a drive. Terrain measurements, grade hold under load and the PS14 rolling assist remain unverified in the game.
+The PS14 moved forward and backward, articulated under steering input and set its parking brake. After reloading, the apron opened and closed and the scraper drove and parked again. The G14 still needs a drive.
 
 For repeat tests on the configured Mac, read the local `Dirt Town Playtest/README.md` in Application Support. Refresh the launch bundle before starting Skydive. Check the tutorial job ticket and live key bindings each time. The test uses the normal player profile.
+
+### PS14 v13 loading and spreading
+
+A second session on 15 December 2026 ran for about 22 minutes on the existing Flower Hill tutorial. Two red road sticks 8.47 m apart marked 7.62 and 7.58 m on ground reading 7.68 m. The passes shared a lane beside the gravel pad. Excavation, spreading and wheel ruts changed the surface between runs. Offsets are relative to the stick line, not measured cut depths.
+
+**Load assist armed seven times and never lifted.** All 36 periodic samples reported zero requested rise. The controller emitted no first-lift event. Braking cancelled six passes. Manual lift released grade on the other. Coasting through engagement produced ordinary grade hold. The forward key must still be down when AUTO engages.
+
+| Offset | Live observation |
+| --- | --- |
+| −2 cm | Cut force reached 197,970 at 0.90 m/s. |
+| −14 cm | The lifted load included dirt, gravel and road mix. |
+| −28 cm | Stalled at full forward input. Four samples ranged from −0.04 to +0.07 m/s with cut force 215,135–258,076, pump load 100% and drive load 21–54%. |
+| +18 cm | Light pass. Manual lift released AUTO while moving. |
+| −18 cm | At 2.66 m/s the recorded bowl reference was 7.426 m, matching 7.606 m minus 0.180 m at that instant. |
+| −28 cm repeat | Crossed the reworked lane. One wheel lost contact in the captured frame. |
+| −40 cm | At 2.55 m/s the recorded bowl reference was 7.382 m against a 7.189 m target. One wheel was off the ground and another reported 0.891 slip. |
+
+During the stall the recorded bowl reference was 7.603 m against a 7.350 m target. Raising the offset by 6 cm and then another 12 cm left the requested edge below that reference. The machine advanced less than a centimetre across both attempts. Manual lift freed it. The 90% drive-load gate excluded every sampled stall point. Small negative speeds also reset the timer. Before tuning, test detection using sustained force, forward demand, near-zero progress and the actual edge error. Compare matched approaches on fresh ground. The G14 shares the grade controller but has no scraper relief gate.
+
+**Hauling and unloading.** Estimate retained material by transforming each diagnostic particle into the bowl frame using its recorded pose and counting centres within ±1.46 m across, 0.09–2.00 m above the lip and 0–2.85 m behind it. These counts approximate occupancy and do not measure tonnes, volume or rated capacity. On one run the count changed from 2,983 to 2,972 over a 14 m reverse haul, then to six after moving discharge and full retraction. An earlier stationary discharge left about 182 near the lip after backing off and retracting. Loads and ground differed. The ejector reached 2.50 m and returned to zero.
+
+**Automatic ejection.** Two stationary trials failed to settle on disturbed ground. At +20 cm offset, script bowl Y fell 230 mm while edge error changed by 150 mm. The 80 mm mismatch exceeded the 25 mm tolerance. The settled script Y was 7.368 m and the subsequent diagnostic bowl reference was 7.846 m, close to the 0.48 m configured origin difference. Check coordinate frames and sample timing on a flat reference patch before changing calibration. Check the G14 board reference separately. Manual ejection remained available.
+
+Manual raising and lowering both released grade. The closed-apron start kept ordinary grade hold. The final save retained both sticks, with the scraper parked, AUTO off and offset zero.
 
 ## PS14 v11 · moving bail and fixed push pads
 
 New and fully raised correspond to zero degrees. Positive rotation about the local X axis lowers the bail. The body, joint, pump consumer, control and mesh parts are appended so existing identifiers and joint order remain intact. The tractor gives 180 kg to the new bail body. Rated engine, drive and cutting systems are unchanged. The foremost fixed cushion bottom moved from 0.739 to 1.020 m in the neutral frame. Other parts of the machine sit lower. This number only describes the leading face.
 
-`tests/bail.py` reads the packaged mesh anchors and shape tables. It checks cylinder extension, stow, clearance throughout the swing and ten raised-bail push positions and first contact in ten straight-line pull positions. It assumes rigid wheels on level ground. It does not establish contact forces, retention over bumps, multiplayer stability or save compatibility. In-game results remain pending. The G14 has no corresponding coupling hardware. Its controller and clearance tests still run in the combined suite.
+`tests/bail.py` reads the packaged mesh anchors and shape tables. It checks cylinder extension, stow, clearance throughout the swing and ten raised-bail push positions and first contact in ten straight-line pull positions. It assumes rigid wheels on level ground. It does not establish contact forces, retention over bumps, multiplayer stability or save compatibility. A parked PS14 v13 cycled the bail down and back up on Flower Hill. Two-machine contact remains untested. The G14 has no corresponding coupling hardware. Its controller and clearance tests still run in the combined suite.
