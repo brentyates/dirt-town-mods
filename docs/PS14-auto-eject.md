@@ -34,6 +34,8 @@ For manual ejection, use **X** to extend or **Z** to retract. Either input cance
 
 ## Evidence and limits
 
+Static inspection of [Mac build 27366926](mac-scripting.md) points to clearance at the bowl body's position. Expect `ready clearance` on a flat reference patch. If the game reports elevation instead, record the start and settled values and check the game build before trying a loaded pass. The shape's lowest corner can move relative to the bowl origin as the machine pitches.
+
 The [mod loader's terrain documentation](https://github.com/veilednet/DirtTownModLoader/blob/main/docs/LUAU.md#the-terrain-table) describes the game's own body height query separately from the loader's wider terrain API. It doesn't establish the sample location or return convention for a Mac step script. The [community scraper](https://github.com/testfax/DirtTownCurrentMods/blob/master/Mods/scraper_627f/scraper_627f.luau) uses the grade error for bowl lift. The PS14 checks whether the extra body reading agrees with movement of the cutting edge. Successful calibration still doesn't guarantee the reading is directly under the lip on a slope.
 
 Auto-eject requests at most 35% of normal ejector speed. It starts after at least 0.14 seconds with 7 cm of estimated missing depth and stops below 3.5 cm. The feed estimate assumes a 1.25 m effective load height. The game determines actual material flow and settling.

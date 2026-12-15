@@ -86,6 +86,28 @@ for _,hz in ipairs({30,60,120})do
     write(mode,hz,'stroke m after 2 s hollow',motion)
  end
 end
+-- Native Mac height is clearance at the body position. Compare a co-located
+-- sample with one deliberately placed farther back on the design surface.
+local worstOffset=0
+for _,hz in ipairs({30,60,120}) do
+  for _,slope in ipairs({-.08,.08}) do
+    for _,behind in ipairs({0,.5,1}) do
+      calibrate('clearance',hz)
+      s.speed=.8
+      for i=1,hz*5 do
+        local x=i*dt*s.speed
+        s.target=23+slope*x
+        s.ground=23+slope*math.max(0,x-behind)
+        tick()
+      end
+      if behind<=.5 or slope<0 then assert(motion==0,'unexpected feed on finished grade') end
+      -- Characterize a known sensitivity without requiring future false feeds.
+      worstOffset=math.max(worstOffset,motion)
+    end
+  end
+end
+write('PS14 finished +/-8% grades, worst stroke with up to 1 m simulated offset (m)',worstOffset)
+
 local stops={
     brake=function()s.stop=1 end, halted=function()s.speed=0 end,fast=function()s.speed=2 end,
     reverse=function()s.speed=-.5 end,reverseInput=function()s.travel=-.9 end,gate=function()s.gate=14 end,

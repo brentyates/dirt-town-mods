@@ -44,7 +44,15 @@ def check_mod(base):
         for j in d['joint']:
             assert j['parent'] in bodies and j['child'] in bodies
         assert len(d['grade_hold'])==1
-        assert 'cut' in bodies[d['grade_hold'][0]['edge']['body']]
+        hold = d['grade_hold'][0]
+        assert hold['body'] in bodies
+        edge = hold['edge']
+        tool = bodies[edge['body']]
+        face = tool['cut']['face']
+        # Both vehicles intentionally put the body sample at the face centre.
+        assert tool['origin'] == face['at'], f"{base.name}: body sample moved off the cut face"
+        assert edge['width'] == face['width'] and edge['across'] == [1, 0, 0]
+        assert sum('face' in b.get('cut', {}) for b in bodies.values()) == 1
         rig = read(d['model']['rig'])
         for wheel in rig['road_wheel']:
             assert wheel['part'] in parts
@@ -83,6 +91,9 @@ def main():
                 test('both.lua','PS14',TESTS/'baseline/ps14_v8.luau',controller)
                 test('scraper.lua',controller)
                 test('fill.lua',controller)
+                ps = tomllib.loads((folder/'ps14.toml').read_text())
+                test('cut_load.lua', controller, str(sum(b['mass'] for b in ps['body'])),
+                     str(ps['engine'][0]['power']), str(ps['wheel_drive'][0]['rimpull']))
     assert seen == {'sc_prairie', 'sc_g14'}
     print('Both vehicle archives passed offline checks.')
 

@@ -112,3 +112,28 @@ for _,direction in ipairs({-1,1})do
     err=0;assert(tick(1/60)==0)
 end
 print(arg[1],'all profiles improved, invalid readings, reversal, deadband and manual handoff passed')
+
+-- Restrict actual motion downstream of the valve. The simulated pump gives
+-- the lift no flow for 0.5 s, then limited flow, then full authority again.
+local worstRecovery=0
+for _,hz in ipairs({30,60,120}) do
+    for _,direction in ipairs({-1,1}) do
+        init()
+        local start=height()
+        local dt=1/hz
+        for i=1,5*hz do
+            local t=i*dt
+            local target=start+direction*(t<=2 and .06 or -.04)
+            local flow=t<=.5 and 0 or (t<=2.5 and .25 or 1)
+            err=target-height()
+            local demand=tick(dt)
+            assert(held and math.abs(demand)<=1 and demand*err>=0)
+            q=q+sign*demand*(ps and 6 or 5)*flow*dt
+            if flow==0 then assert(height()==start) end
+            if t==2 then assert(math.abs(height()-target)<.035) end
+            if t>=4.5 then worstRecovery=math.max(worstRecovery,math.abs(height()-target)) end
+        end
+    end
+end
+assert(worstRecovery<=.0031)
+print(arg[1], 'flow interruption, limited lift and reversal, worst recovered error (m)',worstRecovery)

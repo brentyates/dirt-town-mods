@@ -82,6 +82,35 @@ for _,hz in ipairs({30,60,120})do
   end
 end
 print('grade runs',n)
+-- A turned edge sees both the climb and the crossfall of the road. Project
+-- the plane gradient along the actual horizontal direction of the blade.
+-- Exercise both width conventions until we have a live cross_error trace.
+local projected,worstEnd=0,0
+for _,hz in ipairs({30,60,120}) do
+  for _,angle in ipairs({-40,0,40}) do
+    for _,climb in ipairs({-.06,.06}) do
+      for _,span in ipairs({2.135,4.27}) do
+        reset();held=true;locked=true;j.turn=angle
+        local function measure()
+          local c,b=math.rad(j.turn),math.rad(j.incline)
+          local dx=math.cos(c)*math.cos(b)
+          local _,dz=turn(math.sin(b)*math.cos(c),-math.sin(c),j.elevation)
+          local slope=(.02*dx+climb*dz)/math.sqrt(dx*dx+dz*dz)
+          local rise=slope/math.sqrt(1+slope*slope)
+          e=.11-height(0)
+          delta=span*((height(1)-height(-1))/4.27-rise)
+        end
+        for i=1,hz*5 do measure();tick(1/hz);assert(held) end
+        measure()
+        local endError=math.abs(e)+math.abs(delta)*2.135/span
+        worstEnd=math.max(worstEnd,endError)
+        assert(endError<=.0052)
+        projected=projected+1
+      end
+    end
+  end
+end
+print('G14 projected slopes, cases and worst end error (m)',projected,worstEnd)
 reset();held=true;keys.skim=1;tick(1/60);assert(flt and not held)
 keys.lift=1;tick(1/60);assert(not flt and keys.skim==0 and j.elevation>0)
 reset();held=true;push('left_end',1,.05);assert(not held)

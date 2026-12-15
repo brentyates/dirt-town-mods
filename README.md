@@ -59,5 +59,5 @@ Report issues with a short description and a redacted test case. Keep raw logs, 
 - `src/sc_g14` and `src/sc_prairie` contain configuration, rigs, model files and thumbnails. Do not install these partial source folders directly.
 - `models/` contains the original Blender generators. [Model instructions](models/README.md) explain how to rebuild the meshes.
 - `tests/` contains simulations and older controller snapshots used for comparison.
-- [Engineering notes](docs/engineering.md) · [Published grader comparison](docs/G14-Source-Review.md) · [G14 controls](docs/G14-Field-Card.pdf)
+- [Mac scripting API and first live checks](docs/mac-scripting.md) · [Engineering notes](docs/engineering.md) · [Published grader comparison](docs/G14-Source-Review.md) · [G14 controls](docs/G14-Field-Card.pdf)
 - Open the [grader](docs/G14-Viewer.html) and [scraper](docs/PS14-Viewer.html) HTML files locally for interactive model previews. These are visual snapshots of the geometry.
