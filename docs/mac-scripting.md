@@ -1,6 +1,6 @@
 # Dirt Town machine scripting on Mac
 
-Steam build `27366926`, arm64, 15 December 2026. Applies to the packaged PS14 v13 and G14 v3. **No live run of either version yet.**
+Steam build `27366926`, arm64, 15 December 2026. Applies to the packaged PS14 v13 and G14 v3. Both mods appeared at the station. The [Flower Hill drive](engineering.md#flower-hill-drive-on-mac) covered the PS14. The G14 still needs a drive.
 
 ## Evidence and limits
 

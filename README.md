@@ -16,7 +16,7 @@ python3 build.py
 python3 verify.py
 ```
 
-The verification command rebuilds the releases, unpacks each ZIP into a temporary directory, checks the models and configuration, and runs offline controller simulations. Set `LUA` to a specific interpreter if needed. In-game physics, save loading and terrain readings still need testing on the Mac.
+The verification command rebuilds the releases, unpacks each ZIP into a temporary directory, checks the models and configuration, and runs offline controller simulations. Set `LUA` to a specific interpreter if needed. The [Flower Hill test](docs/engineering.md#flower-hill-drive-on-mac) covered PS14 driving and save reloading. The G14 drive, terrain readings and PS14 load assist still need in-game testing.
 
 ## What to install
 

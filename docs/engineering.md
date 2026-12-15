@@ -54,7 +54,15 @@ The test uses synthetic drive demand above 90%, resistance above 70% of rimpull 
 | Peak edge height above target | 0 mm | 36.1 mm |
 | Geometric volume swept | 1.83 m³ | 2.16 m³ |
 
-At all three tick rates the model reduced time near a stop, left a shallower cut in the hard section and returned within 3.1 mm at the end. Returning to grade later still leaves material behind on the earlier section. Swept volume ignores material loss, fill capacity, changes in traction and added mass. Drive demand is a proxy derived from assumed resistance. No native wheel-slip signal was established. The rolling start makes this a field trial. Check the native cut force units, timing, drive load and thresholds on a fresh solo site before relying on it. No in-game test has been run for v13. Offline tests also cover missed sensor reads, handoff, the 60 mm limit and repeated AUTO engagements switching between loading and spreading.
+At all three tick rates the model reduced time near a stop, left a shallower cut in the hard section and returned within 3.1 mm at the end. Returning to grade later still leaves material behind on the earlier section. Swept volume ignores material loss, fill capacity, changes in traction and added mass. Drive demand is a proxy derived from assumed resistance. No native wheel-slip signal was established. The rolling start makes this a field trial. Check the native cut force units, timing, drive load and thresholds on a fresh solo site before relying on it. The rolling load assist still needs an in-game cut. Offline tests also cover missed sensor reads, handoff, the 60 mm limit and repeated AUTO engagements switching between loading and spreading.
+
+## Flower Hill drive on Mac
+
+On 15 December 2026, Steam build 27366926 loaded PS14 v13 and G14 v3 and listed both at the station. The existing tutorial save restored the seated operator in the PS14. The game kept the scraper in place but reset its joints to rest because the saved joint layout had changed. After a normal save and relaunch, all 15 machines loaded without another joint warning.
+
+The PS14 moved forward and backward, articulated under steering input and set its parking brake. After reloading, the apron opened and closed and the scraper drove and parked again. The G14 still needs a drive. Terrain measurements, grade hold under load and the PS14 rolling assist remain unverified in the game.
+
+For repeat tests on the configured Mac, read the local `Dirt Town Playtest/README.md` in Application Support. Refresh the launch bundle before starting Skydive. Check the tutorial job ticket and live key bindings each time. The test uses the normal player profile.
 
 ## PS14 v11 · moving bail and fixed push pads
 
