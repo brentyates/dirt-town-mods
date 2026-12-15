@@ -1,44 +1,21 @@
-# Prairie Cut PS14 v14 · Auto-eject on Mac
+# Prairie Cut PS14 v15 · Automatic spreading
 
-The PS14 includes both manual and automatic ejection. Auto-eject checks the ground reading at the start of a pass. On [Flower Hill](engineering.md#ps14-v14-on-flower-hill) the ram advanced about 4 cm automatically with soil aboard. Sustained spreading and finished slopes still need field tests. It works through the existing ejector ram and never creates fill material. The operator controls the apron. One centre sample cannot detect every rut or the amount of material in the bowl. An empty ejector can still move. A partly open bowl can spill even with the ejector stopped.
+[Cut and fill](PS14-loading.md) uses a single AUTO engagement. As you drive, the PS14 estimates missing depth from the bowl's ground clearance and the native grade error. It can start over a hollow with the apron closed. No stationary calibration or separate eject command is required.
 
-## Install on a test site
+## What to expect
 
-1. Quit Dirt Town. Back up your profile. Move the previous `sc_prairie` folder outside the active mods folder. Keep it for rollback.
-2. Unzip the v14 archive and put its `sc_prairie` folder in the same place. Check that `mods/sc_prairie/mod.toml` is present, with no extra folder around it. Look for **Prairie Cut - PS14 v14** on the Mods page. Use a separate solo site. No extra mod or loader is needed to try this.
-3. Choose a level stick group with zero offset on ground already at the target. Plan a straight pass from that patch across a broad, gently edged hollow about 10–12 cm deep and back onto finished ground. A sharp step above 15 cm can trip the sensor check. Start with the bowl empty so you can watch the ejector without dropping a load.
+- A hollow at least 7 cm deep for 0.14 seconds starts an opening request. Feed requires an apron angle of at least 30°, knife error within 3.5 cm, no remaining stall relief and effectively zero cutting force. Once feeding, the ram stops below a 3.5 cm deficit.
+- A high spot of at least 3.5 cm or absolute cutting force of at least 1,000 for 0.12 seconds opens the apron and retracts the ejector. These delays keep short bumps from reversing the ram.
+- The ram extends at up to 35% of normal speed and stops requesting extension at 2.46 m. It retracts at normal speed until within 1.5 cm of home. The game controls movement and material flow. Opening from closed takes about 1.7 seconds to reach the feed angle at full hydraulic rate. Slow down for short hollows.
+- Automatic handling pauses outside 0.12–5.5 m/s forward travel, on braking, reverse, unusable readings, a gap beyond ±45 cm or a jump greater than 15 cm between readings. A stable patch can qualify again automatically. Manual bowl, apron or ejector input releases AUTO.
+- The game provides no verified bowl volume reading. An empty ejector can move and a load can spill through an open apron. A centre reading can miss a rut at one side of the bowl.
 
-Leave the bail raised and run this test solo. Test two-machine contact separately.
+## Measurement and diagnostics
 
-## One pass
+On [Mac build 27366926](mac-scripting.md), estimated missing depth is `bowl:height() + 0.48 * bowl:up().y + grade:error()`. This rotates the knife's vertical offset with the bowl. It uses the original target, excluding temporary cut relief. The horizontal terrain sample remains at the model origin. A height equal to position Y can indicate unavailable terrain and is rejected, even if the true ground is at exactly zero elevation.
 
-Start AUTO while stopped. With the apron open and ejector back, driving forward when you engage AUTO can instead arm [intelligent loading](PS14-loading.md). The two assists cannot run on the same pass.
+Search a local run log for `PS14-auto`. Positive `gap` means low ground. A question mark means unknown clearance. The trace also reports forward speed, cutting force, requested relief, grade error, apron angle, ejector stroke and feed demand. Keep logs and saves local.
 
-1. Leave AUTO off. On the flat patch or above a shallow hollow, stop and hold the brake. Retract the ejector fully with **Z**, open the apron fully with **E**, then let go of both keys. Raise the knife roughly 20–30 cm above grade.
-2. Start **AUTO** with the game's normal grade control. Stay stopped for about four seconds while the knife settles. The test uses this motion to check the sensor. Where the game allows script notices, look for **Auto eject ready**. The script also tries to print its result to the game log.
-3. Release the brake and creep forward at about **3 km/h**. Leave the apron open. The ejector should stay back on the finished patch, advance in the hollow and stop advancing as the ground returns to grade. It stays where it stopped. Use **Z** for manual retraction. After a good empty run, repeat with a small load.
-4. Braking pauses feed. Manual ejection, closing the apron, backing up, leaving the seat, exceeding 5.76 km/h or a large error cancels the attempt. Manual lift drops AUTO. To retry, turn AUTO off and repeat from the flat patch. For ordinary grade hold, engage AUTO with the apron closed.
+## Pending field checks
 
-## If it stays manual
-
-After a test, quit and use Finder's **Shift-Command-G** to open `~/Library/Application Support/Dirt Town/`. Check the active profile's `log` folder for the latest `run.*.log` if present. Search for **PS14-fill**. When reporting a problem, share only the relevant lines after removing usernames, account IDs and personal paths. Keep the full log and saves private. Some builds may omit script prints.
-
-| Log message | Interpretation |
-| --- | --- |
-| start / settled | Estimated knife Y, clearance and signed grade error on Mac at the two points. |
-| ready elevation / ready clearance | The samples fit one of the two expected height conventions. |
-| feeding gap | The script requested ram motion. The number is estimated missing depth in metres. |
-| manual only / no numeric body height | A query was missing or returned an unexpected value. Keep the exact message. |
-| height convention or reference patch uncertain | The two samples failed the flat-ground check. Confirm that the reference patch is at the selected grade. |
-| unreliable edge or terrain motion | The sampled ground shifted too far, the knife moved too little or the motion disagreed with grade. Reposition and retry. |
-| height jump | A reading changed too fast or exceeded the test range. |
-
-For manual ejection, use **X** to extend or **Z** to retract. Either input cancels automatic ejection for the current pass.
-
-## Evidence and limits
-
-On [Mac build 27366926](mac-scripting.md) the script adds `0.48 × up.y` to the bowl frame height and clearance to estimate the knife centre. The terrain query still uses the body position. The signed grade error plus corrected clearance estimates the depth to fill, including a hollow already under the bowl when AUTO starts. Expect `ready clearance` on a flat reference patch. If the game reports elevation instead, record the start and settled values and check the game build before trying a loaded pass. The shape's lowest corner can move relative to the bowl origin as the machine pitches.
-
-The [mod loader's terrain documentation](https://github.com/veilednet/DirtTownModLoader/blob/main/docs/LUAU.md#the-terrain-table) describes the game's own body height query separately from the loader's wider terrain API. It doesn't establish the sample location or return convention for a Mac step script. The [community scraper](https://github.com/testfax/DirtTownCurrentMods/blob/master/Mods/scraper_627f/scraper_627f.luau) uses the grade error for bowl lift. The PS14 checks whether the extra body reading agrees with movement of the cutting edge. Successful calibration still doesn't guarantee the reading is directly under the lip on a slope.
-
-Auto-eject requests at most 35% of normal ejector speed. It starts after at least 0.14 seconds with 7 cm of estimated missing depth and stops below 3.5 cm. The feed estimate assumes a 1.25 m effective load height. The game determines actual material flow and settling.
+On a disposable site, compare an empty run with a small load over a broad ridge, hollow and second ridge. Check that the apron opens before feed, the ram stops on grade, and it retracts on the next ridge. Test braking and resuming, then manual takeover. Repeat on a finished climb and descent to check for false feed. The v15 results so far are [offline simulations](engineering.md#ps14-v15-automatic-cut-and-fill).

@@ -21,8 +21,8 @@ machine={
   forward_speed=function()return s.v end,
   occupied=function()return s.seat end,running=function()return s.running end,
   braking=function()return s.braking end,
-  drive_load=function()if s.failed then error('missing load')end return s.drive end,
-  cut_force=function()return s.force end,
+  drive_load=function()return s.drive end,
+  cut_force=function()if s.failed then error('missing force')end return s.force end,
   toast=function(msg)notices[#notices+1]=msg end
 }
 print=function(msg)log[#log+1]=msg end
@@ -42,9 +42,9 @@ local function run(hz,assist)
   local dt=1/hz
   reset()
   s.v=1
-  -- Start ordinary AUTO with the apron closed, then use the same gate and
-  -- simulated material as the assisted pass for the entire hard section.
-  if not assist then s.gate=0 end
+  -- The control run sees the same resistance but no forward lever demand.
+  -- Both cases use the same scripted traction and hold the original grade.
+  if not assist then s.travel=0 end
   local y,distance,stall,peak,removed=0,0,0,0,0
   for i=1,10*hz do
     local t=i*dt
@@ -57,7 +57,6 @@ local function run(hz,assist)
     s.force=resistance
     s.err=-y
     tick(dt)
-    s.gate=36
     assert(s.held and ask)
     s.v=clamp(s.v+dt*(available-resistance-drag)/mass,0,1)
     distance=distance+s.v*dt
@@ -68,7 +67,7 @@ local function run(hz,assist)
     assert(y>=-1e-8 and y<=.06001)
   end
   assert(math.abs(y)<=.0031,'failed to return to grade')
-  assert(#notices==(assist and 2 or 0) and #log<=13)
+  assert(#notices==(assist and 2 or 1) and #log<=13)
   return {stall=stall,distance=distance,peak=peak,volume=removed}
 end
 
@@ -79,7 +78,7 @@ for _,hz in ipairs({30,60,120})do
   out(string.format('PS14 synthetic cut %d Hz: stopped %.2f -> %.2f s, travel %.2f -> %.2f m, peak relief %.1f mm, swept %.2f -> %.2f m3',
       hz,a.stall,b.stall,a.distance,b.distance,1000*b.peak,a.volume,b.volume))
 
-  for k,v in pairs({force=143500,travel=.69,v=.7,gate=20,push=.25}) do
+  for k,v in pairs({force=143500,travel=.69,v=.7}) do
     reset();s[k]=v
     for i=1,hz do assert(tick(dt)==0,k) end
   end
@@ -87,11 +86,12 @@ for _,hz in ipairs({30,60,120})do
   for i=1,math.floor(hz*.15) do assert(tick(dt)==0) end
   s.force=0;assert(tick(dt)==0);s.force=pull
   for i=1,math.floor(hz*.15) do assert(tick(dt)==0) end
-  -- A stopped machine cannot arm loading, but can recover after slowing to a stop.
-  reset();s.v=0
+  -- Parked without throttle. Forward demand can recover a pinned start.
+  reset();s.v=0;s.travel=0
   for i=1,hz do assert(tick(dt)==0) end
-  s.v=.4
-  for i=1,hz do assert(tick(dt)==0) end
+  s.travel=1
+  for i=1,hz do tick(dt) end
+  assert(ask<0)
   reset();tick(dt);s.v=0
   for i=1,2*hz do tick(dt) end
   assert(ask<0)
@@ -128,34 +128,35 @@ for _,hz in ipairs({30,60,120})do
   for i=1,math.ceil(hz*.16) do tick(dt) end
   assert(ask>0 and s.held)
 
-  for _,cancel in ipairs({
-    function()s.drive=nil end,function()s.force=0/0 end,function()s.v=nil end,
-    function()s.drive=1.1 end,function()s.failed=true end,function()s.running=false end,
-    function()s.braking=true end,function()s.stop=1 end,function()s.v=-.2 end,
-    function()s.travel=-1 end,function()s.seat=false end,function()s.gate=20 end,
-    function()s.door=-1 end,function()s.push=.15 end,function()s.pusher=1 end,
-    function()s.pusher=-1 end,function()return .2 end
+  for _,pause in ipairs({
+    function()s.force=0/0 end,function()s.v=nil end,function()s.failed=true end,
+    function()s.running=false end,function()s.braking=true end,function()s.stop=1 end,
+    function()s.v=-.2 end,function()s.travel=-1 end,function()s.seat=false end,
+    function()s.gate=-10 end,function()s.push=3 end,function()return .2 end
   }) do
     reset()
     for i=1,hz do tick(dt) end
     assert(ask<0)
     local before=s
     s={};for k,v in pairs(before)do s[k]=v end
-    assert(tick(cancel() or dt)==0 and s.held,'grade must survive loss of assist')
+    assert(tick(pause() or dt)==0 and s.held,'grade must survive interruption')
     s=before;s.err=.03
     assert(tick(dt)<0,'ordinary grade lift still available')
     s.err=0
-    for i=1,hz do assert(tick(dt)==0,'assist rearmed without fresh AUTO') end
+    for i=1,hz do tick(dt) end
+    assert(ask<0,'load assist did not resume')
   end
 
   for _,release in ipairs({function()s.lift=1 end,function()s.held=false end,
-                           function()s.err=0/0 end}) do
+    function()s.pusher=1 end,function()s.pusher=-1 end,
+    function()s.door=1 end,function()s.door=-1 end,
+    function()s.err=0/0 end}) do
     reset()
     for i=1,hz do tick(dt) end
     assert(ask<0)
     release()
     assert(tick(dt)==nil and not s.held)
-    s.held,s.lift,s.err=true,0,0
+    s.held,s.lift,s.err,s.door,s.pusher=true,0,0,0,0
     assert(tick(dt)==0,'stale offset on re-engagement')
     for i=1,hz do tick(dt) end
     assert(ask<0,'new pass should arm')

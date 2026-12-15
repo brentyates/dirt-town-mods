@@ -18,6 +18,16 @@ From the repository root run `python3 verify.py`. Python 3.11+ and a Lua interpr
 
 The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical references. The v9 scraper used the v8 height controller. Keep the comparison stable as new controllers evolve.
 
+## PS14 v15 automatic cut and fill
+
+**Offline only, 15 December 2026.** The [operator guide](PS14-loading.md) replaces the separate stopped and rolling procedures. A single native grade engagement now manages the gate and pusher in both directions. The controller samples clearance against the original grade error before applying temporary stall relief to the inverted lift valve. It can requalify after braking, reversing or an unreliable sample. A manual implement lever releases the hold. The G14 shares grade response and manual takeover checks. Its blade has no bowl, apron or ejector. The shared core, G14 package, vehicle IDs and all physical ratings are unchanged.
+
+At 30, 60 and 120 Hz the packaged controller crossed a simulated 120 m profile at 4 m/s with two 12 cm ridges and one 12 cm hollow. The ejector advanced once, reached 0.902–0.904 m and retracted to within 15 mm of home on the second ridge. A separate cycle began with a closed apron and fully extended ejector, cut, spread, cut again, closed on a level stretch and resumed spreading. The tests model ram travel, not soil volume or traction in sand. A jammed gate prevented extension. The 60 Hz heavy-cut model spent 0.28 seconds below 0.05 m/s with relief versus 3.50 seconds without it.
+
+**Outstanding.** Verify native apron requests and retraction, loaded delivery rate, operation at the 5.5 m/s ceiling and steering on soft ground. The game exposes no verified bowl volume. An artificial 1 m trailing sample on an 8% climb still produced 144 mm of false ram travel in five seconds. No such separation has been established in-game. The measurement rejects an exact zero terrain height because it matches the missing-provider fallback.
+
+**Earlier v14 river drive.** A roughly 29 m pass collected a mix of dirt, gravel and sand. The scraper reversed about 42 m with material aboard. One sharp dip left the edge nearly half a metre below the target. A steep riverbank required recovery. The far sand bank and an in-game G14 drive remain untested. These observations predate v15.
+
 ## Offline results for PS14 v12 and G14 v3
 
 Mean absolute height error while the target was moving, averaged equally across 54 profiles for each machine.
@@ -33,7 +43,7 @@ This measures controller response to synthetic inputs on fixed supports. Vehicle
 
 ## Mac API investigation and offline experiments · 15 December 2026
 
-The [native API inventory and first live checks](mac-scripting.md) cover Steam build 27366926. Run `python3 verify.py` to reproduce the simulations at 30, 60 and 120 Hz. The API investigation used v12 and G14 v3. The original v13 results below are historical. The suite now runs the packaged v14 controller. Vehicle physics parameters remain unchanged.
+The [native API inventory and first live checks](mac-scripting.md) cover Steam build 27366926. Run `python3 verify.py` to reproduce the simulations at 30, 60 and 120 Hz. The API investigation used v12 and G14 v3. The original v13 results below are historical. The suite now runs the packaged v15 controller. Vehicle physics parameters remain unchanged.
 
 - **Hydraulic interruption.** Both vehicles had zero lift motion for 0.5 s, then 25% movement for 2 s. The target reversed before full movement returned. Worst absolute error in the last half-second was under 3 mm for both. This restricts motion after the valve request and does not model pump pressure.
 - **G14 crossfall.** In 36 simulated combinations of a 2% crossfall, ±6% climb, blade angles of 0° and ±40°, two assumed cross-error scales and three tick rates, the largest final end error was 4.96 mm or less. Check the actual cross-error scaling in Dirt Town.

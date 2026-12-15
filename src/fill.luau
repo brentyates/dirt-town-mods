@@ -1,160 +1,128 @@
--- Automatic centre-line fill after calibration. No direct terrain, stick or save changes.
--- A fresh AUTO engagement can qualify one pass. Never persist a calibration.
-local sensor, ram, startY, startH, startError, baseline, mode
-local elapsed, stable, lowTime, previousGap, feed = 0, 0, 0, 0, 0
-local feeding, native, fillTime, startUp = false, false, 0, nil
+-- One AUTO engagement can cross any number of ridges and hollows.
+local active, previousGap = false, nil
+local highTime, lowTime, levelTime, feed = 0, 0, 0, 0
+local traceTime = 0
 
-local function report(s)
-    if type(print) == "function" then print("PS14-fill " .. s) end
+local function pauseMaterial()
+    highTime, lowTime, levelTime, feed, previousGap = 0, 0, 0, 0, nil
 end
 
-local function stopFeed()
-    if feeding then report("feed stopped") end
-    feeding, feed, lowTime = false, 0, 0
+local function resetPass()
+    pauseMaterial()
+    resetRelief()
+    forgetGrade()
+    active, announced, traceTime = false, false, 0
 end
 
-local function disable(why)
-    if phase == "check" or phase == "ready" then notice("PS14   Manual eject") end
-    phase = "manual"
-    stopFeed()
-    if why then report(why) end
-end
-
--- Try the game's own body-local measurement. No loader is required by this script.
-local function sample()
-    local y = sensor:position().y
-    local h = sensor:height()
-    if not number(y) or not number(h) then return nil end
-    -- The Mac handle reports the model frame. The PS14 knife centre is
-    -- [0, .48, 0] in that frame. Rotate this vector with the bowl.
-    if native then
-        local up = sensor:up().y
-        if not number(up) or up < .70 or up > 1.001 or h == y then return nil end
-        return y + .48 * up, h + .48 * up, up
+local function gapAtKnife(err)
+    local bowl = machine.body("bowl")
+    local y, h, up = bowl:position().y, bowl:height(), bowl:up().y
+    -- Mac height is clearance at the model origin. Without terrain it
+    -- returns y. The knife centre is 48 cm up the bowl's local Y axis.
+    if not number(y) or not number(h) or h == y or not number(up) or up < .70 or up > 1.001 then
+        return nil
     end
-    return y, h
+    return h + .48 * up + err
 end
 
 local function speed()
-    if type(machine.forward_speed) == "function" then
-        return machine.forward_speed()
-    end
+    if type(machine.forward_speed) == "function" then return machine.forward_speed() end
     local b = machine.body("tractor")
     local v, f = b:velocity(), b:forward()
-    return (v.x*f.x + v.z*f.z) / math.max(0.1, math.sqrt(f.x*f.x + f.z*f.z))
+    return (v.x*f.x + v.z*f.z) / math.max(.1, math.sqrt(f.x*f.x + f.z*f.z))
 end
 
-local function spread(dt, err)
-    if not number(dt) or dt <= 0 or dt > 0.12 then return disable("time step") end
-    if not machine.occupied() then return disable("seat empty") end
-    if type(machine.running) == "function" and not machine.running() then return disable("engine stopped") end
-    local hand, door = machine.lever("pusher"), machine.lever("door")
-    if not number(hand) or not number(door) or math.abs(hand) > 0.05 or door < -0.05 then
-        return disable("manual override")
-    end
-    local gate, stroke = machine.joint("gate"), machine.joint("push")
-    if not number(gate) or gate < 30 or gate > 39 then return disable("open apron before AUTO") end
-    if not number(stroke) or stroke < -0.03 or stroke >= 2.46 then return disable("check ejector stroke") end
-    local v = speed()
-    if not number(v) then return disable("no speed") end
-    if phase == "off" then
-        if v >= .12 and stroke <= .12 then
-            -- Rolling AUTO is a loading pass. Never arm the ejector on this pass.
-            local why = updateLoading(dt, err)
-            if why then disable(why) end
-            return
-        end
-        if math.abs(v) > 0.06 or err > -0.15 or stroke > 0.12 then
-            return disable("start stopped, edge 20 cm high, ejector back")
-        end
-        phase = "check"
-        sensor, ram = machine.body("bowl"), machine.ram("unload")
-        native = type(sensor.up) == "function"
-        startY, startH, startUp = sample()
-        if not startY then return disable("no numeric body height") end
-        startError, elapsed, stable = err, 0, 0
-        report("start y=" .. tostring(startY) .. " h=" .. tostring(startH) .. " err=" .. tostring(err))
+local function handleMaterial(dt, err, gap, v, force, gate, stroke)
+    -- Drop the current request immediately on a jump. A stable new patch
+    -- can qualify again without toggling AUTO. Never dump into a deep drop.
+    if v < .12 or v > 5.5 or not gap or math.abs(gap) > .45
+        or (previousGap and math.abs(gap - previousGap) > .15) then
+        pauseMaterial()
         return
     end
-    local y,h,up = sample()
-    if not y then return disable("lost height") end
-    if phase == "check" then
-        elapsed = elapsed + dt
-        if math.abs(v) > .25 or elapsed > 6 then
-            return disable(string.format("settle failed v=%.3f err=%.3f", v, err))
-        end
-        if math.abs(v) > .06 or math.abs(err) > .025 then stable = 0 return end
-        stable = stable + dt
-        if stable < 0.30 then return end
-        local dy, dh = y-startY, h-startH
-        report("settled y=" .. tostring(y) .. " h=" .. tostring(h) .. " err=" .. tostring(err))
-        if native then
-            -- Validate clearance against the measured drop, allowing modest
-            -- changes in the sample footprint as the bowl rotates. Use the
-            -- actual signed gap so an existing hollow is visible at rest.
-            if dy > -.09 or math.abs(dh-dy) > .10 or math.abs(dy+err-startError) > .12
-                or math.abs(h+err) > .45 or math.abs(up-startUp) > .16 then
-                return disable("unreliable edge or terrain motion")
-            end
-            mode, baseline = "clearance", 0
-        elseif dy > -.12 or math.abs(dy + err - startError) > .025 then
-            return disable("bowl position did not track the edge")
-        elseif math.abs(dh) <= .018 and math.abs(y + err - h) <= .035 then
-            mode, baseline = "elevation", y + err - h
-        elseif math.abs(dh - dy) <= .025 and math.abs(h + err) <= .035 then
-            mode, baseline = "clearance", h + err
-        else
-            return disable("height convention or reference patch uncertain")
-        end
-        phase, previousGap, fillTime = "ready", native and h + err or 0, 0
-        report("ready " .. mode)
-        notice("PS14   Auto eject ready")
-        return
-    end
-    if v < -0.08 or machine.lever("travel") < -0.05 then return disable("reverse") end
-    if v > 1.6 or math.abs(err) > 0.09 then return disable("speed or grade outside fill range") end
-    local gap = (mode == "elevation" and (y-h) or h) + err - baseline
-    if math.abs(gap) > 0.45 or math.abs(gap-previousGap) > 0.15 then return disable("height jump") end
     previousGap = gap
-    -- A flat zero sentinel is not evidence that the ground fell away.
-    if mode == "elevation" and h == 0 and startH == 0 then stopFeed() return end
-    local force = machine.cut_force()
-    if not number(force) then return disable("no cutting force") end
-    if native and v >= .12 then
-        fillTime = fillTime - dt
-        if fillTime <= 0 then
-            report(string.format("gap=%.3f err=%.3f v=%.2f cut=%.1f stroke=%.3f", gap, err, v, force, stroke))
-            fillTime = .5
-        end
+    local high = gap <= -.035 or force >= 1000
+    local low = gap >= (feed > 0 and .035 or .07) and force <= .01
+    highTime = high and highTime + dt or 0
+    lowTime = low and lowTime + dt or 0
+    levelTime = (math.abs(gap) < .035 and force <= .01) and levelTime + dt or 0
+
+    -- The apron is slow. Leave it open across short neutral patches.
+    -- A long level stretch closes it for hauling. No lever requests on pause.
+    if highTime >= .12 or lowTime >= .14 then
+        if gate < 36 then machine.ram("open"):ask(1, 1) end
+    elseif levelTime >= 1.25 and gate > 1 then
+        machine.ram("open"):ask(-1, 1)
     end
-    if v < 0.12 or machine.lever("stop") > 0.05 or math.abs(err) > 0.03 or math.abs(force) > 0.01
-        or gap < 0.035 or (not feeding and gap < 0.07) then
-        stopFeed()
-        return
+
+    if highTime >= .12 and stroke > .015 then
+        feed = 0
+        machine.ram("unload"):ask(-1, 1)
+    elseif lowTime >= .14 and gate >= 30 and stroke < 2.46 and math.abs(err) <= .035 and rise == 0 then
+        -- Estimate a layer from missing depth and speed. The real ram
+        -- meters the soil. Stroke alone cannot tell us how full the bowl is.
+        local demand = math.min(.35, .75 * gap * v / (1.25 * .39))
+        feed = math.min(demand, feed + .8 * dt)
+        machine.ram("unload"):ask(feed, 1)
+    else
+        feed = 0
     end
-    lowTime = lowTime + dt
-    if lowTime < 0.14 then return end
-    -- Approximate volume per second = width * missing depth * travel speed.
-    -- Conservative metering through the real 0.39 m/s ram. No direct soil edits.
-    local demand = math.clamp(0.75 * 3.0 * gap * v / (3.0 * 1.25 * 0.39), 0, 0.35)
-    feed = math.min(demand, feed + 0.8 * dt)
-    ram:ask(feed, 1)
-    if not feeding then report("feeding gap=" .. tostring(gap)) end
-    feeding = true
+end
+
+local function work(dt, err)
+    if not number(dt) or dt <= 0 or dt > .12 or not machine.occupied() or not machine.running() then
+        return false
+    end
+    local hand, door = machine.lever("pusher"), machine.lever("door")
+    if not number(hand) or not number(door) then return false end
+    if math.abs(hand) > .05 or math.abs(door) > .05 then return "manual" end
+    local brake, travel = machine.lever("stop"), machine.lever("travel")
+    if not number(brake) or not number(travel) or math.abs(travel) > 1
+        or brake > .05 or machine.braking() ~= false or travel < -.05 then return false end
+    local v, cut = speed(), machine.cut_force()
+    local gate, stroke = machine.joint("gate"), machine.joint("push")
+    if not number(v) or not number(cut) or not number(gate) or gate < -2 or gate > 39
+        or not number(stroke) or stroke < -.03 or stroke > 2.53 then return false end
+
+    if not active then
+        active = true
+        notice("PS14   Auto cut & fill")
+    end
+    local force = math.abs(cut)
+    relieve(dt, err, travel, v, force)
+    local ok, gap = pcall(gapAtKnife, err)
+    if not ok then gap = nil end
+    handleMaterial(dt, err, gap, v, force, gate, stroke)
+
+    traceTime = traceTime - dt
+    if traceTime <= 0 and (v >= .12 or travel >= .70) and type(print) == "function" then
+        traceTime = 1
+        print(string.format("PS14-auto gap=%s v=%.2f cut=%.0f rise=%.3f err=%.3f gate=%.1f stroke=%.3f feed=%.2f",
+            gap and string.format("%.3f", gap) or "?", v, cut, rise, err, gate, stroke, feed))
+    end
+    return true
 end
 
 function step(dt)
-    -- Run the common grade loop even if an optional sensor fails.
-    local err = holdEdge(dt)
-    if err == nil then
-        if phase ~= "off" then
-            endLoading("grade released")
-            phase = "off"
-            stopFeed()
-        end
+    if not grade:engaged() then resetPass() return end
+    local ok, err = pcall(readGrade, grade, false)
+    if not ok or not usable(err) or math.abs(machine.lever("lift")) > .10 then
+        resetPass()
+        grade:let_go()
         return
     end
-    if phase == "manual" or phase == "load" then return end
-    local ok, why = pcall(spread, dt, err)
-    if not ok then disable("manual only: " .. tostring(why)) end
+    -- A failed optional sensor or a brake pauses work, leaving grade usable.
+    local valid, status = pcall(work, dt, err)
+    if valid and status == "manual" then
+        resetPass()
+        grade:let_go()
+        return
+    end
+    if not valid or not status then
+        pauseMaterial()
+        resetRelief()
+    end
+    rawError = err
+    local effort = gradeDemand(easedGrade, false, dt, 10)
+    if effort then lift:ask(-effort, 1) end
 end

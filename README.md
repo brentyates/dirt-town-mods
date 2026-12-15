@@ -16,22 +16,22 @@ python3 build.py
 python3 verify.py
 ```
 
-The verification command rebuilds the releases, unpacks each ZIP into a temporary directory, checks the models and configuration, and runs offline controller simulations. Set `LUA` to a specific interpreter if needed. The [Flower Hill test](docs/engineering.md#flower-hill-drive-on-mac) covered PS14 driving, grade control, loading and discharge. The G14 still needs a drive.
+The verification command rebuilds the releases, unpacks each ZIP into a temporary directory, checks the models and configuration, and runs offline controller simulations. Set `LUA` to a specific interpreter if needed. The [earlier Flower Hill test](docs/engineering.md#flower-hill-drive-on-mac) covered PS14 driving, grade control, loading and discharge. The G14 still needs a drive.
 
 ## What to install
 
 | ZIP in `dist/` | Contents |
 | --- | --- |
 | Prairie-Line-G14-v3-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
-| Prairie-PS14-v14-Mac | Scraper with [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
+| Prairie-PS14-v15-Mac | Scraper with [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
 
 Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
 
-### PS14 v14
+### PS14 v15
 
-To try [intelligent loading](docs/PS14-loading.md), fully open the apron, retract the ejector, drive forward and engage AUTO while rolling. Look for **Load assist ready**. If the knife pins, **Easing cut** signals a temporary lift. [Flower Hill tests](docs/engineering.md#ps14-v14-on-flower-hill) confirmed lift and recovery, plus short automatic ejector strokes with material aboard. Lift manually if the scraper stays stuck. Start AUTO with the apron closed for a finishing pass. Use the stopped, raised-edge start for [auto-eject](docs/PS14-auto-eject.md). Manual bowl lift releases AUTO.
+**Choose your grade, press `/` and drive forward.** [Automatic cut and fill](docs/PS14-loading.md) opens the apron and retracts the ejector on high ground. It [meters material into hollows](docs/PS14-auto-eject.md) and eases the knife when the scraper bogs down. Braking or reversing pauses material handling. Manual bowl, apron or ejector input releases AUTO. The controller uses the game's existing bindings. **v15 has passed offline tests only.**
 
-The bail starts raised. For manual ejection, use **X** to extend and **Z** to retract. Engage AUTO with the apron closed to grade without automatic ejection. Hold **J** to lower or **K** to raise. It uses the existing pump. Open the [scraper viewer](docs/PS14-Viewer.html) locally and choose **Push-pull** to see the two machines meet. [Pairing and upgrade notes](docs/PS14-push-pull.md) cover the rear catch and chain alternative. Back up before testing a save from an earlier version.
+The bail starts raised. With default bindings, use **J** to lower the bail and **K** to raise it. Open the [scraper viewer](docs/PS14-Viewer.html) locally and choose **Push-pull** to see the two machines meet. [Pairing and upgrade notes](docs/PS14-push-pull.md) cover the rear catch and chain alternative. Back up before testing a save from an earlier version.
 
 ## Working between Mac and cloud
 
@@ -57,7 +57,7 @@ Report issues with a short description and a redacted test case. Keep raw logs, 
 
 ## Source map
 
-- `src/grade_core.luau` holds the shared grade controller. The build adds the appropriate vehicle script to make each mod self-contained. The PS14 combines loading in `src/scraper.luau` and calibrated automatic ejection in `src/fill.luau`.
+- `src/grade_core.luau` holds the shared grade controller. The build adds the appropriate vehicle script to make each mod self-contained. The PS14 combines cut relief in `src/scraper.luau` with the automatic apron and ejector controls in `src/fill.luau`.
 - `src/sc_g14` and `src/sc_prairie` contain configuration, rigs, model files and thumbnails. Do not install these partial source folders directly.
 - `models/` contains the original Blender generators. [Model instructions](models/README.md) explain how to rebuild the meshes.
 - `tests/` contains simulations and older controller snapshots used for comparison.
