@@ -7,8 +7,6 @@ Run these commands from the checkout root. Use a fresh background Blender proces
 ```sh
 blender -b -t 4 --python-exit-code 1 -P models/grader.py
 blender -b -t 4 --python-exit-code 1 -P models/scraper.py
-blender -b -t 4 --python-exit-code 1 -P models/gauges.py
-blender -b -t 4 --python-exit-code 1 -P models/signs.py
 ```
 
-The generators write to `build/models`. Compare the output before promoting a mesh. For example, `cmp build/models/line.mesh src/sc_g14/line.mesh` will be silent if the files match. Copy a changed line.mesh or prairie.mesh into its matching src folder only after review. Check attachment geometry against extras/RoadKit and extras/ShiftChange. Run `python3 verify.py` after updating tracked files. The interactive viewers and thumbnails are separate snapshots.
+The generators write to `build/models`. Compare the output before promoting a mesh. For example, `cmp build/models/line.mesh src/sc_g14/line.mesh` will be silent if the files match. Copy a changed line.mesh or prairie.mesh into its matching src folder only after review. Run `python3 verify.py` after updating tracked files. The interactive viewers and thumbnails are separate snapshots.

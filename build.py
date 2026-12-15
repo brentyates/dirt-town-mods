@@ -1,4 +1,4 @@
-"""Package each vehicle once, along with the two accessory packs. Python 3.11+."""
+"""Package the grader and scraper for Dirt Town. Python 3.11+."""
 from pathlib import Path
 import tomllib
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
@@ -39,12 +39,7 @@ def vehicle(folder):
 
 
 def build():
-    vehicles = [vehicle('sc_g14'), vehicle('sc_prairie')]
-    for folder, name in [('RoadKit','Dirt-Town-Road-Kit'), ('ShiftChange','Shift-Change-Mac')]:
-        base = ROOT / 'extras' / folder
-        package(name, {p.relative_to(base.parent).as_posix(): p.read_bytes() for p in base.rglob('*')
-                       if p.suffix in {'.mesh','.jpg','.toml','.txt','.html','.pdf'}})
-    return vehicles
+    return [vehicle('sc_g14'), vehicle('sc_prairie')]
 
 
 if __name__ == '__main__':

@@ -9,7 +9,7 @@ import tempfile
 import tomllib
 from zipfile import ZipFile
 
-from build import ROOT, DIST, build
+from build import ROOT, build
 
 TESTS = ROOT / 'tests'
 
@@ -36,8 +36,6 @@ def check_mod(base):
     for item in mod['item']:
         d = read(item['file'])
         parts = check_mesh(base/d['model']['file'])
-        if 'grade_hold' not in d:
-            continue
         bodies = {b['name']: b for b in d['body']}
         assert all(parts[b['part']]==-1 for b in bodies.values())
         for axle in d['axle']:
@@ -67,17 +65,12 @@ def main():
     vehicles = build()
     assert len(vehicles) == 2
     seen = set()
-    for path in vehicles+[DIST/'Dirt-Town-Road-Kit.zip',DIST/'Shift-Change-Mac.zip']:
+    for path in vehicles:
         with tempfile.TemporaryDirectory() as temp, ZipFile(path) as z:
             assert z.testzip() is None
             z.extractall(temp)
-            folders = [p.parent for p in Path(temp).rglob('mod.toml')]
-            assert folders
-            for folder in folders:
-                check_mod(folder)
-            if path not in vehicles:
-                continue
-            folder, = folders
+            folder, = (p.parent for p in Path(temp).rglob('mod.toml'))
+            check_mod(folder)
             assert folder.name not in seen, f'Duplicate vehicle package for {folder.name}'
             seen.add(folder.name)
             if folder.name=='sc_g14':
@@ -91,7 +84,7 @@ def main():
                 test('scraper.lua',controller)
                 test('fill.lua',controller)
     assert seen == {'sc_prairie', 'sc_g14'}
-    print('All four archives passed offline checks.')
+    print('Both vehicle archives passed offline checks.')
 
 
 if __name__=='__main__':

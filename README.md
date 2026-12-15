@@ -24,8 +24,6 @@ The verification command rebuilds the releases, unpacks each ZIP into a temporar
 | --- | --- |
 | Prairie-Line-G14-v3-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
 | Prairie-PS14-v12-Mac | Scraper with [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
-| Dirt-Town-Road-Kit | Offline road planner and two gauges |
-| Shift-Change-Mac | Seven portable signs in three packs |
 
 Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
 
@@ -60,7 +58,7 @@ Report issues with a short description and a redacted test case. Keep raw logs, 
 - `src/grade_core.luau` holds the shared grade controller. The build adds the appropriate vehicle script to make each mod self-contained. The PS14 always includes `src/fill.luau` for calibrated automatic ejection.
 - `src/sc_g14` and `src/sc_prairie` contain configuration, rigs, model files and thumbnails. Do not install these partial source folders directly.
 - `models/` contains the original Blender generators. [Model instructions](models/README.md) explain how to rebuild the meshes.
-- `extras/` contains the road kit, signs and their original instructions.
+- Open the [Road Planner](extras/RoadKit/Road%20Planner.html) locally in a browser to calculate grade stick targets and gravel volume. It runs offline without a mod installation.
 - `tests/` contains simulations and older controller snapshots used for comparison.
 - [Engineering notes](docs/engineering.md) · [Published grader comparison](docs/G14-Source-Review.md) · [G14 controls](docs/G14-Field-Card.pdf)
 - Open the [grader](docs/G14-Viewer.html) and [scraper](docs/PS14-Viewer.html) HTML files locally for interactive model previews. These are visual snapshots of the geometry.

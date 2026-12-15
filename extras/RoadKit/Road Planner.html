@@ -55,7 +55,7 @@ function run(){
  el('volume').textContent=fmt(L*W*D/100,2)+' m³';
  el('rows').innerHTML=rows.map(row=>'<tr>'+row.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>').join('');
  el('summary').textContent=L+' m long × '+W+' m wide · '+D+' cm gravel · '+C+'% crown · '+stops.length+' targets. '+(E?'Extra points mark the middle and end of each '+E+' m transition. ':'Constant slope. ')+'The profile exaggerates height.';
- el('tool').textContent=C===2&&W===4?'Centre the 4 m crown template over the road. Its middle rises 40 mm above its ends. Use the straightedge along each wheel track.':C===0?'Check the surface with the straightedge along the wheel tracks and across the road where it fits.':'Use the straightedge along each wheel track. The supplied crown template spans 4 m at 2% and does not match this full cross section.';
+ el('tool').textContent=C===0?'Keep both edges level with the centre at each grade stick.':'At each grade stick, set both edges '+fmt(drop*1000,1)+' mm below the centre to form the crown.';
  const x=t=>62+558*t/L,lo=Math.min(A,Z)-.15,hi=Math.max(A,Z)+.15,y=v=>171-130*(v-lo)/(hi-lo);
  let svg='<rect width="660" height="222" rx="8" fill="#152b38"/><g font-family="monospace" font-size="13" fill="#c8d9db">';
  const levels=Math.abs(y(A)-y(Z))<18?[A]:Math.abs(y(A)-y(Z))<35?[A,Z]:[A,(A+Z)/2,Z];
