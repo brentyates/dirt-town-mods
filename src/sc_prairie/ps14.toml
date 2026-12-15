@@ -1,0 +1,350 @@
+name = "Prairie PS14 - articulated scraper"
+
+[scripts]
+step = "grade.luau"
+
+# All positions in the unloaded machine frame, +Z forward and +Y up.
+[[body]]
+name = "tractor"
+part = "tractor"
+mass = 14600
+center_of_mass = [0,1.22,3.73]
+inertia_box = [1.42,1.33,1.98]
+hull = true
+shape = [
+ { box = [0.62, 0.36, 1.79], at = [0, 1.25, 4.03] },
+ { box = [1.596, 0.117, 0.753], at = [0, 1.046, 5.455] },
+ { box = [0.42, 0.179, 0.17], at = [0, 0.918, 6.42] },
+ { box = [0.842, 0.48, 0.807], at = [-0.29, 1.685, 5.254] },
+ { box = [0.73, 0.25, 0.82], at = [-0.81, 2.372, 3.83] },
+ { box = [0.66, 0.77, 1.0], at = [1.005, 2.964, 4.292] },
+ { box = [0.63, 0.436, 0.382], at = [1.005, 1.749, 5.113] }
+]
+
+[[body]]
+name = "bridge"
+part = "bridge"
+origin = [0,1.63,2.30]
+mass = 3240
+center_of_mass = [0,1.86,0.42]
+inertia_box = [1.445,0.89,2.18]
+shape = [
+ { box = [0.279, 0.5, 0.268], at = [0.0, 2.038, 2.09] },
+ { box = [0.334, 0.24, 0.63], at = [0.0, 2.541, 1.667] },
+ { box = [1.704, 0.25, 0.25], at = [0.0, 2.01, 0.939] },
+ { box = [0.069, 0.236, 0.366], at = [1.6476, 1.95, 0.731] },
+ { box = [0.069, 0.236, 0.366], at = [1.6476, 1.733, 0.045] },
+ { box = [0.069, 0.236, 0.366], at = [1.6476, 1.516, -0.641] },
+ { box = [0.069, 0.236, 0.366], at = [1.6476, 1.299, -1.327] },
+ { box = [0.069, 0.236, 0.366], at = [1.6476, 1.082, -2.013] },
+ { box = [0.069, 0.236, 0.366], at = [-1.6476, 1.95, 0.731] },
+ { box = [0.069, 0.236, 0.366], at = [-1.6476, 1.733, 0.045] },
+ { box = [0.069, 0.236, 0.366], at = [-1.6476, 1.516, -0.641] },
+ { box = [0.069, 0.236, 0.366], at = [-1.6476, 1.299, -1.327] },
+ { box = [0.069, 0.236, 0.366], at = [-1.6476, 1.082, -2.013] }
+]
+
+[[body]]
+name = "bowl"
+part = "bowl"
+origin = [0,0.48,0]
+mass = 5960
+center_of_mass = [0,0.7917383,-1.8116107]
+inertia_box = [1.46,0.9,1.69]
+# Lower front of the knife, at the 3 m mouth's centre line.
+cut = { sharpness = 0.025, face = { width = 3.0, height = 0.12, thickness = 0.04, at = [0,0.48,0] } }
+grains = true
+shape = [
+ { box = [1.5, 0.06, 0.225], at = [0, 0.54, -0.225], mouth = true },
+ { box = [1.5, 0.075, 1.25], at = [0, 0.575, -1.7] },
+ { box = [0.036, 0.825, 1.446], at = [1.476, 1.38, -1.497] },
+ { box = [0.036, 0.825, 1.446], at = [-1.476, 1.38, -1.497] },
+ { box = [0.036, 0.077, 1.16], at = [1.476, 2.282, -1.69] },
+ { box = [0.036, 0.077, 1.16], at = [-1.476, 2.282, -1.69] },
+ { box = [0.0234, 0.181, 0.598], at = [1.542, 1.246, -2.448] },
+ { box = [0.0234, 0.181, 0.598], at = [-1.542, 1.246, -2.448] }
+]
+
+[[body]]
+name = "apron"
+part = "apron"
+origin = [0,1.75,-1.62]
+mass = 910
+grains = true
+shape = [
+ { box = [1.42, 0.083, 0.06], at = [0, 0.706, -0.052], ground = false },
+ { box = [1.42, 0.124, 0.097], at = [0, 0.913, 0.112], ground = false },
+ { box = [1.42, 0.124, 0.071], at = [0, 1.157, 0.228], ground = false },
+ { box = [1.42, 0.245, 0.058], at = [0, 1.52, 0.313], ground = false },
+ { box = [1.42, 0.136, 0.077], at = [0, 1.899, 0.226], ground = false },
+ { box = [1.42, 0.082, 0.115], at = [0, 2.116, 0.074], ground = false }
+]
+
+[[body]]
+name = "ejector"
+part = "ejector"
+origin = [0,0.66,-2.83]
+mass = 1230
+grains = true
+shape = [
+ { box = [1.414, 0.783, 0.078], at = [0, 1.45, -2.83], ground = false },
+ { box = [1.335, 0.212, 0.041], at = [0, 2.449, -2.931], ground = false }
+]
+
+[[body]]
+name = "rear_frame"
+part = "rear_frame"
+origin = [0,0.985,-4.37]
+mass = 4860
+center_of_mass = [0,1.34,-4.29]
+inertia_box = [1.48,0.9,1.49]
+shape = [
+ { box = [1.79, 0.199, 0.093], at = [0, 1.35, -3.151] },
+ { box = [0.699, 0.723, 1.148], at = [0, 1.615, -4.423] },
+ { box = [0.504, 0.226, 0.166], at = [0, 1.105, -5.747] }
+]
+
+[[joint]]
+name = "hitch_pin"
+kind = "articulation"
+parent = "tractor"
+child = "bridge"
+at = [0,1.63,2.30]
+axes = [
+ { name = "steering", axis = [0,1,0], min_deg = -45, max_deg = 45, hz = 3.0, damping = 1.0 },
+ { name = "roll", axis = [0,0,1], min_deg = -10, max_deg = 10 }
+]
+
+[[joint]]
+# Positive hinge angle lowers the knife. Axis passes through both trunnions.
+name = "trunnion"
+kind = "hinge"
+parent = "bridge"
+child = "bowl"
+at = [0,1.125,-1.996]
+axis = [1,0,0]
+min_deg = -1.86
+max_deg = 13.04
+
+[[joint]]
+name = "gate"
+kind = "hinge"
+parent = "bowl"
+child = "apron"
+at = [0,1.75,-1.62]
+axis = [-1,0,0]
+min_deg = 0
+max_deg = 37
+
+[[joint]]
+name = "push"
+kind = "slider"
+parent = "bowl"
+child = "ejector"
+at = [0,0.66,-2.83]
+axis = [0,0,1]
+min = 0
+max = 2.50
+
+# Carrier mount axis goes through both wheel centres. It cannot change
+# their height relative to the pan. Only the trunnion controls pitch.
+[[joint]]
+name = "rear_mount"
+kind = "hinge"
+parent = "bowl"
+child = "rear_frame"
+at = [0,0.985,-4.37]
+axis = [1,0,0]
+min_deg = -0.1
+max_deg = 0.1
+
+[[seat]]
+name = "cab"
+body = "tractor"
+eye = [1.0,3.122,4.42]
+fov_deg = 81
+chase_focus = { body = "tractor", at = [0,0,0.1], up = 1.60 }
+chase_distance_scale = 1.24
+
+[[engine]]
+name = "diesel"
+seat = "cab"
+power = 284000
+idle_rpm = 710
+rated_rpm = 2050
+start_s = 1.55
+
+[[control]]
+name = "travel"
+kind = "axis"
+label = "Drive forward / reverse"
+ends = ["reverse","drive forward"]
+key = "W / S"
+pad = "-LS y"
+
+[[control]]
+name = "steering"
+kind = "axis"
+label = "Steer right / left"
+ends = ["steer left","steer right"]
+key = "D / A"
+pad = "LS x"
+
+[[control]]
+name = "stop"
+kind = "hold"
+label = "Hold to brake"
+key = "Space"
+
+[[control]]
+name = "lift"
+kind = "axis"
+label = "Lower / raise bowl"
+ends = ["raise bowl","lower bowl"]
+key = "Down / Up"
+pad = "RS y"
+
+[[control]]
+name = "door"
+kind = "axis"
+label = "Open / close apron"
+ends = ["close apron","open apron"]
+key = "E / Q"
+pad = "LB + RS y"
+
+[[control]]
+name = "pusher"
+kind = "axis"
+label = "Extend / retract ejector"
+ends = ["retract ejector","extend ejector"]
+key = "X / Z"
+pad = "LB + RS x"
+
+[[steer]]
+name = "articulate"
+joint = "hitch_pin.steering"
+torque = 465000
+rate_deg = 23
+engine = "diesel"
+ask = "steering.value"
+
+[[roll_spring]]
+name = "centre"
+joint = "hitch_pin.roll"
+body = "tractor"
+axle = "front"
+k = 7
+from_deg = 1
+to_deg = 7
+max = 0.30
+
+[[pump]]
+name = "hydraulics"
+engine = "diesel"
+
+[[ram]]
+name = "height"
+joint = "trunnion"
+pump = "hydraulics"
+ask = "lift.value"
+# Near 0.32 m/s at the lip on flat ground. Relief in N m.
+rate_deg = 6.0
+relief = 1650000
+
+[[ram]]
+name = "open"
+joint = "gate"
+pump = "hydraulics"
+ask = "door.value"
+rate_deg = 18
+relief = 290000
+
+[[ram]]
+name = "unload"
+joint = "push"
+pump = "hydraulics"
+ask = "pusher.value"
+rate = 0.39
+relief = 345000
+
+# Passive hold. No driver input or hydraulic flow to the mount.
+[[ram]]
+name = "rear_hold"
+joint = "rear_mount"
+rate_deg = 1.0
+
+# Dirt Town owns the grade hotkey, target selection and engagement.
+[[grade_hold]]
+name = "road"
+engine = "diesel"
+body = "bridge"
+edge = { body = "bowl", across = [1,0,0], width = 3.0 }
+tilt_lock = false
+
+[wheels]
+radius = 0.985
+width = 0.81
+mass = 530
+rim_radius = 0.47
+tyre_freq = 4
+tyre_damping = 0.65
+friction = 1.0
+keyed = 0.36
+rolling_resistance = 0.035
+tyre_pressure = 320
+
+[[axle]]
+name = "front"
+body = "tractor"
+z = 3.63
+y = 0.985
+track = 2.40
+mount = "tyre"
+
+[[axle]]
+name = "back"
+body = "rear_frame"
+z = -4.37
+y = 0.985
+track = 2.40
+mount = "tyre"
+
+[[wheel_drive]]
+name = "drive"
+engine = "diesel"
+axles = ["front","back"]
+throttle = "travel.value"
+brake = "stop.value"
+rimpull = 205000
+top_speed = 11.1
+rise_s = 1.2
+brake_rise_s = 0.21
+engine_brake = 0.32
+gear_ratios = [5.75,3.54,2.25,1.46,1.0]
+reverse_ratios = [-5.75,-3.54]
+differential_ratio = 19
+
+[[recovery]]
+body = "rear_frame"
+side = "rear"
+at = [0,1.1,-5.95]
+
+[[engine_voice]]
+name = "engine_note"
+engine = "diesel"
+gain = 0.23
+cylinders = 6
+pipe_m = 1.7
+muffler_m = 0.76
+stack_m = 1.35
+turbo = 0.9
+
+[model]
+file = "prairie.mesh"
+rig = "wheels.toml"
+frames = [
+ { body = "tractor", at = [0,0,0] },
+ { body = "bridge", at = [0,1.63,2.30] },
+ { body = "bowl", at = [0,0.48,0] },
+ { body = "apron", at = [0,1.75,-1.62] }
+]

@@ -1,0 +1,13 @@
+format = 2
+id = "sc_road_gauges"
+name = "Shift Change - Road Gauges"
+author = "Shift Change"
+version = 1
+
+[[item]]
+id = "sc_straightedge"
+file = "sc_straightedge.toml"
+
+[[item]]
+id = "sc_crown"
+file = "sc_crown.toml"

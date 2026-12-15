@@ -1,0 +1,92 @@
+"""Rebuild, inspect the actual ZIPs, and simulate both vehicles with Lua."""
+import os
+from pathlib import Path
+import shutil
+import struct
+import subprocess
+import tempfile
+import tomllib
+from zipfile import ZipFile
+
+from build import ROOT, DIST, build
+
+TESTS = ROOT / 'tests'
+
+
+def check_mesh(path):
+    raw = path.read_bytes()
+    magic, version, n, groups, vertices, indices = struct.unpack_from('<4s5I',raw)
+    assert (magic,version)==(b'DIGM',2) and n>0 and indices%3==0
+    assert len(raw)==24+n*64+groups*20+vertices*28+indices*4
+    parts = {}
+    for i in range(n):
+        name, parent = struct.unpack_from('<32si',raw,24+i*64)
+        name = name.rstrip(b'\0').decode()
+        assert name and name not in parts and -1<=parent<i
+        parts[name] = parent
+    return parts
+
+
+def check_mod(base):
+    def read(file):
+        return tomllib.loads((base/file).read_text())
+    mod = read('mod.toml')
+    assert mod['format']==2 and mod['id']==base.name
+    for item in mod['item']:
+        d = read(item['file'])
+        parts = check_mesh(base/d['model']['file'])
+        if 'grade_hold' not in d:
+            continue
+        bodies = {b['name']: b for b in d['body']}
+        assert all(parts[b['part']]==-1 for b in bodies.values())
+        for axle in d['axle']:
+            body = bodies[axle['body']]
+            assert 'cut' not in body and not body.get('bears')
+        for j in d['joint']:
+            assert j['parent'] in bodies and j['child'] in bodies
+        assert len(d['grade_hold'])==1
+        assert 'cut' in bodies[d['grade_hold'][0]['edge']['body']]
+        rig = read(d['model']['rig'])
+        for wheel in rig['road_wheel']:
+            assert wheel['part'] in parts
+        for cyl in rig.get('pinned_ram',[]):
+            assert parts[cyl['barrel']]>=0 and parts[cyl['rod']]>=0
+        assert (base/d['scripts']['step']).is_file()
+
+
+def main():
+    if not __debug__:
+        raise SystemExit('Run without Python -O so validation assertions are enabled.')
+    lua = os.environ.get('LUA') or next((p for exe in ('lua5.4','lua5.3','texlua','lua')
+                                        if (p:=shutil.which(exe))), None)
+    if not lua:
+        raise SystemExit('Install Lua 5.3 or 5.4, or set LUA to a compatible executable.')
+    def test(file,*arguments):
+        subprocess.run([lua, TESTS/file, *arguments],check=True)
+    vehicles = build()
+    for path in vehicles+[DIST/'Dirt-Town-Road-Kit.zip',DIST/'Shift-Change-Mac.zip']:
+        with tempfile.TemporaryDirectory() as temp, ZipFile(path) as z:
+            assert z.testzip() is None
+            z.extractall(temp)
+            folders = [p.parent for p in Path(temp).rglob('mod.toml')]
+            assert folders
+            for folder in folders:
+                check_mod(folder)
+            if path not in vehicles:
+                continue
+            folder, = folders
+            if folder.name=='sc_g14':
+                controller = folder/'grader.luau'
+                test('both.lua','G14',TESTS/'baseline/g14_v2.luau',controller)
+                test('grader.lua',controller)
+            else:
+                controller = folder/'grade.luau'
+                test('both.lua','PS14',TESTS/'baseline/ps14_v8.luau',controller)
+                test('scraper.lua',controller)
+                if 'Fill-Test' in path.name:
+                    test('fill.lua',controller)
+    print('All five archives passed offline checks.')
+
+
+if __name__=='__main__':
+    main()

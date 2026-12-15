@@ -1,0 +1,500 @@
+name = "Prairie Line G14 - municipal grader"
+[scripts]
+step = "grader.luau"
+
+[[body]]
+name = "spine"
+part = "spine"
+mass = 4570
+center_of_mass = [0, 1.59, 0.9]
+inertia_box = [0.75, 1.17, 3.16]
+hull = true
+shape = [{ box = [0.89, 0.34, 0.735], at = [0, 1.465, -1.48] }, { box = [0.835, 0.744, 0.734], at = [0, 2.527, -1.43] }, { box = [0.22, 0.201, 1.15], at = [0, 2.203, 0.52] }, { box = [0.224, 0.178, 0.626], at = [0, 2, 2.176] }, { box = [0.207, 0.179, 0.466], at = [0, 1.683, 2.965] }, { box = [0.238, 0.274, 0.43], at = [0, 1.307, 3.663] }, { box = [0.55, 0.221, 0.207], at = [0, 1.26, 4.127] }]
+
+[[body]]
+name = "power"
+part = "power"
+origin = [0, 1.12, -2.13]
+mass = 8050
+center_of_mass = [0, 1.223, -3.914]
+inertia_box = [0.775, 0.831, 1.79]
+hull = true
+shape = [{ box = [0.523, 0.415, 1.351], at = [0, 0.943, -3.711] }, { box = [0.721, 0.424, 1.44], at = [0, 1.721, -3.967] }, { box = [0.831, 0.123, 0.252], at = [0, 1.019, -5.485] }]
+
+[[body]]
+name = "socket"
+part = "socket"
+origin = [0, 1.04, 3.08]
+mass = 124
+center_of_mass = [0, 1.04, 3.08]
+inertia_box = [0.16, 0.18, 0.19]
+shape = [{ box = [0.1, 0.107, 0.105], at = [0, 1.04, 3.08] }]
+
+[[body]]
+name = "trunnion"
+part = "trunnion"
+origin = [0, 1.04, 3.08]
+mass = 131
+center_of_mass = [0, 1.04, 3.08]
+inertia_box = [0.229, 0.151, 0.19]
+shape = [{ box = [0.192, 0.07, 0.07], at = [0, 1.04, 3.08] }]
+
+[[body]]
+name = "drawbar"
+part = "drawbar"
+origin = [0, 1.04, 3.08]
+mass = 803
+center_of_mass = [0, 1.041, 1.1]
+inertia_box = [0.862, 0.147, 1.775]
+shape = [{ box = [0.773, 0.075, 0.58], at = [0, 1.039, 0.594] }, { box = [0.263, 0.075, 1.01], at = [0, 1.045, 2.06] }]
+
+[[body]]
+name = "circle"
+part = "circle"
+origin = [0, 1.04, 0.6]
+mass = 624
+center_of_mass = [0, 0.771, 0.531]
+inertia_box = [0.799, 0.281, 0.804]
+shape = [{ box = [0.672, 0.076, 0.695], at = [0, 0.843, 0.608] }, { box = [0.518, 0.191, 0.101], at = [0, 0.562, 0.099] }]
+
+[[body]]
+name = "yoke"
+part = "yoke"
+origin = [0, 0.348, 0.082]
+mass = 248
+center_of_mass = [0, 0.462, 0.088]
+inertia_box = [0.581, 0.175, 0.108]
+shape = [{ box = [0.521, 0.102, 0.056], at = [0, 0.44, 0.085] }]
+
+[[body]]
+name = "board"
+part = "board"
+origin = [0, 0.14, 0.405]
+mass = 653
+center_of_mass = [0, 0.475, 0.254]
+inertia_box = [2.135, 0.331, 0.114]
+cut = { sharpness = 0.016, face = { width = 4.27, height = 0.665, thickness = 0.052, at = [0, 0.14, 0.405] } }
+shape = [{ profile = [[0, 0], [0.09, -0.084], [0.186, -0.136], [0.279, -0.163], [0.382, -0.165], [0.48, -0.148], [0.577, -0.107], [0.665, -0.04]], width = 4.27, thickness = 0.052, at = [0, 0.14, 0.405], grains = true }]
+
+[[body]]
+name = "saddle"
+part = "saddle"
+origin = [0, 2.282, 0.67]
+mass = 276
+center_of_mass = [0, 2.342, 0.67]
+inertia_box = [0.96, 0.42, 0.117]
+shape = [{ box = [0.859, 0.079, 0.081], at = [0, 2.355, 0.674] }]
+
+[[joint]]
+name = "waist"
+kind = "articulation"
+parent = "spine"
+child = "power"
+at = [0, 1.12, -2.13]
+axes = [{ name = "yaw", axis = [0, 1, 0], min_deg = -20, max_deg = 20, hz = 3.2, damping = 1 }, { name = "roll", axis = [0, 0, 1], min_deg = -1.25, max_deg = 1.25 }]
+
+[[joint]]
+name = "swing"
+kind = "hinge"
+parent = "spine"
+child = "socket"
+at = [0, 1.04, 3.08]
+axis = [0, 1, 0]
+min_deg = -17
+max_deg = 17
+
+[[joint]]
+name = "elevation"
+kind = "hinge"
+parent = "socket"
+child = "trunnion"
+at = [0, 1.04, 3.08]
+axis = [1, 0, 0]
+min_deg = -7.5
+max_deg = 7.6
+
+[[joint]]
+name = "incline"
+kind = "hinge"
+parent = "trunnion"
+child = "drawbar"
+at = [0, 1.04, 3.08]
+axis = [0, 0, 1]
+min_deg = -82
+max_deg = 82
+
+[[joint]]
+name = "turn"
+kind = "hinge"
+parent = "drawbar"
+child = "circle"
+at = [0, 1.04, 0.6]
+axis = [0, 1, 0]
+min_deg = -72
+max_deg = 72
+
+[[joint]]
+name = "rake"
+kind = "hinge"
+parent = "circle"
+child = "yoke"
+at = [0, 0.348, 0.082]
+axis = [1, 0, 0]
+min_deg = -15
+max_deg = 33
+
+[[joint]]
+name = "slide"
+kind = "slider"
+parent = "yoke"
+child = "board"
+at = [0, 0.14, 0.405]
+axis = [1, 0, 0]
+min = -1.15
+max = 1.15
+
+[[joint]]
+name = "index"
+kind = "hinge"
+parent = "spine"
+child = "saddle"
+at = [0, 2.282, 0.67]
+axis = [0, 0, 1]
+min_deg = -82
+max_deg = 82
+
+[[seat]]
+name = "station"
+body = "spine"
+eye = [0, 2.849, -1.53]
+fov_deg = 82
+chase_focus = { body = "spine", at = [0, 0, -0.605], up = 1.38 }
+chase_distance_scale = 1.18
+
+[[engine]]
+name = "diesel"
+seat = "station"
+idle_rpm = 735
+rated_rpm = 2100
+start_s = 1.45
+
+[[control]]
+name = "travel"
+label = "Drive forward / reverse"
+kind = "axis"
+ends = ["reverse", "forward"]
+key = "W / S"
+pad = "-LS y"
+
+[[control]]
+name = "steering"
+label = "Steer front wheels"
+kind = "axis"
+ends = ["right", "left"]
+key = "A / D"
+pad = "-LS x"
+
+[[control]]
+name = "brake"
+label = "Hold to brake"
+kind = "hold"
+key = "Space"
+pad = "B"
+
+[[control]]
+name = "bend"
+label = "Articulate frame"
+kind = "axis"
+ends = ["rear left", "rear right"]
+key = "V / C"
+
+[[control]]
+name = "lift"
+label = "Lift both blade ends"
+kind = "axis"
+ends = ["lower", "raise"]
+key = "Up / Down"
+pad = "-RS y"
+
+[[control]]
+name = "bank"
+label = "Bank moldboard"
+kind = "axis"
+ends = ["right end up", "left end up"]
+key = "Left / Right"
+pad = "-RS x"
+
+[[control]]
+name = "left_end"
+label = "Left end lift"
+kind = "axis"
+ends = ["lower", "raise"]
+key = "U / H"
+
+[[control]]
+name = "right_end"
+label = "Right end lift"
+kind = "axis"
+ends = ["lower", "raise"]
+key = "I / K"
+
+[[control]]
+name = "angle"
+label = "Turn circle"
+kind = "axis"
+ends = ["right end back", "left end back"]
+key = "Q / E"
+pad = "d-pad left / d-pad right"
+
+[[control]]
+name = "shift"
+label = "Swing drawbar"
+kind = "axis"
+ends = ["left", "right"]
+key = "G / F"
+
+[[control]]
+name = "side"
+label = "Slide moldboard"
+kind = "axis"
+ends = ["right", "left"]
+key = "Z / X"
+pad = "LB + -RS x"
+
+[[control]]
+name = "pitch"
+label = "Tip moldboard"
+kind = "axis"
+ends = ["back", "forward"]
+key = "T / R"
+pad = "LB + -RS y"
+
+[[control]]
+name = "skim"
+label = "Float lift"
+kind = "toggle"
+key = "N"
+
+[[steer]]
+name = "frame"
+joint = "waist.yaw"
+torque = 312000
+rate_deg = 11
+engine = "diesel"
+ask = "bend.value"
+held = true
+
+[[roll_spring]]
+name = "stabilizer"
+joint = "waist.roll"
+body = "spine"
+axle = "front"
+k = 18
+from_deg = 0.1
+to_deg = 1
+max = 0.35
+
+[[pump]]
+name = "pump"
+engine = "diesel"
+
+[[ram]]
+name = "reach"
+joint = "swing"
+pump = "pump"
+ask = "shift.value"
+rate_deg = 6
+relief = 280000
+
+[[ram]]
+name = "raise"
+joint = "elevation"
+pump = "pump"
+ask = "lift.value"
+rate_deg = 5
+relief = 315000
+float_relief = 9800
+
+[[ram]]
+name = "roll"
+joint = "incline"
+pump = "pump"
+ask = "bank.value"
+rate_deg = 10
+relief = 192000
+
+[[ram]]
+name = "rotate"
+joint = "turn"
+pump = "pump"
+ask = "angle.value"
+rate_deg = 15
+relief = 103000
+
+[[ram]]
+name = "tilt"
+joint = "rake"
+pump = "pump"
+ask = "pitch.value"
+rate_deg = 10
+relief = 67000
+
+[[ram]]
+name = "offset"
+joint = "slide"
+pump = "pump"
+ask = "side.value"
+rate = 0.255
+relief = 105000
+
+[[ram]]
+name = "linkbar"
+joint = "index"
+pump = "pump"
+rate_deg = 13
+relief = 157000
+
+[[grade_hold]]
+name = "finish"
+body = "spine"
+edge = { body = "board", across = [1, 0, 0], width = 4.27 }
+engine = "diesel"
+tilt_lock = true
+step = 0.02
+offset_max = 1.0
+releases = "skim"
+
+[wheels]
+radius = 0.685
+width = 0.436
+rim_radius = 0.321
+mass = 214
+tyre_freq = 4.7
+tyre_damping = 0.66
+friction = 0.95
+keyed = 0.28
+rolling_resistance = 0.031
+tyre_pressure = 245
+
+[[axle]]
+name = "front"
+body = "spine"
+z = 3.65
+y = 0.685
+track = 2.12
+mount = "tyre"
+oscillate = { pivot_y = 0.81, roll_max_deg = 12, roll_rate = 1.05, roll_friction = 0.04 }
+
+[[axle]]
+name = "lead"
+body = "power"
+z = -2.98
+y = 0.685
+track = 2.12
+mount = "tyre"
+
+[[axle]]
+name = "trailing"
+body = "power"
+z = -4.61
+y = 0.685
+track = 2.12
+mount = "tyre"
+
+[[bogie]]
+name = "tandem"
+axles = ["lead", "trailing"]
+pitch_max_deg = 15
+rate = 0.85
+
+[[road_drive]]
+name = "drive"
+engine = "diesel"
+axles = ["front", "lead", "trailing"]
+throttle = "travel.value"
+brake = "brake.value"
+steer = "steering.value"
+steer_max_deg = 45
+steer_rate = 1.15
+brake_torque = 14800
+max_speed = 11.4
+limited_slip = 1.23
+engine_torque = 905
+torque_curve = [0.76, 1.0, 0.82]
+engine_inertia = 2.65
+gear_ratios = [6.85, 4.84, 3.36, 2.43, 1.78, 1.32, 1.01, 0.8]
+reverse_ratios = [-6.7, -4.7, -3.4, -2.38, -1.81, -1.29]
+differential_ratio = 16.45
+
+[[recovery]]
+body = "spine"
+side = "front"
+at = [0, 1.057, 4.36]
+
+[[recovery]]
+body = "power"
+side = "rear"
+at = [0, 0.91, -5.712]
+
+[[lamp]]
+part = "spine"
+at = [-0.88, 1.99, 3.65]
+aim = [-0.085, -0.22, 1]
+
+[[lamp]]
+part = "spine"
+at = [-0.461, 3.194, -0.33]
+aim = [-0.39, -1, 0.36]
+
+[[lamp]]
+part = "power"
+kind = "tail"
+at = [-0.687, 0.155, -3.467]
+aim = [0, 0, -1]
+
+[[lamp]]
+part = "power"
+kind = "backup"
+at = [-0.55, 0.155, -3.46]
+aim = [0, -0.32, -1]
+
+[[lamp]]
+part = "spine"
+at = [0.88, 1.99, 3.65]
+aim = [0.085, -0.22, 1]
+
+[[lamp]]
+part = "spine"
+at = [0.461, 3.194, -0.33]
+aim = [0.39, -1, 0.36]
+
+[[lamp]]
+part = "power"
+kind = "tail"
+at = [0.687, 0.155, -3.467]
+aim = [0, 0, -1]
+
+[[lamp]]
+part = "power"
+kind = "backup"
+at = [0.55, 0.155, -3.46]
+aim = [0, -0.32, -1]
+
+[warning_light]
+part = "spine"
+at = [0.771, 3.48, -1.86]
+
+[[engine_voice]]
+name = "sound"
+engine = "diesel"
+gain = 0.22
+cylinders = 6
+pipe_m = 1.39
+muffler_m = 0.78
+stack_m = 1.21
+turbo = 0.73
+
+[model]
+file = "line.mesh"
+rig = "motion.toml"
+frames = [{ body = "spine", at = [0, 0, 0] }, { body = "power", at = [0, 1.12, -2.13] }, { body = "socket", at = [0, 1.04, 3.08] }, { body = "trunnion", at = [0, 1.04, 3.08] }, { body = "drawbar", at = [0, 1.04, 3.08] }, { body = "circle", at = [0, 1.04, 0.6] }, { body = "yoke", at = [0, 0.348, 0.082] }, { body = "board", at = [0, 0.14, 0.405] }, { body = "saddle", at = [0, 2.282, 0.67] }]

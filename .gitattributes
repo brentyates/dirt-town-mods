@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.mesh binary
+*.jpg binary
+*.pdf binary

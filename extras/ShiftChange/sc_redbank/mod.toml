@@ -1,0 +1,13 @@
+format = 2
+id = "sc_redbank"
+name = "Shift Change - Redbank Earthworks"
+author = "Shift Change"
+version = 1
+
+[[item]]
+id = "sc_yard"
+file = "sc_yard.toml"
+
+[[item]]
+id = "sc_safety"
+file = "sc_safety.toml"

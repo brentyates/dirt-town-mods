@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shift Change • Road planner</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f3eb;color:#162833;font:15px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif}header{background:#132734;color:#fff;border-top:5px solid #fbb333}main,header>div{max-width:1100px;margin:auto;padding:24px}header>div{display:flex;align-items:center;justify-content:space-between;gap:12px}h1,h2,p{margin:0}h1{font-size:clamp(25px,4vw,38px);line-height:1.25;letter-spacing:-1px}h2{font-size:20px;letter-spacing:-.4px}small,b,button{font:bold 12px/1.5 ui-monospace,Menlo,monospace;letter-spacing:.6px}small{color:#ffc24e}button{background:#ffb938;color:#132734;border:0;border-radius:5px;padding:10px 15px;cursor:pointer}button:hover{background:#ffd57a}main{display:grid;grid-template-columns:278px 1fr;gap:20px;align-items:start}article,section{background:white;border:1px solid #dbdfd9;border-radius:10px;padding:20px}section{margin-bottom:16px}article p,p.hint{color:#485e64;font-size:14px;margin:8px 0 14px}label{display:block;font-weight:600;font-size:14px;margin:13px 0 4px}input,select{background:#fafbf9;color:inherit;padding:8px;font:16px ui-monospace,Menlo,monospace;border:1px solid #bbc6c5;border-radius:5px;width:100%;height:40px}input:focus,select:focus{outline:2px solid #16796d}hr{margin:20px 0;border:0;border-top:1px solid #dde4e4}.results{display:flex;flex-wrap:wrap;gap:14px 30px;padding:0 0 14px}.results span{font-size:23px;font-weight:bold;display:block;letter-spacing:-.6px}b{color:#14695f}svg{display:block;width:100%;height:auto}#error{background:#ffead0;border-radius:8px;padding:18px}table{width:100%;border-collapse:collapse;font:14px ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}td,th{text-align:right;padding:8px 5px}th{font:600 13px -apple-system,sans-serif;color:#586770}td:first-child,th:first-child{text-align:left}tr:nth-child(even){background:#f1f6f4}td:nth-child(2){color:#0c635b;font-weight:bold}.scroll{overflow:auto}#tips{margin-top:12px}#card{min-width:0}header button+button{margin-left:6px;background:#f5f3eb}.key{background:#eef5f3;padding:12px;border-radius:6px;font-size:14px}.controls{display:flex;gap:4px}
+@media(max-width:780px){main{grid-template-columns:1fr;padding:12px}header>div{flex-wrap:wrap}article{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}article h2,article p,article hr{grid-column:1/-1}article div{min-width:0}label{font-size:13px}.results{gap:12px}.results span{font-size:18px}section{padding:14px}}
+@media print{header{color:#132734;background:white}.controls{display:none}main{display:block}article{display:none}body{background:white}header>div{padding:5px 24px}section{border:none;padding:0}tr{break-inside:avoid}svg{max-width:510px}td{padding:4px}small{color:#14695f}}
+</style>
+<header><div><div><small>SHIFT CHANGE &nbsp; / &nbsp; DIRT TOWN</small><h1>Road planner</h1></div><div class="controls"><button id="export">Save CSV</button><button onclick="window.print()">Print</button></div></div></header>
+<main>
+<article id="inputs"><h2>Plan a stretch</h2><p>Use the same height reference at both ends. For a relative plan, start at zero and enter the rise or fall.</p>
+<div><label for="len">Road length (m)</label><input type="number" min="1" max="5000" step="any" value="80" id="len"></div>
+<div><label for="step">Stick spacing (m)</label><input type="number" min="1" max="5000" step="any" value="10" id="step"></div>
+<div><label for="a">Start height (m)</label><input type="number" min="-5000" max="5000" step="any" value="0" id="a"></div>
+<div><label for="z">End height (m)</label><input type="number" min="-5000" max="5000" step="any" value="3.5" id="z"></div>
+<div><label for="ease">Level transition at each end (m)</label><input type="number" min="0" max="2500" step="any" value="10" id="ease"></div>
+<p>Ease into and out of the climb. Set this to 0 for a constant slope.</p>
+<hr>
+<div><label for="width">Road width (m)</label><input id="width" type="number" min="1" max="80" step="any" value="4"></div>
+<div><label for="crown">Centre to edge</label><select id="crown"><option value="2">2% crown</option><option value="0">Flat</option><option value="3">3% crown</option></select></div>
+<div><label for="depth">Finished gravel depth (cm)</label><input id="depth" type="number" min="1" max="200" step="any" value="20"></div>
+<p>These are design choices. Adjust for your site and the height steps available in the game.</p>
+</article>
+<div id="card"><div id="error" role="alert" hidden></div>
+<div id="output">
+<section><div class="results"><div><b>STEEPEST GRADE</b><span id="grade"></span></div><div><b>EDGE DROP</b><span id="drop"></span></div><div><b>GRAVEL IN PLACE</b><span id="volume"></span></div></div>
+<svg viewBox="0 0 660 222" role="img" aria-label="Proposed centre heights along the road, exaggerated vertically" id="graph"></svg>
+<p class="hint" id="summary"></p><p class="key" id="tool"></p></section>
+<section><h2>Grade stick targets</h2><p class="hint">Measure along the route from the first stick. All figures are in metres. The base is the prepared ground under the gravel at the centreline.</p>
+<div class="scroll"><table><thead><tr><th>Distance</th><th>Centre</th><th>Both edges</th><th>Base</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="hint" id="tips">Set the game’s grade sticks in ROAD mode. Use the centre heights as targets and shape the edges manually. Check the surface again after rolling. Gravel volume assumes a uniform vertical layer and excludes extra loose material, shoulders and earthworks.</p>
+<b>OFFLINE WORKSHEET &nbsp; / &nbsp; NO GAME OR SAVE ACCESS</b></section></div></div>
+</main>
+<script>
+const el=id=>document.getElementById(id),fmt=(x,n=3)=>(Math.sign(x)*Math.round((Math.abs(x)+Number.EPSILON*Math.max(1,Math.abs(x)))*10**n)/10**n).toFixed(n);
+let csv='';
+function run(){
+ const err=el('error'),out=el('output'),btn=el('export');
+ function stop(s){err.textContent=s;err.hidden=false;out.hidden=true;btn.disabled=true;csv=''}
+ for(const i of document.querySelectorAll('input'))if(!i.value||!i.checkValidity())return stop('Enter a value from '+i.min+' to '+i.max+' for '+i.labels[0].textContent+'.');
+ const [L,S,A,Z,E,W,C,D]=['len','step','a','z','ease','width','crown','depth'].map(i=>Number(el(i).value));
+ if(E>L/2)return stop('Each end transition must fit within half the route length. Try '+L/2+' m or less.');
+ if(L/S>1000)return stop('Increase stick spacing to use 1,000 intervals or fewer.');
+ err.hidden=true;out.hidden=false;btn.disabled=false;
+ const slope=(Z-A)/(L-E),drop=W*C/200;
+ function ht(x){if(x<E)return A+slope*x*x/(2*E);if(x>L-E)return Z-slope*(L-x)**2/(2*E);return A+slope*(x-E/2)}
+ const positions=[0,L];
+ for(let i=1;i*S<L-1e-6;i++)positions.push(i*S);
+ if(E>0)positions.push(E,L-E,E/2,L-E/2);
+ const stops=[...new Set(positions.map(x=>+x.toFixed(6)))].sort((a,b)=>a-b);
+ const rows=stops.map(x=>[fmt(x),fmt(ht(x)),fmt(ht(x)-drop),fmt(ht(x)-D/100)]);
+ csv=['distance_m,centre_m,edge_m,base_centre_m',...rows.map(r=>r.join(','))].join('\r\n');
+ el('grade').textContent=fmt(Math.abs(slope)*100,2)+'%';
+ el('drop').textContent=fmt(drop*1000,1)+' mm';
+ el('volume').textContent=fmt(L*W*D/100,2)+' m³';
+ el('rows').innerHTML=rows.map(row=>'<tr>'+row.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>').join('');
+ el('summary').textContent=L+' m long × '+W+' m wide · '+D+' cm gravel · '+C+'% crown · '+stops.length+' targets. '+(E?'Extra points mark the middle and end of each '+E+' m transition. ':'Constant slope. ')+'The profile exaggerates height.';
+ el('tool').textContent=C===2&&W===4?'Centre the 4 m crown template over the road. Its middle rises 40 mm above its ends. Use the straightedge along each wheel track.':C===0?'Check the surface with the straightedge along the wheel tracks and across the road where it fits.':'Use the straightedge along each wheel track. The supplied crown template spans 4 m at 2% and does not match this full cross section.';
+ const x=t=>62+558*t/L,lo=Math.min(A,Z)-.15,hi=Math.max(A,Z)+.15,y=v=>171-130*(v-lo)/(hi-lo);
+ let svg='<rect width="660" height="222" rx="8" fill="#152b38"/><g font-family="monospace" font-size="13" fill="#c8d9db">';
+ const levels=Math.abs(y(A)-y(Z))<18?[A]:Math.abs(y(A)-y(Z))<35?[A,Z]:[A,(A+Z)/2,Z];
+ for(let v of levels)svg+='<path stroke="#345260" d="M62 '+y(v)+'H620"/><text x="8" y="'+(y(v)+4)+'">'+fmt(v,2)+'</text>';
+ const curve=Array.from({length:161},(_,i)=>x(i/160*L)+','+y(ht(i/160*L))).join(' ');
+ svg+='<polygon fill="#1b5459" points="62,182 '+curve+' 620,182"/><polyline points="'+curve+'" stroke="#72ddd0" stroke-width="3" fill="none"/>';
+ for(let t of stops)svg+='<circle cx="'+x(t)+'" cy="'+y(ht(t))+'" r="'+(stops.length>70?1.6:4)+'" fill="#ffc24e"><title>'+fmt(t)+' m · '+fmt(ht(t))+' m</title></circle>';
+ el('graph').innerHTML=svg+'<text x="14" y="21">CENTRE HEIGHT (m)</text><text x="62" y="205">0 m</text><text x="620" y="205" text-anchor="end">'+L+' m</text></g>';
+}
+el('inputs').addEventListener('input',run);
+el('export').onclick=()=>{if(!csv)return;const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));link.download='grade-sticks.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000)};
+run();
+</script></html>

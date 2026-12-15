@@ -1,0 +1,70 @@
+SHIFT CHANGE    /    Road kit for Dirt Town on Mac
+
+The planner runs separately in your browser. The two gauges are experimental
+Format 2 attachments. Neither component changes the materials or strength
+of the road. No auto-grading, higher compaction rates, money changes or
+game file patches are included. This kit cannot produce asphalt.
+
+Plan the road
+
+Open Road Planner.html in your browser. It runs offline. Measure distance
+along your planned road in plan view. Enter the start and end heights using
+the same reference point. If you only know the difference, use zero for
+the start and the change in elevation for the end. Use a negative change
+for a descent. For a hill with a crest, plan the two sides separately.
+
+On a stretch connecting two flat areas, set a transition length at each
+end. The grade ramps from level to a steady slope and back to level.
+The middle has to be steeper to compensate. Keep an eye on the peak grade.
+For a constant slope, enter zero transition length. Keep a printout or
+save a CSV if you want to revisit your numbers after closing the page.
+
+For example, the default 80 m stretch climbs 3.5 m. Over the first 10 m
+it eases into a 5% climb. It holds that grade for 60 m, then eases out
+over the last 10 m. A 4 m wide road with 20 cm of finished gravel needs
+64 cubic metres in place. These are suggested dimensions for a test, and
+the amount of loose material to haul may differ.
+
+Build a test stretch
+
+1. Use the game's ROAD grade sticks. Start with the base targets down
+   the centre and use the nearest available height steps. Grade the base
+   before hauling gravel. Keep the shoulders clear for drainage.
+2. Place gravel and work toward the centre and edge targets. Roll the
+   surface with the stock compactor. Look for changes after each pass.
+   The displayed figures are geometric targets. The game may round them.
+3. Check along each wheel track. Fill low spots or trim high ones, then
+   roll again. A slow drive in a loaded truck is the final check.
+
+Optional gauges
+
+Open the in-game MODS page and find the local mods folder for your profile.
+Quit, then copy just the sc_road_gauges folder into it. Check for
+mods/sc_road_gauges/mod.toml. Reopen the game, reload mods if available,
+and enable Shift Change - Road Gauges. No external loader is required by
+the files. Test on a fresh single-player site before using a valued save.
+
+Look for Straightedge and Crown template at the Forward Station. Try
+an empty wheel loader bracket at the two rear hooks. Carry the gauge
+low. Approach from the side of the road to orient the straightedge along
+a wheel track. Lower it gently, release it and look along the white strip
+for daylight or rocking. Lift clear before moving. The marks are 10 cm
+apart, numbered every half metre from the centre.
+
+Set the crown template across the road, with CENTRE over the middle.
+On a 4 m road with 2% fall each way, the middle sits 40 mm above the ends.
+The gauge is a visual reference. Its underside uses stepped collision
+boxes, and soft ground, grade changes and terrain resolution can affect
+the reading. Neither gauge measures density or displays survey data.
+The tools weigh 285 kg each and can disturb loose ground.
+
+The files and models were checked offline. The station listing, estimated
+hook fit, stability and ground contact have not been tested on a live Mac.
+If you see clipping or shaking, stop the test. To uninstall, remove the
+gauges from your site before saving, disable the mod, quit and move
+sc_road_gauges out of mods. Keep a backup of any existing save.
+
+References
+https://store.steampowered.com/app/5275590/Dirt_Town/
+https://store.steampowered.com/news/app/5275590/view/1851729137126804
+https://github.com/veilednet/DirtTownModLoader/blob/main/tools/dt_check.py

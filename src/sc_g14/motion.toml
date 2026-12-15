@@ -1,0 +1,59 @@
+[[road_wheel]]
+wheel = 0
+part = "tyre0"
+
+[[road_wheel]]
+wheel = 1
+part = "tyre1"
+
+[[road_wheel]]
+wheel = 2
+part = "tyre2"
+
+[[road_wheel]]
+wheel = 3
+part = "tyre3"
+
+[[road_wheel]]
+wheel = 4
+part = "tyre4"
+
+[[road_wheel]]
+wheel = 5
+part = "tyre5"
+
+[[pinned_ram]]
+frame = 8
+up = "x"
+barrel = "lift_l_barrel"
+rod = "lift_l_rod"
+
+[[pinned_ram]]
+frame = 8
+up = "x"
+barrel = "lift_r_barrel"
+rod = "lift_r_rod"
+
+[[pinned_ram]]
+frame = 0
+up = "x"
+barrel = "reach_barrel"
+rod = "reach_rod"
+
+[[pinned_ram]]
+frame = 0
+up = "y"
+barrel = "steer_l_barrel"
+rod = "steer_l_rod"
+
+[[pinned_ram]]
+frame = 0
+up = "y"
+barrel = "steer_r_barrel"
+rod = "steer_r_rod"
+
+[[pinned_ram]]
+frame = 5
+up = "y"
+barrel = "tip_barrel"
+rod = "tip_rod"

@@ -1,0 +1,69 @@
+SHIFT CHANGE   /   Dirt Town   /   Mac Steam edition
+First test build   •   Format 2   •   Seven portable signs
+
+Pick any combination of folders
+
+  sc_roadworks   Road Closed, Detour Left and Detour Right
+  sc_redbank     Redbank Earthworks site office and a rollover joke
+  sc_motoclub    Quarry MX Start and Finish
+
+The counter stays at zero, the amber lenses are decorative and the race signs
+do not track laps. These are solid, freestanding loader attachments. They
+take up space and can tip over. Each weighs 185 kg. There is no bucket,
+power source, ground-cutting tool, script, separate loader or game-file patch.
+The game controls availability, ordering and any fees.
+
+Try one on a new site first
+
+1. Update Dirt Town in Steam. Open MODS in the game and look for the
+   local mods folder shown for your active profile. Use that folder in
+   Finder. If you have a path, press Shift-Command-G and paste it.
+   If your build has no MODS page, stop here and check your game version.
+2. Quit the game. Copy just sc_roadworks from the extracted folder to that
+   mods folder. Check the layout in Finder. It should look like this.
+
+       mods/
+         sc_roadworks/
+           mod.toml
+           sc_closed.toml
+           sc_closed.mesh
+           sc_closed.jpg
+           ...and the left and right signs
+
+   Keep the files together. Leave the outer ShiftChange folder, this guide
+   and the PDF outside mods. Leave the Steam app bundle untouched.
+3. Reopen the game. In MODS, use Reload if available and turn on
+   Shift Change - Roadworks. Check for any errors. Start a fresh single-player
+   site before trying your main save.
+4. Look for Road Closed among the attachments at the Forward Station.
+   Try an empty wheel loader bracket. Approach the two hooks on the back
+   of the sign, line up the shaft with the seats and use the game's normal
+   attachment lock. Lift just off the ground, move slowly and set both feet
+   on level ground before releasing. Check that the lettering faces traffic.
+5. If that works, add the other folders the same way. Back up any valued
+   save before introducing a new mod. For co-op, check with the host first.
+
+If it fails
+
+  The manifests and packed geometry were checked offline. The Mac game
+  was unavailable for testing. The bracket measurements are estimates.
+  Station listing, pinning, ground contact and saved placement need a live test.
+  If the mod is rejected, keep the exact MODS error and your game version.
+  For an alignment issue, a side view of the empty bracket beside the hooks
+  is useful. If it clips or shakes, stop the test and disable the pack.
+
+Removal
+
+  Remove placed signs in game and save before disabling the relevant pack.
+  Quit, then move its sc_ folder out of mods. Keep your original save backup
+  in case the game asks for a missing mod. For a disposable test site, you
+  can simply leave the site and disable the pack.
+
+Developer announcement
+https://store.steampowered.com/news/app/5275590/view/1851729137126804
+
+Community format references and offline checker
+https://github.com/NightPotato/Dirt-Town-Modding-Tools
+https://github.com/veilednet/DirtTownModLoader/blob/main/tools/dt_check.py
+
+The ZIP contains only original mod data, renders and instructions.
