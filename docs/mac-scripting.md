@@ -1,6 +1,6 @@
 # Dirt Town machine scripting on Mac
 
-Steam build `27366926`, arm64, 15 December 2026. The last game checks used PS14 v14 and G14 v3. PS14 v15 uses these APIs and awaits in-game verification. Both mods appeared at the station. The [Flower Hill drive](engineering.md#flower-hill-drive-on-mac) covered the PS14. The G14 still needs a drive.
+Steam build `27366926`, arm64, 15 December 2026. The last PS14 field readings came from v15 on Valley. PS14 v16 awaits in-game verification. Both mods appeared at the station. The [Flower Hill drive](engineering.md#flower-hill-drive-on-mac) covered the PS14. The G14 still needs a drive.
 
 ## Evidence and limits
 
@@ -16,7 +16,7 @@ The scraper sets the bowl origin and the cut face reference to [0, 0.48, 0]. The
 
 **Grade.** The height error is target height plus selected offset minus the edge height. A positive error calls for lift. The PS14 trunnion uses a negative valve request to lift. The G14 uses a positive one. Both use the same error controller and release AUTO on manual lift. The G14 also releases on manual bank, individual end input or float. Its cross error depends on the road gradient projected along the horizontal direction of the rotated blade. A longitudinal climb therefore matters with an angled blade. Confirm the sign and scaling with a live trace before tuning the roll gain.
 
-**Load.** In the local simulation path, pump and drive loads are each clamped to 0–1. Overall load is their maximum. A pump at 95% and drive at 30% therefore give the same overall reading as the reverse. Use the separate channels. The cut force is a machine-level scalar and can include a pinned tool. Its units, sign, idle noise and timing still need calibration. The PS14 auto-eject currently pauses when the absolute reading exceeds 0.01. Check that threshold in the game with an empty bowl. The [v15 controller](PS14-loading.md) uses forward input, speed and absolute cut force. A buried knife can unload the drive. Its thresholds are provisional.
+**Load.** In the local simulation path, pump and drive loads are each clamped to 0–1. Overall load is their maximum. A pump at 95% and drive at 30% therefore give the same overall reading as the reverse. Use the separate channels. The cut force is a machine-level scalar and can include a pinned tool. Its units, sign, idle noise and timing still need calibration. Valley readings showed cutting force over hollows. The [v16 controller](PS14-loading.md) pauses feed at an absolute reading of 143,500 and requires sustained high ground to retract. Stall relief uses forward input, speed and absolute cut force. A buried knife can unload the drive. Its thresholds are provisional.
 
 ## Native API inventory
 
@@ -55,4 +55,4 @@ Use `machine.name(...)` for a function and `handle:method(...)` for a handle. Re
 1. Verify both items load and check the remapped controls. Confirm manual lift releases AUTO in both directions. Older saves may restore changed joints at rest.
 2. Follow the [PS14 spreading test](PS14-auto-eject.md). Look for false feed on a finished slope, loss of readings or continuous cutting force. Check the physical gate angle at the first extension request.
 3. Set the G14 blade square then turn it both ways on a plane with a known climb and crossfall. Compare the two end heights after settling. Test float, manual takeover and a second hydraulic demand.
-4. Compare the v15 `PS14-auto` trace across a heavy cut, a hollow, braking and another cut. Compare requested feed with actual stroke. Keep raw logs local.
+4. Compare the v16 `PS14-auto` trace across a heavy cut, a hollow, braking and another cut. Compare requested feed with actual stroke and check uphill lead against the native edge error. Keep raw logs local.

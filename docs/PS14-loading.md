@@ -1,4 +1,4 @@
-# PS14 v15 · Automatic cut and fill
+# PS14 v16 · Automatic cut and fill
 
 **Choose a target, press the game's grade hold key (normally `/`) and drive forward.** Start stopped or moving. AUTO controls the bowl, apron and ejector together. The same engagement can cross multiple high and low spots. This build has passed offline checks and awaits a drive in Dirt Town.
 
@@ -6,11 +6,11 @@ Use the game's grade group selector to follow sticks or choose Level. Level uses
 
 | On the ground | What AUTO requests |
 | --- | --- |
-| Above target or cutting under load | Open the apron, retract the ejector and follow grade. |
-| Knife bogs down under forward power | Temporarily lift the knife to ease the cut. |
-| Below target | Open the apron and [meter the ejector](PS14-auto-eject.md) once the knife is close to grade. |
+| Ground above target | Open the apron, retract the ejector and follow grade. |
+| Knife bogs down under forward power | Lift to regain movement, then ease back to grade. Leave AUTO on for the next pass. |
+| Ground below target | Open the apron and [meter the ejector](PS14-auto-eject.md) at any forward speed once the knife clears heavy resistance. |
 | Finished patch | Stop the ejector. Begin closing the apron after 1.25 seconds near grade without cutting. |
-| Braking, stopped, reversing or travelling above 5.5 m/s | Pause material handling. Forward work resumes automatically within range. |
+| Braking, stopped or reversing | Pause material handling. Forward work resumes automatically when moving forward. |
 
 **Take over** by pressing the grade key again or using the bowl, apron or ejector controls. Manual input releases AUTO. The hydraulics stay where you leave them. Use the controls shown on the HUD if you have remapped the keys.
 
@@ -20,4 +20,4 @@ The PS14 can still request relief while pinned under forward power, even though 
 
 The controller accounts for up to 55 cm between a buried target and the actual edge. It adds relief at 14 cm/s, normally capped at 6 cm above that reference. After 0.8 seconds of sustained resistance the limit increases to 15 cm while speed is below 0.20 m/s. The offset holds for 0.35 seconds after recovery and decays at 5.5 cm/s. A reverse command cancels relief immediately. Brief rocking under power is tolerated. If the knife stays stuck, lift manually or take a shallower bite.
 
-The valve uses the original pump. An eased cut can leave a high spot for a later finishing pass. See [engineering results](engineering.md#ps14-v15-automatic-cut-and-fill) for the simulation and its limits.
+The valve uses the original pump. An eased cut can leave a high spot for a later finishing pass. See [engineering results](engineering.md#ps14-v16-uphill-tracking-and-spreading) for the simulation and its limits.

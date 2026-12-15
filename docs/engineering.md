@@ -18,9 +18,19 @@ From the repository root run `python3 verify.py`. Python 3.11+ and a Lua interpr
 
 The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical references. The v9 scraper used the v8 height controller. Keep the comparison stable as new controllers evolve.
 
+## PS14 v16 uphill tracking and spreading
+
+**Valley observations with v15, 15 December 2026.** The stick line climbed 1.64 m over 20.37 m. Only three of 224 periodic AUTO readings showed positive feed. Of 39 readings with a 7–45 cm deficit, 20 had nonzero cutting force and 25 had more than 3.5 cm of grade error. Those groups overlap. Another 41 readings exceeded the 45 cm deficit limit. The roughly one-second samples can miss brief motion. They show why several feed conditions failed together. They do not establish a fore-aft measurement error or the volume delivered.
+
+**Changes.** The PS14 uses the change in trunnion angle to separate knife movement from a rising grade relative to the chassis. The filtered rise rate adds up to 55 mm of lift demand. Stall relief takes priority and missing angle data disables the correction. The [ejector](PS14-auto-eject.md) uses estimated ground clearance independently of error against grade. It meters at all forward speeds and retracts only over sustained high ground. The G14 has different linkage and no ejector. Its archive and the common grade controller are unchanged. Only the PS14 manifest and controller changed in the package.
+
+**Offline v16 checks.** Both packages passed `python3 verify.py`. At 30, 60 and 120 Hz the PS14 lifted and resumed grade and feed after three stalls per engagement. The 60 Hz synthetic cut spent 0.28 s below 0.05 m/s with relief and 3.50 s without it. On an 8.05% ramp at 2.5 m/s with the chassis held level for two seconds, peak edge lag dropped from 52.8 mm without trunnion feedback to 18.5–23.1 mm with feedback. Tests covered forward speeds from 0.01 to 11.1 m/s, contact over hollows, a buried knife and a jammed apron. On the same 120 m profile as v15, the ejector advanced 2.105–2.111 m and returned to within 15 mm of home.
+
+**Open field checks.** Confirm real uphill tracking, delivery under load and recovery on soft ground. A simulated 1 m trailing sensor on a finished 8% climb produced up to 196 mm of false ram travel in five seconds. The simulated offsets of zero and 0.5 m produced none. The effective terrain sample position remains unverified. The game can limit ram speed under shared hydraulic demand. The tests measure stroke, not soil placement. No v16 drive was performed.
+
 ## PS14 v15 automatic cut and fill
 
-**Offline only, 15 December 2026.** The [operator guide](PS14-loading.md) replaces the separate stopped and rolling procedures. A single native grade engagement now manages the gate and pusher in both directions. The controller samples clearance against the original grade error before applying temporary stall relief to the inverted lift valve. It can requalify after braking, reversing or an unreliable sample. A manual implement lever releases the hold. The G14 shares grade response and manual takeover checks. Its blade has no bowl, apron or ejector. The shared core, G14 package, vehicle IDs and all physical ratings are unchanged.
+**Offline at release, 15 December 2026.** The [operator guide](PS14-loading.md) replaces the separate stopped and rolling procedures. A single native grade engagement now manages the gate and pusher in both directions. The controller samples clearance against the original grade error before applying temporary stall relief to the inverted lift valve. It can requalify after braking, reversing or an unreliable sample. A manual implement lever releases the hold. The G14 shares grade response and manual takeover checks. Its blade has no bowl, apron or ejector. The shared core, G14 package, vehicle IDs and all physical ratings are unchanged.
 
 At 30, 60 and 120 Hz the packaged controller crossed a simulated 120 m profile at 4 m/s with two 12 cm ridges and one 12 cm hollow. The ejector advanced once, reached 0.902–0.904 m and retracted to within 15 mm of home on the second ridge. A separate cycle began with a closed apron and fully extended ejector, cut, spread, cut again, closed on a level stretch and resumed spreading. The tests model ram travel, not soil volume or traction in sand. A jammed gate prevented extension. The 60 Hz heavy-cut model spent 0.28 seconds below 0.05 m/s with relief versus 3.50 seconds without it.
 
@@ -43,7 +53,7 @@ This measures controller response to synthetic inputs on fixed supports. Vehicle
 
 ## Mac API investigation and offline experiments · 15 December 2026
 
-The [native API inventory and first live checks](mac-scripting.md) cover Steam build 27366926. Run `python3 verify.py` to reproduce the simulations at 30, 60 and 120 Hz. The API investigation used v12 and G14 v3. The original v13 results below are historical. The suite now runs the packaged v15 controller. Vehicle physics parameters remain unchanged.
+The [native API inventory and first live checks](mac-scripting.md) cover Steam build 27366926. Run `python3 verify.py` to reproduce the simulations at 30, 60 and 120 Hz. The API investigation used v12 and G14 v3. The original v13 results below are historical. The suite now runs the packaged v16 controller. Vehicle physics parameters remain unchanged.
 
 - **Hydraulic interruption.** Both vehicles had zero lift motion for 0.5 s, then 25% movement for 2 s. The target reversed before full movement returned. Worst absolute error in the last half-second was under 3 mm for both. This restricts motion after the valve request and does not model pump pressure.
 - **G14 crossfall.** In 36 simulated combinations of a 2% crossfall, ±6% climb, blade angles of 0° and ±40°, two assumed cross-error scales and three tick rates, the largest final end error was 4.96 mm or less. Check the actual cross-error scaling in Dirt Town.

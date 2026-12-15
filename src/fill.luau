@@ -10,6 +10,7 @@ end
 local function resetPass()
     pauseMaterial()
     resetRelief()
+    resetClimb()
     forgetGrade()
     active, announced, traceTime = false, false, 0
 end
@@ -33,40 +34,52 @@ local function speed()
 end
 
 local function handleMaterial(dt, err, gap, v, force, gate, stroke)
-    -- Drop the current request immediately on a jump. A stable new patch
-    -- can qualify again without toggling AUTO. Never dump into a deep drop.
-    if v < .12 or v > 5.5 or not gap or math.abs(gap) > .45
+    -- All forward speeds qualify. Reject a lost reference or a sudden
+    -- jump, then allow the new patch to qualify without another keypress.
+    if v <= 0 or not gap or math.abs(gap) > 2.5
         or (previousGap and math.abs(gap - previousGap) > .15) then
         pauseMaterial()
-        return
+        return "paused"
     end
     previousGap = gap
-    local high = gap <= -.035 or force >= 1000
-    local low = gap >= (feed > 0 and .035 or .07) and force <= .01
+    -- Contact can persist over a hollow. Only sustained high ground
+    -- reverses the ejector. Force alone must never command retraction.
+    local high = gap <= -.045
+    local low = gap >= (feed > 0 and .035 or .07)
     highTime = high and highTime + dt or 0
     lowTime = low and lowTime + dt or 0
-    levelTime = (math.abs(gap) < .035 and force <= .01) and levelTime + dt or 0
+    levelTime = (math.abs(gap) < .035 and force < 1000) and levelTime + dt or 0
 
     -- The apron is slow. Leave it open across short neutral patches.
     -- A long level stretch closes it for hauling. No lever requests on pause.
-    if highTime >= .12 or lowTime >= .14 then
+    if highTime >= .12 or lowTime >= .12 then
         if gate < 36 then machine.ram("open"):ask(1, 1) end
     elseif levelTime >= 1.25 and gate > 1 then
         machine.ram("open"):ask(-1, 1)
     end
 
-    if highTime >= .12 and stroke > .015 then
-        feed = 0
-        machine.ram("unload"):ask(-1, 1)
-    elseif lowTime >= .14 and gate >= 30 and stroke < 2.46 and math.abs(err) <= .035 and rise == 0 then
-        -- Estimate a layer from missing depth and speed. The real ram
-        -- meters the soil. Stroke alone cannot tell us how full the bowl is.
-        local demand = math.min(.35, .75 * gap * v / (1.25 * .39))
-        feed = math.min(demand, feed + .8 * dt)
+    -- The gap is target minus terrain. Subtract the native error to get
+    -- knife clearance. A knife below target can still be clear of the dirt.
+    local clearance, lastFeed = gap - err, feed
+    feed = 0
+    if lowTime >= .12 then
+        if gate < 30 then return "opening" end
+        if stroke >= 2.46 then return "extended" end
+        if rise > 0 then return "relief" end
+        if force >= heavyCut then return "heavy-cut" end
+        if clearance < -.08 then return "buried" end
+        -- Width cancels in the volume ratio. Use up to the standard
+        -- 0.39 m/s ram speed, even when a faster pass needs more flow.
+        local demand = math.min(1, gap * v / (1.25 * .39))
+        feed = math.min(demand, lastFeed + 2.5 * dt)
         machine.ram("unload"):ask(feed, 1)
-    else
-        feed = 0
+        return "fill"
     end
+    if highTime >= .25 and stroke > .015 then
+        machine.ram("unload"):ask(-1, 1)
+        return "retract"
+    end
+    return "hold"
 end
 
 local function work(dt, err)
@@ -90,15 +103,16 @@ local function work(dt, err)
     end
     local force = math.abs(cut)
     relieve(dt, err, travel, v, force)
+    followClimb(dt, err, v)
     local ok, gap = pcall(gapAtKnife, err)
     if not ok then gap = nil end
-    handleMaterial(dt, err, gap, v, force, gate, stroke)
+    local action = handleMaterial(dt, err, gap, v, force, gate, stroke)
 
     traceTime = traceTime - dt
-    if traceTime <= 0 and (v >= .12 or travel >= .70) and type(print) == "function" then
+    if traceTime <= 0 and (v > 0 or travel >= .70) and type(print) == "function" then
         traceTime = 1
-        print(string.format("PS14-auto gap=%s v=%.2f cut=%.0f rise=%.3f err=%.3f gate=%.1f stroke=%.3f feed=%.2f",
-            gap and string.format("%.3f", gap) or "?", v, cut, rise, err, gate, stroke, feed))
+        print(string.format("PS14-auto gap=%s v=%.2f cut=%.0f rise=%.3f err=%.3f gate=%.1f stroke=%.3f feed=%.2f lead=%.3f action=%s",
+            gap and string.format("%.3f", gap) or "?", v, cut, rise, err, gate, stroke, feed, lead, action))
     end
     return true
 end
@@ -121,6 +135,7 @@ function step(dt)
     if not valid or not status then
         pauseMaterial()
         resetRelief()
+        resetClimb()
     end
     rawError = err
     local effort = gradeDemand(easedGrade, false, dt, 10)

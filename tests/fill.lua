@@ -28,14 +28,19 @@ machine={
   forward_speed=function()return s.speed end,
   braking=function()return s.brake end,
   lever=function(n)return s[n] or 0 end,
-  joint=function(n)assert(n=='gate' or n=='push')return s[n]end,
+  joint=function(n)
+    if n=='trunnion' then
+      if s.noAngle then error('missing joint') end
+      return s.angle
+    end
+    assert(n=='gate' or n=='push')return s[n]
+  end,
   cut_force=function()return s.cut end,
   grade=function(n)assert(n=='road')return grade end,
   ram=function(n)
     assert(n=='height' or n=='open' or n=='unload')
     return {ask=function(_,v,r)
       assert(asks[n]==nil and math.abs(v)<=1 and r==1)
-      assert(n~='unload' or v<=.35)
       asks[n]=v
     end}
   end
@@ -43,7 +48,7 @@ machine={
 
 local function start(hz)
   s={y=7,target=7,ground=7,up=.96,seat=true,running=true,on=true,brake=false,
-     gate=0,push=0,cut=0,speed=0,travel=0}
+     gate=0,push=0,cut=0,speed=0,travel=0,angle=6.5}
   dt,events=1/hz,{}
   dofile(arg[1])
 end
@@ -53,10 +58,11 @@ local function tick()
   step(dt)
   if s.on then assert(asks.height,'lost grade hold') end
   if asks.unload and asks.unload>0 then
-    assert(s.gate>=30 and s.push<2.46 and s.speed>=.12 and s.speed<=5.5)
-    assert(math.abs(s.y-s.target)<=.035 and math.abs(s.cut)<=.01)
+    assert(s.gate>=30 and s.push<2.46 and s.speed>0 and not s.brake)
+    assert(s.y-s.ground>=-.08 and math.abs(s.cut)<143500)
   end
   s.y=s.y-(asks.height or 0)*.32*dt
+  s.angle=s.angle+(asks.height or 0)*6*dt
   if asks.open and not s.jammed then s.gate=math.clamp(s.gate+asks.open*18*dt,0,37) end
   if asks.unload then s.push=math.clamp(s.push+asks.unload*.39*dt,0,2.5) end
 end
@@ -75,7 +81,64 @@ local function hollow(hz)
   run(.45);assert(asks.unload and asks.unload>0)
 end
 
+-- The chassis stays on the approach for the first two seconds of a climb.
+-- Compare the same grade controller with and without trunnion feedback.
+local function climb(hz,noAngle)
+  start(hz);moving();s.speed=2.5;s.noAngle=noAngle
+  local worst=0
+  for i=1,2*hz do
+    s.target=7+.0805*s.speed*i*dt
+    s.ground=s.target
+    worst=math.max(worst,s.target-s.y)
+    tick()
+  end
+  run(2)
+  assert(math.abs(s.y-s.target)<=.0031 and s.on and s.push==0)
+  return worst
+end
+
 for _,hz in ipairs({30,60,120}) do
+  local normal,assisted=climb(hz,true),climb(hz,false)
+  assert(assisted<.03 and assisted<normal*.6)
+  write('PS14 8.05% ramp',hz,'Hz, peak lag (m) without / with lead',normal,assisted)
+  -- No extra lift if the chassis already follows the target.
+  start(hz);moving()
+  for i=1,hz do
+    s.y=7+.08*i*dt;s.target=s.y;s.ground=s.y
+    tick();assert(asks.height==0)
+  end
+
+  -- Keep AUTO on for three stalls and recoveries, including pinned starts.
+  start(hz);moving();s.gate=37;s.ground=6.88
+  for _,v in ipairs({0,.08,.42}) do
+    s.speed=v;s.cut=210000
+    run(.8,true)
+    assert(s.y>7.035 and s.on,'stuck knife failed to lift')
+    s.speed=1.2;s.cut=0
+    run(.6,true)
+    assert(s.y>7.03,'dropped back into the cut too soon')
+    run(2);assert(asks.unload>0 and math.abs(s.y-7)<.004 and s.on)
+  end
+
+  -- Contact and grade lag can coexist with a low reading. Cover deep
+  -- hollows, both signs of error and speeds either side of the old limits.
+  for _,case in ipairs({
+    {.257,.237,1.17,12609},{.239,.249,2.31,1437},{.804,.778,1.18,19095},
+    {.75,.75,.05,32302},{.195,-.17,3.73,0},{.919,.868,2.86,13802},
+    {.092,.09,1.6,7545},{.1,0,.01,0},{.1,0,5.6,0},{.1,0,8,0},{.1,0,11.1,0}
+  }) do
+    local gap,err,v,cut=table.unpack(case)
+    start(hz);moving();s.gate=37;s.push=1.795
+    s.ground=s.target-gap;s.y=s.target-err;s.speed=v;s.cut=cut
+    run(.6)
+    assert(s.push>1.795 and math.abs(asks.unload-math.min(1,gap*v/(1.25*.39)))<1e-6)
+  end
+  hollow(hz);s.push=.8;s.cut=180000;run(.5,true)
+  s.cut=0;s.ground=7.05;run(.19,true)
+  run(.12);assert(asks.unload<0,'confirmed high ground should retract')
+  hollow(hz);s.y=s.ground-.20;run(.25,true)
+  run(.4);assert(asks.unload>0,'resume when the edge clears the dirt')
+
   -- One engagement, closed apron, fully extended pusher, no setup motion.
   start(hz)
   s.push=2.5;s.ground=7.1
@@ -90,12 +153,12 @@ for _,hz in ipairs({30,60,120}) do
   s.ground=6.9;s.up=.99
   run(2)
   local spread=s.push-back
-  assert(spread>.07 and spread<.11)
+  assert(spread>.12 and spread<.145)
   s.ground=6.95;run(.2)
   assert(asks.unload>0,'feed should continue through a shallow tail')
   s.ground=6.98;run(.2,true)
   s.ground=6.95;run(.5,true)
-  s.ground=7.07;run(.55)
+  s.ground=7.07;run(.8)
   assert(s.push<=.015 and s.on)
   s.ground=7;run(3.6)
   assert(s.gate<=1,'close on a long finished patch')
@@ -120,7 +183,7 @@ for _,hz in ipairs({30,60,120}) do
   -- A jump must immediately stop feed, then require fresh stable readings.
   hollow(hz);s.ground=6.68;run(.1,true);run(.3);assert(asks.unload>0)
   -- Relief stays available after filling and inhibits feed until it decays.
-  s.ground=7.15;s.cut=210000;s.speed=.08;run(.95,true)
+  s.ground=7.15;s.cut=210000;s.speed=.08;run(.95)
   assert(s.y>7.045)
   s.speed=.8;s.cut=0;s.ground=6.89;run(.6,true)
   run(4);assert(asks.unload>0 and math.abs(s.y-7)<.004)
@@ -154,12 +217,12 @@ s.jammed=false;run(2);assert(s.push>0)
 s.ground=7;run(.45,true)
 local pauses={
   brake=function()s.stop=1 end, brakeFlag=function()s.brake=true end,
-  halted=function()s.speed=0 end,fast=function()s.speed=5.6 end,
+  halted=function()s.speed=0 end,
   reverse=function()s.speed=-.5 end,reverseInput=function()s.travel=-.9 end,
   emptySeat=function()s.seat=false end,engine=function()s.running=false end,
   force=function()s.cut=nil end, speed=function()s.speed=0/0 end,
   gate=function()s.gate=-4 end, stroke=function()s.push=2.8 end,
-  attitude=function()s.up=.6 end, drop=function()s.ground=6.4 end,
+  attitude=function()s.up=.6 end, drop=function()s.ground=4.3 end,
   sensor=function()s.fault='missing' end, invalid=function()s.fault='nan' end,
   absent=function()s.fault='nil' end,zeroTerrain=function()s.fault='fallback' end
 }
@@ -181,8 +244,8 @@ for _,key in ipairs({'lift','pusher','door'}) do
 end
 hollow(60);s.on=false;run(.5,true);assert(not next(asks))
 machine.forward_speed=nil
-hollow(60);s.cut=10;run(.4,true)
-s.cut=0;s.y=s.target+.20;run(.35,true);run(.8);assert(asks.unload>0)
+hollow(60);s.cut=10;run(.4);assert(asks.unload>0)
+s.speed=-1;run(.4,true);s.speed=7;run(.8);assert(asks.unload>0)
 
 -- Quantify the known effect of longitudinal sample displacement on slopes.
 local worst=0
