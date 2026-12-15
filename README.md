@@ -23,40 +23,41 @@ The verification command rebuilds the releases, unpacks each ZIP into a temporar
 | ZIP in `dist/` | Contents |
 | --- | --- |
 | Prairie-Line-G14-v3-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
-| Prairie-PS14-v11-Mac | Scraper with [hydraulic bail](docs/PS14-push-pull.md), native grade hold and manual ejector |
-| Prairie-PS14-v11-Fill-Test-Mac | Alternative PS14 with [experimental auto-eject](docs/PS14-v11-Fill-Test.md) |
+| Prairie-PS14-v12-Mac | Scraper with [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
 | Dirt-Town-Road-Kit | Offline road planner and two gauges |
 | Shift-Change-Mac | Seven portable signs in three packs |
 
-Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Install only one PS14 variant. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
+Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
 
-### PS14 v11
+### PS14 v12
 
-The new bail starts raised. Hold **J** to lower or **K** to raise. It uses the existing pump. Open the [scraper viewer](docs/PS14-Viewer.html) locally and choose **Push-pull** to see the two machines meet. [Pairing and upgrade notes](docs/PS14-push-pull.md) cover the experimental catch and chain alternative. Back up before testing a save from an earlier version.
+The bail starts raised. For manual ejection, use **X** to extend and **Z** to retract. Engage AUTO with the apron closed to grade without automatic ejection. Hold **J** to lower or **K** to raise. It uses the existing pump. Open the [scraper viewer](docs/PS14-Viewer.html) locally and choose **Push-pull** to see the two machines meet. [Pairing and upgrade notes](docs/PS14-push-pull.md) cover the rear catch and chain alternative. Back up before testing a save from an earlier version.
 
 ## Working between Mac and cloud
 
 Open the clone as a local Codex project on the Mac. In Codex cloud, select `brentyates/dirt-town-mods` for the environment. The repository is public. To push changes, the GitHub integration needs write access. A cloud session only sees the files in its checkout plus changes it makes. A local session can use logs you explicitly give it access to. The Git repo carries project context through [AGENTS.md](AGENTS.md) and the notes below. It does not synchronize chat transcripts or game data.
 
-Start a branch from current main for each change. To switch machines mid-task, commit and push that branch before switching. Use separate branches for concurrent work. A convenient local example follows.
+Work directly on `main`. Before switching machines, commit and push your work. On the other machine, pull before editing. Keep a single build of each vehicle, including features awaiting in-game verification.
 
 ```sh
 git switch main
 git pull --ff-only
-git switch -c fix/grading
-# Edit source, then rebuild and run the offline tests.
+# Edit source, then run the checks.
 python3 verify.py
 git status --short
 git add src/grade_core.luau
+git diff --cached
 git commit -m "Refine grade tracking on both vehicles"
-git push -u origin HEAD
+git push origin main
 ```
 
-On the other machine run `git fetch origin` and `git switch fix/grading` to pick up a new branch. If it already exists locally, switch to it and run `git pull --ff-only`. Review and merge through a pull request. Pull main on your Mac and rebuild before testing in game. Report issues with a short description and a redacted test case. Keep raw logs, saves, credentials, account IDs and personal file paths off GitHub. Check `git diff --cached` before committing.
+For rollback, use `git log --oneline` to identify the change, then use `git revert <commit>` to record a reversal that preserves history. Rebuild and verify before pushing. If the two checkouts diverge, reconcile the changes before pushing. Avoid force pushes.
+
+Report issues with a short description and a redacted test case. Keep raw logs, saves, credentials, account IDs and personal file paths off GitHub. Check `git diff --cached` before committing.
 
 ## Source map
 
-- `src/grade_core.luau` holds the shared grade controller. The build adds the appropriate vehicle script to make each mod self-contained. The optional fill script is included only in the experimental ZIP.
+- `src/grade_core.luau` holds the shared grade controller. The build adds the appropriate vehicle script to make each mod self-contained. The PS14 always includes `src/fill.luau` for calibrated automatic ejection.
 - `src/sc_g14` and `src/sc_prairie` contain configuration, rigs, model files and thumbnails. Do not install these partial source folders directly.
 - `models/` contains the original Blender generators. [Model instructions](models/README.md) explain how to rebuild the meshes.
 - `extras/` contains the road kit, signs and their original instructions.

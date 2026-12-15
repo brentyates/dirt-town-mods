@@ -1,11 +1,11 @@
-# Prairie Cut PS14 v11 · Auto-eject test for Mac
+# Prairie Cut PS14 v12 · Auto-eject on Mac
 
-This build tests a possible native ground reading. It has passed simulated tests only. It works through the existing ejector ram and never creates fill material. The operator controls the apron. One centre sample cannot detect every rut or the amount of material in the bowl. An empty ejector can still move. A partly open bowl can spill even with the ejector stopped.
+The PS14 includes both manual and automatic ejection. Auto-eject checks the ground reading at the start of a pass. This has only been verified in simulation. It works through the existing ejector ram and never creates fill material. The operator controls the apron. One centre sample cannot detect every rut or the amount of material in the bowl. An empty ejector can still move. A partly open bowl can spill even with the ejector stopped.
 
 ## Install on a test site
 
 1. Quit Dirt Town. Back up your profile. Move the previous `sc_prairie` folder outside the active mods folder. Keep it for rollback.
-2. Unzip the v11 archive and put its `sc_prairie` folder in the same place. Check that `mods/sc_prairie/mod.toml` is present, with no extra folder around it. Look for **Prairie Cut - PS14 v11 Fill Test** on the Mods page. Use a separate solo site. No extra mod or loader is needed to try this.
+2. Unzip the v12 archive and put its `sc_prairie` folder in the same place. Check that `mods/sc_prairie/mod.toml` is present, with no extra folder around it. Look for **Prairie Cut - PS14 v12** on the Mods page. Use a separate solo site. No extra mod or loader is needed to try this.
 3. Choose a level stick group with zero offset on ground already at the target. Plan a straight pass from that patch across a broad, gently edged hollow about 10–12 cm deep and back onto finished ground. A sharp step above 15 cm can trip the sensor check. Start with the bowl empty so you can watch the ejector without dropping a load.
 
 Leave the bail raised and run this test solo. Test two-machine contact separately.
@@ -30,10 +30,10 @@ After a test, quit and use Finder's **Shift-Command-G** to open `~/Library/Appli
 | height convention or reference patch uncertain | The two samples failed the flat-ground check. Confirm that the reference patch is at the selected grade. |
 | height jump | A reading changed too fast or exceeded the test range. |
 
-To restore manual ejection, quit, move v11 outside mods and use the standard v11 folder. Don't enable both copies together.
+For manual ejection, use **X** to extend or **Z** to retract. Either input cancels automatic ejection for the current pass.
 
 ## Evidence and limits
 
-The [mod loader's terrain documentation](https://github.com/veilednet/DirtTownModLoader/blob/main/docs/LUAU.md#the-terrain-table) describes the game's own body height query separately from the loader's wider terrain API. It doesn't establish the sample location or return convention for a Mac step script. The [community scraper](https://github.com/testfax/DirtTownCurrentMods/blob/master/Mods/scraper_627f/scraper_627f.luau) uses the grade error for bowl lift. V10 checks whether the extra body reading agrees with movement of the cutting edge. Successful calibration still doesn't guarantee the reading is directly under the lip on a slope.
+The [mod loader's terrain documentation](https://github.com/veilednet/DirtTownModLoader/blob/main/docs/LUAU.md#the-terrain-table) describes the game's own body height query separately from the loader's wider terrain API. It doesn't establish the sample location or return convention for a Mac step script. The [community scraper](https://github.com/testfax/DirtTownCurrentMods/blob/master/Mods/scraper_627f/scraper_627f.luau) uses the grade error for bowl lift. The PS14 checks whether the extra body reading agrees with movement of the cutting edge. Successful calibration still doesn't guarantee the reading is directly under the lip on a slope.
 
-The test requests at most 35% of normal ejector speed. It starts after at least 0.14 seconds with 7 cm of estimated missing depth and stops below 3.5 cm. The feed estimate assumes a 1.25 m effective load height. The game determines actual material flow and settling.
+Auto-eject requests at most 35% of normal ejector speed. It starts after at least 0.14 seconds with 7 cm of estimated missing depth and stops below 3.5 cm. The feed estimate assumes a 1.25 m effective load height. The game determines actual material flow and settling.

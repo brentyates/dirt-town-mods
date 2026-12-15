@@ -1,4 +1,4 @@
-"""Package the two machines and the optional test variant. Python 3.11+."""
+"""Package each vehicle once, along with the two accessory packs. Python 3.11+."""
 from pathlib import Path
 import tomllib
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
@@ -20,10 +20,9 @@ def package(name, contents):
     return path
 
 
-def vehicle(folder, fill=False):
+def vehicle(folder):
     base = SRC / folder
-    manifest = (base / 'mod.toml').read_text()
-    version = tomllib.loads(manifest)['version']
+    version = tomllib.loads((base / 'mod.toml').read_text())['version']
     source = (SRC / 'grade_core.luau').read_text() + '\n'
     if folder == 'sc_g14':
         stem = f'Prairie-Line-G14-v{version}'
@@ -33,21 +32,14 @@ def vehicle(folder, fill=False):
         stem = f'Prairie-PS14-v{version}'
         step = 'grade.luau'
         source += (SRC / 'scraper.luau').read_text() + '\n'
-        if fill:
-            stem += '-Fill-Test'
-            title = tomllib.loads(manifest)['name']
-            manifest = manifest.replace(f'name = "{title}"', f'name = "{title} Fill Test"')
-            source += (SRC / 'fill.luau').read_text()
-        else:
-            source += 'function step(dt)\n    holdEdge(dt)\nend\n'
+        source += (SRC / 'fill.luau').read_text()
     data = {f.name: f.read_bytes() for f in base.iterdir() if f.suffix in {'.toml','.mesh','.jpg'}}
-    data['mod.toml'] = manifest.encode()
     data[step] = source.encode()
     return package(stem + '-Mac', {folder + '/' + k: v for k,v in data.items()})
 
 
 def build():
-    vehicles = [vehicle('sc_g14'), vehicle('sc_prairie'), vehicle('sc_prairie', True)]
+    vehicles = [vehicle('sc_g14'), vehicle('sc_prairie')]
     for folder, name in [('RoadKit','Dirt-Town-Road-Kit'), ('ShiftChange','Shift-Change-Mac')]:
         base = ROOT / 'extras' / folder
         package(name, {p.relative_to(base.parent).as_posix(): p.read_bytes() for p in base.rglob('*')

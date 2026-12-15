@@ -65,6 +65,8 @@ def main():
     def test(file,*arguments):
         subprocess.run([lua, TESTS/file, *arguments],check=True)
     vehicles = build()
+    assert len(vehicles) == 2
+    seen = set()
     for path in vehicles+[DIST/'Dirt-Town-Road-Kit.zip',DIST/'Shift-Change-Mac.zip']:
         with tempfile.TemporaryDirectory() as temp, ZipFile(path) as z:
             assert z.testzip() is None
@@ -76,6 +78,8 @@ def main():
             if path not in vehicles:
                 continue
             folder, = folders
+            assert folder.name not in seen, f'Duplicate vehicle package for {folder.name}'
+            seen.add(folder.name)
             if folder.name=='sc_g14':
                 controller = folder/'grader.luau'
                 test('both.lua','G14',TESTS/'baseline/g14_v2.luau',controller)
@@ -85,9 +89,9 @@ def main():
                 controller = folder/'grade.luau'
                 test('both.lua','PS14',TESTS/'baseline/ps14_v8.luau',controller)
                 test('scraper.lua',controller)
-                if 'Fill-Test' in path.name:
-                    test('fill.lua',controller)
-    print('All five archives passed offline checks.')
+                test('fill.lua',controller)
+    assert seen == {'sc_prairie', 'sc_g14'}
+    print('All four archives passed offline checks.')
 
 
 if __name__=='__main__':

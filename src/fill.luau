@@ -1,4 +1,4 @@
--- Experimental centre-line fill. No direct terrain, stick or save changes.
+-- Automatic centre-line fill after calibration. No direct terrain, stick or save changes.
 -- A fresh AUTO engagement can qualify one pass. Never persist a calibration.
 local phase = "off"
 local sensor, ram, startY, startH, startError, baseline, mode
@@ -100,7 +100,7 @@ local function spread(dt, err)
         return
     end
     if v < -0.08 or machine.lever("travel") < -0.05 then return disable("reverse") end
-    if v > 1.6 or math.abs(err) > 0.09 then return disable("speed or grade outside test range") end
+    if v > 1.6 or math.abs(err) > 0.09 then return disable("speed or grade outside fill range") end
     local gap = (mode == "elevation" and (y-h) or h) + err - baseline
     if math.abs(gap) > 0.45 or math.abs(gap-previousGap) > 0.15 then return disable("height jump") end
     previousGap = gap

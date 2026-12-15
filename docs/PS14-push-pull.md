@@ -1,4 +1,4 @@
-# Prairie Cut PS14 v11 · hydraulic bail
+# Prairie Cut PS14 v12 · hydraulic bail
 
 The trailing machine operates the black U-shaped bail. A new PS14 starts with the bail raised. Hold **J** to lower and **K** to raise it. On a controller use **LB + D-pad down** or **LB + D-pad up**. Release to hold. A full stroke takes about 2.8 seconds at rated flow. The bowl and grade controls are unchanged.
 
@@ -6,7 +6,7 @@ The trailing machine operates the black U-shaped bail. A new PS14 starts with th
 
 ## First test in Dirt Town
 
-Quit before replacing the old `sc_prairie` folder. Keep a copy of your save and the previous mod outside the Mods directory. Install one v11 variant at a time. This update adds a body and hinge. Test on a separate site with freshly purchased machines before opening an older save. Both players should use the same build.
+Quit before replacing the old `sc_prairie` folder. Keep a copy of your save and the previous mod outside the Mods directory. Install the single PS14 package. Versions before v11 lack the bail body and hinge. Test on a separate site with freshly purchased machines before opening an older save. Both players should use the same build.
 
 1. **Push.** Line up nose to tail on a straight, level strip. Leave the trailing bail raised. Ease the rear machine forward until the flat pads touch. Start with both bowls clear of the ground.
 2. **Seat the bar.** With both machines stopped, aligned and the pads touching, lower the trailing bail over the yellow upright. The crossbar should drop into the open space on the engine side of the upright. If it lands on top, raise it and realign.
@@ -15,7 +15,7 @@ Quit before replacing the old `sc_prairie` folder. Keep a copy of your save and 
 
 ![Lowered bail with the crossbar on the engine side of the rear catch](PS14-engaged.jpg)
 
-## What is experimental
+## What still needs in-game verification
 
 The catch relies on contact between the actual moving crossbar and the rear upright. There is no scripted latch or extra traction. Level-ground geometry checks passed offline. The game still has to resolve contact and transmit the load. Steering, a change of slope, tyre flex or a hard bump can unseat the open hook. The [interactive preview](PS14-Viewer.html) shows the ideal alignment. Open it locally, select **Push-pull**, then drag **Bail**.
 
