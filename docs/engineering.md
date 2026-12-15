@@ -33,7 +33,7 @@ This measures controller response to synthetic inputs on fixed supports. Vehicle
 
 ## Mac API investigation and offline experiments · 15 December 2026
 
-The [native API inventory and first live checks](mac-scripting.md) cover Steam build 27366926. Run `python3 verify.py` to reproduce the simulations at 30, 60 and 120 Hz. The API investigation used v12 and G14 v3. The loading trial below now runs against the packaged v13 controller. Vehicle physics parameters remain unchanged.
+The [native API inventory and first live checks](mac-scripting.md) cover Steam build 27366926. Run `python3 verify.py` to reproduce the simulations at 30, 60 and 120 Hz. The API investigation used v12 and G14 v3. The original v13 results below are historical. The suite now runs the packaged v14 controller. Vehicle physics parameters remain unchanged.
 
 - **Hydraulic interruption.** Both vehicles had zero lift motion for 0.5 s, then 25% movement for 2 s. The target reversed before full movement returned. Worst absolute error in the last half-second was under 3 mm for both. This restricts motion after the valve request and does not model pump pressure.
 - **G14 crossfall.** In 36 simulated combinations of a 2% crossfall, ±6% climb, blade angles of 0° and ±40°, two assumed cross-error scales and three tick rates, the largest final end error was 4.96 mm or less. Check the actual cross-error scaling in Dirt Town.
@@ -63,6 +63,16 @@ On 15 December 2026, Steam build 27366926 loaded PS14 v13 and G14 v3 and listed 
 The PS14 moved forward and backward, articulated under steering input and set its parking brake. After reloading, the apron opened and closed and the scraper drove and parked again. The G14 still needs a drive.
 
 For repeat tests on the configured Mac, read the local `Dirt Town Playtest/README.md` in Application Support. Refresh the launch bundle before starting Skydive. Check the tutorial job ticket and live key bindings each time. The test uses the normal player profile.
+
+### PS14 v14 on Flower Hill
+
+**Mac drive, 15 December 2026.** The two existing sticks and the normal apron, ejector and lift controls were used. In the first round a −2 cm pass kept zero relief. A −18 cm pass collected material and ended against a parked loader. That stop had little cutting force and is excluded from the soil stall results. A −38 cm pass triggered relief at 1% drive load, then dropped out as the scraper rocked backwards. The final controller tolerates brief rebound under forward input and accounts for a pinned edge up to 55 cm above target.
+
+**Repeat on the installed controller.** Two −38 cm passes triggered relief. One stopped briefly and reached 0.62 m/s before braking returned the scraper to grade only. On the other, speed rose from 0.09 through 0.46 and 1.48 to 1.75 m/s. Requested offsets at those samples were 26.1, 83.7, 43.4 and 0 mm. The measured edge was 123.5 mm above target on the last sample. Manual lift released AUTO. These passes used reworked ground, so they establish operation but cannot quantify a productivity gain.
+
+**Ejection.** The 0.48 m rotated frame correction and a clearance check let the PS14 arm over a hollow. A loaded pass at +12 cm entered feed with an estimated 0.398 m gap. The game logged 24 mm extension at 1.18 m/s and the parked diagnostic showed about 40 mm. Feed stopped outside the speed or grade range. Rough starts sometimes rejected calibration, and the ram stayed back when the scraper could not advance. Manual extension and retraction remained available. Sustained placement accuracy, slope behaviour and the horizontal sample location remain open. A short ram stroke alone cannot establish the volume spread.
+
+**Offline checks.** The 60 Hz synthetic cut reduced time below 0.05 m/s from 3.50 to 0.28 s and increased travel from 6.11 to 8.49 m. Peak relief was 57.3 mm. Tests also replay low drive load, a buried target, rollback, rotated bowl readings and a pre-existing hollow at 30, 60 and 120 Hz. The G14 has neither the PS14 knife reference nor its loading mechanism. Its shared grade tests passed unchanged. It still needs an in-game drive.
 
 ### PS14 v13 loading and spreading
 

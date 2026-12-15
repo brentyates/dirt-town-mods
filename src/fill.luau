@@ -2,7 +2,7 @@
 -- A fresh AUTO engagement can qualify one pass. Never persist a calibration.
 local sensor, ram, startY, startH, startError, baseline, mode
 local elapsed, stable, lowTime, previousGap, feed = 0, 0, 0, 0, 0
-local feeding = false
+local feeding, native, fillTime, startUp = false, false, 0, nil
 
 local function report(s)
     if type(print) == "function" then print("PS14-fill " .. s) end
@@ -25,6 +25,13 @@ local function sample()
     local y = sensor:position().y
     local h = sensor:height()
     if not number(y) or not number(h) then return nil end
+    -- The Mac handle reports the model frame. The PS14 knife centre is
+    -- [0, .48, 0] in that frame. Rotate this vector with the bowl.
+    if native then
+        local up = sensor:up().y
+        if not number(up) or up < .70 or up > 1.001 or h == y then return nil end
+        return y + .48 * up, h + .48 * up, up
+    end
     return y, h
 end
 
@@ -53,7 +60,7 @@ local function spread(dt, err)
     if phase == "off" then
         if v >= .12 and stroke <= .12 then
             -- Rolling AUTO is a loading pass. Never arm the ejector on this pass.
-            local why = updateLoading(dt)
+            local why = updateLoading(dt, err)
             if why then disable(why) end
             return
         end
@@ -62,36 +69,44 @@ local function spread(dt, err)
         end
         phase = "check"
         sensor, ram = machine.body("bowl"), machine.ram("unload")
-        startY, startH = sample()
+        native = type(sensor.up) == "function"
+        startY, startH, startUp = sample()
         if not startY then return disable("no numeric body height") end
         startError, elapsed, stable = err, 0, 0
         report("start y=" .. tostring(startY) .. " h=" .. tostring(startH) .. " err=" .. tostring(err))
         return
     end
-    local y,h = sample()
+    local y,h,up = sample()
     if not y then return disable("lost height") end
     if phase == "check" then
         elapsed = elapsed + dt
-        if math.abs(v) > 0.06 or elapsed > 6 then return disable("wait at rest for AUTO to settle") end
-        if math.abs(err) > 0.012 then stable = 0 return end
+        if math.abs(v) > .25 or elapsed > 6 then
+            return disable(string.format("settle failed v=%.3f err=%.3f", v, err))
+        end
+        if math.abs(v) > .06 or math.abs(err) > .025 then stable = 0 return end
         stable = stable + dt
         if stable < 0.30 then return end
         local dy, dh = y-startY, h-startH
         report("settled y=" .. tostring(y) .. " h=" .. tostring(h) .. " err=" .. tostring(err))
-        -- At rest, a downward move of the edge must remove the same amount of height error.
-        if dy > -0.12 or math.abs(dy + err - startError) > 0.025 then
+        if native then
+            -- Validate clearance against the measured drop, allowing modest
+            -- changes in the sample footprint as the bowl rotates. Use the
+            -- actual signed gap so an existing hollow is visible at rest.
+            if dy > -.09 or math.abs(dh-dy) > .10 or math.abs(dy+err-startError) > .12
+                or math.abs(h+err) > .45 or math.abs(up-startUp) > .16 then
+                return disable("unreliable edge or terrain motion")
+            end
+            mode, baseline = "clearance", 0
+        elseif dy > -.12 or math.abs(dy + err - startError) > .025 then
             return disable("bowl position did not track the edge")
-        end
-        -- On a flat finished patch absolute terrain Y stays fixed as the blade
-        -- drops. Clearance instead falls by the same amount as the edge.
-        if math.abs(dh) <= 0.018 and math.abs(y + err - h) <= 0.035 then
+        elseif math.abs(dh) <= .018 and math.abs(y + err - h) <= .035 then
             mode, baseline = "elevation", y + err - h
-        elseif math.abs(dh - dy) <= 0.025 and math.abs(h + err) <= 0.035 then
+        elseif math.abs(dh - dy) <= .025 and math.abs(h + err) <= .035 then
             mode, baseline = "clearance", h + err
         else
             return disable("height convention or reference patch uncertain")
         end
-        phase, previousGap = "ready", 0
+        phase, previousGap, fillTime = "ready", native and h + err or 0, 0
         report("ready " .. mode)
         notice("PS14   Auto eject ready")
         return
@@ -105,6 +120,13 @@ local function spread(dt, err)
     if mode == "elevation" and h == 0 and startH == 0 then stopFeed() return end
     local force = machine.cut_force()
     if not number(force) then return disable("no cutting force") end
+    if native and v >= .12 then
+        fillTime = fillTime - dt
+        if fillTime <= 0 then
+            report(string.format("gap=%.3f err=%.3f v=%.2f cut=%.1f stroke=%.3f", gap, err, v, force, stroke))
+            fillTime = .5
+        end
+    end
     if v < 0.12 or machine.lever("stop") > 0.05 or math.abs(err) > 0.03 or math.abs(force) > 0.01
         or gap < 0.035 or (not feeding and gap < 0.07) then
         stopFeed()

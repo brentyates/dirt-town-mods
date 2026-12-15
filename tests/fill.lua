@@ -108,6 +108,35 @@ for _,hz in ipairs({30,60,120}) do
 end
 write('PS14 finished +/-8% grades, worst stroke with up to 1 m simulated offset (m)',worstOffset)
 
+local oldPosition,oldHeight=body.position,body.height
+-- Native Mac reports the rotated model frame, below the cutting edge.
+-- Exercise both tilt compensation and a depression present at engagement.
+for _,hz in ipairs({30,60,120}) do
+    body.up=function() return {y=s.up} end
+    body.position=function() return {y=s.y-.48*s.up} end
+    body.height=function() return body.position().y-s.ground end
+    start('clearance',hz)
+    s.up=.96
+    ticks(3,true)
+    assert(log[#log]=='PS14-fill ready clearance',table.concat(log,'; '))
+    s.speed=.8
+    ticks(.5,true)
+    s.up=.99;s.ground=s.target-.1
+    ticks(.4)
+    assert(feed and motion>0,'native hollow should feed')
+    s.ground=s.target;ticks(.3,true)
+    s.pusher=1;tick();s.pusher=0;s.ground=s.target-.1
+    ticks(.5,true)
+    start('clearance',hz)
+    s.up=.99;s.ground=s.target-.12
+    ticks(3,true)
+    s.speed=.6;ticks(.6)
+    assert(feed and motion>0,'do not zero away the initial hollow')
+    s.ground=0;ticks(.5,true)
+    s.ground=s.target-.12;ticks(.5,true)
+end
+body.up=nil
+body.position,body.height=oldPosition,oldHeight
 local stops={
     brake=function()s.stop=1 end, halted=function()s.speed=0 end,fast=function()s.speed=2 end,
     reverse=function()s.speed=-.5 end,reverseInput=function()s.travel=-.9 end,gate=function()s.gate=14 end,

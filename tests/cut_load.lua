@@ -79,7 +79,7 @@ for _,hz in ipairs({30,60,120})do
   out(string.format('PS14 synthetic cut %d Hz: stopped %.2f -> %.2f s, travel %.2f -> %.2f m, peak relief %.1f mm, swept %.2f -> %.2f m3',
       hz,a.stall,b.stall,a.distance,b.distance,1000*b.peak,a.volume,b.volume))
 
-  for k,v in pairs({drive=.9,force=0,travel=.69,v=.7,gate=20,push=.25}) do
+  for k,v in pairs({force=143500,travel=.69,v=.7,gate=20,push=.25}) do
     reset();s[k]=v
     for i=1,hz do assert(tick(dt)==0,k) end
   end
@@ -95,11 +95,38 @@ for _,hz in ipairs({30,60,120})do
   reset();tick(dt);s.v=0
   for i=1,2*hz do tick(dt) end
   assert(ask<0)
-  s.err=-.060;assert(tick(dt)==0,'offset must saturate at 60 mm')
-  s.err=-.070;assert(tick(dt)>0,'must lower when above eased grade')
+  s.err=-.15;assert(tick(dt)==0,'sustained stall relief must saturate at 150 mm')
+  s.err=-.16;assert(tick(dt)>0,'must lower when above eased grade')
   s.err=0;s.travel=0
-  for i=1,3*hz do tick(dt) end
+  for i=1,4*hz do tick(dt) end
   assert(ask==0)
+
+  -- Flower Hill. The edge is 253 mm above a buried target. Pump load
+  -- reaches 100% and the chassis rocks across zero at full travel.
+  reset();tick(dt)
+  s.err=-.253
+  for i=1,hz do
+    s.v=i%2==0 and -.04 or .07
+    s.drive=i%2==0 and .212 or .544
+    s.force=i%2==0 and 215135 or 258076
+    tick(dt)
+    if i>=hz*.30 then assert(ask<0,'must lift above the pinned edge') end
+  end
+  s.v=1;s.force=0
+  for i=1,10*hz do tick(dt) end
+  assert(ask==1,'must return to native grade after recovery')
+
+  -- A deeper pass pinned 445 mm above grade. Tolerate a brief rebound
+  -- under forward power, but drop the assist if the machine rolls back.
+  reset();tick(dt)
+  s.err=-.445;s.drive=.01;s.force=253061;s.v=.03
+  for i=1,hz do tick(dt) end
+  s.v=-.14
+  for i=1,math.floor(hz*.10) do assert(tick(dt)<0) end
+  s.v=.03;assert(tick(dt)<0)
+  s.v=-.14
+  for i=1,math.ceil(hz*.16) do tick(dt) end
+  assert(ask>0 and s.held)
 
   for _,cancel in ipairs({
     function()s.drive=nil end,function()s.force=0/0 end,function()s.v=nil end,

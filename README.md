@@ -23,13 +23,13 @@ The verification command rebuilds the releases, unpacks each ZIP into a temporar
 | ZIP in `dist/` | Contents |
 | --- | --- |
 | Prairie-Line-G14-v3-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
-| Prairie-PS14-v13-Mac | Scraper with [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
+| Prairie-PS14-v14-Mac | Scraper with [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
 
 Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
 
-### PS14 v13
+### PS14 v14
 
-To try [intelligent loading](docs/PS14-loading.md), fully open the apron, retract the ejector, drive forward and engage AUTO while rolling. Look for **Load assist ready**. The controller allows up to 6 cm of relief. In seven live runs it never requested lift, even during a stall. Use manual lift if the scraper bogs down. Start AUTO with the apron closed for a finishing pass. Use the stopped, raised-edge start for [auto-eject](docs/PS14-auto-eject.md). Manual bowl lift releases AUTO.
+To try [intelligent loading](docs/PS14-loading.md), fully open the apron, retract the ejector, drive forward and engage AUTO while rolling. Look for **Load assist ready**. If the knife pins, **Easing cut** signals a temporary lift. [Flower Hill tests](docs/engineering.md#ps14-v14-on-flower-hill) confirmed lift and recovery, plus short automatic ejector strokes with material aboard. Lift manually if the scraper stays stuck. Start AUTO with the apron closed for a finishing pass. Use the stopped, raised-edge start for [auto-eject](docs/PS14-auto-eject.md). Manual bowl lift releases AUTO.
 
 The bail starts raised. For manual ejection, use **X** to extend and **Z** to retract. Engage AUTO with the apron closed to grade without automatic ejection. Hold **J** to lower or **K** to raise. It uses the existing pump. Open the [scraper viewer](docs/PS14-Viewer.html) locally and choose **Push-pull** to see the two machines meet. [Pairing and upgrade notes](docs/PS14-push-pull.md) cover the rear catch and chain alternative. Back up before testing a save from an earlier version.
 
