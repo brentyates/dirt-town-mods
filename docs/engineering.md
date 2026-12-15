@@ -26,7 +26,26 @@ The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical ref
 
 **Offline, 15 December 2026.** Both archives passed `python3 verify.py`. At 30, 60 and 120 Hz, the fully extended plate came home through alternating dips and short cuts. A 22-second empty run in a hollow produced no extension. A small simulated load advanced the plate 0.363–0.379 m after a four-second jam, then it returned on the same low ground. The 120 m cut and fill profile still produced 2.105–2.111 m of peak travel. Brake, reverse, repeated stall relief, uphill tracking and manual takeover passed.
 
-**Pending.** Verify the return under real pump load and compare the estimated contents with visible material, especially on partial cuts and sand. Verify that v17 loads enough during shallow passes. The game does not report retained volume. The slope sampling limitations below remain. No v17 drive was performed.
+### Valley road drive with PS14 v17
+
+**Live on Mac, 15 December 2026.** Drove approximately 247 m along the existing stick line through the trees and up the hill. AUTO ran through the first rise, dip and steep climb with stops and manual interventions. The last stretch was a manual haul with the bowl raised. All 28 stick records matched between the first and last diagnostics. The selected offset stayed at zero. The drive changed the ground.
+
+**Uphill reference.** Interpolate the stick elevations along the road segment at the XZ coordinates of the bowl body reference, which is the configured knife centre. Separately transform the bowl collision box corners into world coordinates and evaluate the same line at the lowest corner. These samples are from the 25.47% climb. All heights are in metres.
+
+| Speed (m/s) | Grade at knife | Knife centre | Native held height | Grade at lowest bowl corner |
+| ---: | ---: | ---: | ---: | ---: |
+| 1.90 | 5.143 | 4.876 | 4.339 | 4.345 |
+| 2.73 | 10.300 | 9.989 | 9.539 | 9.551 |
+| 0.00 | 11.946 | 11.536 | 11.199 | 11.186 |
+| 1.15 | 16.115 | 15.585 | 15.380 | 15.384 |
+
+The held height tracked a point near the rear floor roughly 2.95 m behind the knife on these samples. The difference persisted when stationary. During substantial roll one sample put the centre 0.58 m above design and the low end about 0.02 m below. The reference can change with pitch and roll. A fixed lift offset would be unreliable. These are blade positions, not final surface elevations. The evidence concerns native grade hold. The terrain query is a separate measurement. Check the G14 board independently before changing shared control.
+
+**Loading and discharge.** The plate returned from 2.50 m to about 0.013 m at the start. AUTO did extend briefly in a hollow, reaching 0.237 m in one sample, then retracted despite an estimated 0.244 m ground deficit. In a deeper dip the estimate was 0.19 m³ with about 1,299 particle centres in the bowl. Of those, 1,026 were within a metre of the mouth. A manual moving push to 2.278 m left 38 inside and 884 ahead of the lip. The count uses the bowl bounds described in the v13 section. It cannot establish the final volume placed or how evenly it spread.
+
+Farther uphill the estimated load was only 0.35 m³ near a stop with about 11,700 particles inside. While parked, the reported stroke stayed around 0.010 m and the estimate fell to 0.23 m³. The controller subtracts every positive stroke change, including oscillations without a feed request. A short stroke also spends the estimate crossing empty space behind the load. Validate actual contact with the load before treating ram motion as discharge. The game exposes no verified retained volume sensor.
+
+**Stall recovery.** At full pedal a pinned sample showed tread speed 3.37 m/s, ground speed near zero and a rear wheel without contact. Requested relief near 5 cm failed to free it. Manual lift restored progress. Future checks should cover sustained loss of progress with intermittent cutting force, changes of grade reference, a partially loaded bowl and a stationary vibrating ejector. No controller changes were made during this drive.
 
 ## PS14 v16 uphill tracking and spreading
 

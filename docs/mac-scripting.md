@@ -1,6 +1,6 @@
 # Dirt Town machine scripting on Mac
 
-Steam build `27366926`, arm64, 15 December 2026. The last PS14 field readings came from v16 on Valley. PS14 v17 awaits in-game verification. Both mods appeared at the station. The [Flower Hill drive](engineering.md#flower-hill-drive-on-mac) covered the PS14. The G14 still needs a drive.
+Steam build `27366926`, arm64, 15 December 2026. The [PS14 v17 Valley drive](engineering.md#valley-road-drive-with-ps14-v17) exposed a slope-dependent difference between the held height and the stick line at the knife. Both mods appeared at the station. The [Flower Hill drive](engineering.md#flower-hill-drive-on-mac) covered the PS14. The G14 still needs a drive.
 
 ## Evidence and limits
 

@@ -24,6 +24,6 @@ On [Mac build 27366926](mac-scripting.md), estimated knife clearance is `bowl:he
 
 Search a local run log for `PS14-auto`. Positive `gap` means low ground. A question mark means unknown clearance. `action` shows what the controller requested or why it held back. `est_m3` is the estimated remaining load. Compare `feed` with actual `stroke` over time. `rise` is the temporary lift for a stall and `lead` is the uphill correction, both in metres. Keep logs and saves local.
 
-## Pending field checks
+## Field checks
 
-Start fully extended over a hollow, then drive over a broad ridge, hollow and second ridge without disengaging AUTO. Watch the apron open, the ram advance in the hollow and the ejector return on the next ridge. Repeat on a finished climb and descent to check for false feed. The [v17 results](engineering.md#ps14-v17-load-before-spreading) are offline simulations.
+Start fully extended over a hollow, then drive over a broad ridge, hollow and second ridge without disengaging AUTO. Watch the apron open, the ram advance in the hollow and the ejector return on the next ridge. Repeat on a finished climb and descent to check for false feed. On [Valley with v17](engineering.md#valley-road-drive-with-ps14-v17), short strokes fell well short of the load and the estimate dropped while parked. Manual extension discharged the load.

@@ -29,7 +29,7 @@ Quit Dirt Town, back up your profile, and move previous copies of the same mods 
 
 ### PS14 v17
 
-**Choose your grade, press `/` and drive forward.** [Automatic cut and fill](docs/PS14-loading.md) pulls the ejector all the way back first. Once the scraper has cut an estimated 0.75 m³, it can [spread over hollows](docs/PS14-auto-eject.md) at any forward speed. It lifts the knife when the scraper bogs down. On climbs it uses the bowl hinge angle to help the knife keep up with a rising target. Braking or reversing pauses material handling. Manual bowl, apron or ejector input releases AUTO. The controller uses the game's existing bindings. **v17 has passed offline tests only.**
+**Choose your grade, press `/` and drive forward.** [Automatic cut and fill](docs/PS14-loading.md) pulls the ejector all the way back first. Once the scraper has cut an estimated 0.75 m³, it can [spread over hollows](docs/PS14-auto-eject.md) at any forward speed. It lifts the knife when the scraper bogs down. On climbs it uses the bowl hinge angle to help the knife keep up with a rising target. Braking or reversing pauses material handling. Manual bowl, apron or ejector input releases AUTO. The controller uses the game's existing bindings. The [Valley drive](docs/engineering.md#valley-road-drive-with-ps14-v17) exposed uphill overcutting and missed fills in v17.
 
 The bail starts raised. With default bindings, use **J** to lower the bail and **K** to raise it. Open the [scraper viewer](docs/PS14-Viewer.html) locally and choose **Push-pull** to see the two machines meet. [Pairing and upgrade notes](docs/PS14-push-pull.md) cover the rear catch and chain alternative. Back up before testing a save from an earlier version.
 

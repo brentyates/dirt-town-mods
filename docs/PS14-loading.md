@@ -1,6 +1,6 @@
 # PS14 v17 · Automatic cut and fill
 
-**Choose a target, press the game's grade hold key (normally `/`) and drive forward.** Start stopped or moving. AUTO controls the bowl, apron and ejector together. The same engagement can cross multiple high and low spots. This build has passed offline checks and awaits a drive in Dirt Town.
+**Choose a target, press the game's grade hold key (normally `/`) and drive forward.** Start stopped or moving. AUTO controls the bowl, apron and ejector together. The same engagement can cross multiple high and low spots. The [Valley drive](engineering.md#valley-road-drive-with-ps14-v17) showed that v17 can cut below grade uphill and underestimate a load.
 
 Use the game's grade group selector to follow sticks or choose Level. Level uses the current or previously held edge height. Check the target on the HUD, especially if the bowl was raised. Use the normal hold offset controls to adjust it. The controller follows your chosen grade and cannot choose a finished elevation for you.
 
