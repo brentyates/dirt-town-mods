@@ -1,6 +1,6 @@
 # Dirt Town machine scripting on Mac
 
-Steam build `27366926`, arm64, 15 December 2026. Applies to the packaged PS14 v12 and G14 v3. **No live run of either version yet.**
+Steam build `27366926`, arm64, 15 December 2026. Applies to the packaged PS14 v13 and G14 v3. **No live run of either version yet.**
 
 ## Evidence and limits
 
@@ -16,7 +16,7 @@ The scraper sets the bowl origin and the cut face reference to [0, 0.48, 0]. The
 
 **Grade.** The height error is target height plus selected offset minus the edge height. A positive error calls for lift. The PS14 trunnion uses a negative valve request to lift. The G14 uses a positive one. Both use the same error controller and release AUTO on manual lift. The G14 also releases on manual bank, individual end input or float. Its cross error depends on the road gradient projected along the horizontal direction of the rotated blade. A longitudinal climb therefore matters with an angled blade. Confirm the sign and scaling with a live trace before tuning the roll gain.
 
-**Load.** In the local simulation path, pump and drive loads are each clamped to 0–1. Overall load is their maximum. A pump at 95% and drive at 30% therefore give the same overall reading as the reverse. Use the separate channels. The cut force is a machine-level scalar and can include a pinned tool. Its units, sign, idle noise and timing still need calibration. The PS14 auto-eject currently pauses when the absolute reading exceeds 0.01. Check that threshold in the game with an empty bowl. No production loading assist uses these readings yet.
+**Load.** In the local simulation path, pump and drive loads are each clamped to 0–1. Overall load is their maximum. A pump at 95% and drive at 30% therefore give the same overall reading as the reverse. Use the separate channels. The cut force is a machine-level scalar and can include a pinned tool. Its units, sign, idle noise and timing still need calibration. The PS14 auto-eject currently pauses when the absolute reading exceeds 0.01. Check that threshold in the game with an empty bowl. The [v13 loading trial](PS14-loading.md) uses drive load and absolute cut force. Its thresholds are provisional.
 
 ## Native API inventory
 
@@ -30,7 +30,7 @@ Use `machine.name(...)` for a function and `handle:method(...)` for a handle. Re
 | `body(name)`, `ram(name)`, `axis(name)` | Named handles. A settable axis must be explicitly configured. | Both resolve rams. PS14 also reads the bowl and can use the tractor for velocity fallback. |
 | `joint(name)`, `joint_speed(name)`, `joint_range(name)` | Position, speed, pair of limits. Hinge positions convert to degrees. Slider positions stay linear. | PS14 reads gate and push. G14 reads its linkage including the saddle. Check speed units before extrapolating. |
 | `joint_load(name)`, `joint_ask(name)` | Numeric readings for a joint. | Compare requests, motion and resistance before diagnosing a stalled linkage. |
-| `engine()`, `running()`, `rpm()`, `stalled()` | Engine state (off, cranking, running), Boolean, number and step-only Boolean respectively. | PS14 checks running. Measure rpm against the 2050 and 2100 rpm ratings. Confirm what triggers stalled. |
+| `engine()`, `running()`, `rpm()`, `stalled()` | Engine state (off, cranking, running), Boolean, number and step-only Boolean respectively. | PS14 checks running and can log rpm while loading. Measure rpm against the 2050 and 2100 rpm ratings. Confirm what triggers stalled. |
 | `load()`, `pump_load()`, `drive_load()`, `cut_force()` | Scalar readings as described above. | Separate hydraulic demand from cutting and driving. G14 finishing should preserve the selected target. |
 | `speed()`, `forward_speed()`, `top_speed()`, `track_speed()` | First body's velocity magnitude, signed projection onto its forward axis, configured speed information and a pair of tracked speeds. Track query requires tracks. | Both machines are wheeled. PS14 uses forward speed to meter fill and cancel on reverse. Check top speed on each drive type. |
 | `throttle()`, `braking()`, `brake_share()` | Number, Boolean and step-only number. | Compare actual braking with the PS14 stop lever and G14 brake lever. |
@@ -52,7 +52,7 @@ Use `machine.name(...)` for a function and `handle:method(...)` for a handle. Re
 
 ## First live checks
 
-1. Use a disposable solo site and freshly ordered machines. Verify both items load, check the actual remapped controls, then confirm manual lift releases AUTO in both directions. Older saves may restore changed joints at rest. A previous build's successful spawn says nothing about v12 or v3.
+1. Use a disposable solo site and freshly ordered machines. Verify both items load, check the actual remapped controls, then confirm manual lift releases AUTO in both directions. Older saves may restore changed joints at rest. A previous build's successful spawn says nothing about v13 or v3.
 2. Follow the [empty PS14 test](PS14-auto-eject.md) on finished ground. Expect `PS14-fill ready clearance`. Check a finished climb and descent before trying a hollow. Watch for movement with no deficit, loss of readings, or continuous cutting force. Leave the apron closed when testing plain hold.
 3. Set the G14 blade square then turn it both ways on a plane with a known climb and crossfall. Compare the two end heights after settling. Test float, manual takeover and a second hydraulic demand.
-4. Before shipping any cut relief, collect separate traces for idle, a stationary hydraulic stroke, a climb with the tool clear, light cutting, a heavy cut and braking. Record drive and pump loads, rpm, forward speed, throttle, cut force and grade error together. Existing logs do not include all these channels. A future instrumented run needs a short, rate-limited step trace. Keep raw logs local.
+4. To calibrate v13, collect separate traces for idle, a stationary hydraulic stroke, a climb with the tool clear, light cutting, a heavy cut and braking. Record drive and pump loads, rpm, forward speed, throttle, cut force and grade error together. The v13 loading trace records drive, cut, speed, travel input and requested rise, plus pump load and rpm when available. Grade error and actual throttle would need extra instrumentation. Keep raw logs local.

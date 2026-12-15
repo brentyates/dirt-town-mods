@@ -1,16 +1,18 @@
-# Prairie Cut PS14 v12 · Auto-eject on Mac
+# Prairie Cut PS14 v13 · Auto-eject on Mac
 
 The PS14 includes both manual and automatic ejection. Auto-eject checks the ground reading at the start of a pass. This has only been verified in simulation. It works through the existing ejector ram and never creates fill material. The operator controls the apron. One centre sample cannot detect every rut or the amount of material in the bowl. An empty ejector can still move. A partly open bowl can spill even with the ejector stopped.
 
 ## Install on a test site
 
 1. Quit Dirt Town. Back up your profile. Move the previous `sc_prairie` folder outside the active mods folder. Keep it for rollback.
-2. Unzip the v12 archive and put its `sc_prairie` folder in the same place. Check that `mods/sc_prairie/mod.toml` is present, with no extra folder around it. Look for **Prairie Cut - PS14 v12** on the Mods page. Use a separate solo site. No extra mod or loader is needed to try this.
+2. Unzip the v13 archive and put its `sc_prairie` folder in the same place. Check that `mods/sc_prairie/mod.toml` is present, with no extra folder around it. Look for **Prairie Cut - PS14 v13** on the Mods page. Use a separate solo site. No extra mod or loader is needed to try this.
 3. Choose a level stick group with zero offset on ground already at the target. Plan a straight pass from that patch across a broad, gently edged hollow about 10–12 cm deep and back onto finished ground. A sharp step above 15 cm can trip the sensor check. Start with the bowl empty so you can watch the ejector without dropping a load.
 
 Leave the bail raised and run this test solo. Test two-machine contact separately.
 
 ## One pass
+
+Start AUTO while stopped. With the apron open and ejector back, driving forward when you engage AUTO can instead arm [intelligent loading](PS14-loading.md). The two assists cannot run on the same pass.
 
 1. Leave AUTO off. On the flat patch, stop and hold the brake. Retract the ejector fully with **Z**, open the apron fully with **E**, then let go of both keys. Raise the knife roughly 20–30 cm above grade.
 2. Start **AUTO** with the game's normal grade control. Stay stopped for about four seconds while the knife settles. The test uses this motion to check the sensor. Where the game allows script notices, look for **Auto eject ready**. The script also tries to print its result to the game log.

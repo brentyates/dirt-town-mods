@@ -1,20 +1,11 @@
 -- Automatic centre-line fill after calibration. No direct terrain, stick or save changes.
 -- A fresh AUTO engagement can qualify one pass. Never persist a calibration.
-local phase = "off"
 local sensor, ram, startY, startH, startError, baseline, mode
 local elapsed, stable, lowTime, previousGap, feed = 0, 0, 0, 0, 0
 local feeding = false
 
-local function number(v)
-    return type(v) == "number" and v == v and math.abs(v) < 1000000
-end
-
 local function report(s)
     if type(print) == "function" then print("PS14-fill " .. s) end
-end
-
-local function notice(s)
-    if type(machine.toast) == "function" then pcall(machine.toast, s) end
 end
 
 local function stopFeed()
@@ -60,6 +51,12 @@ local function spread(dt, err)
     local v = speed()
     if not number(v) then return disable("no speed") end
     if phase == "off" then
+        if v >= .12 and stroke <= .12 then
+            -- Rolling AUTO is a loading pass. Never arm the ejector on this pass.
+            local why = updateLoading(dt)
+            if why then disable(why) end
+            return
+        end
         if math.abs(v) > 0.06 or err > -0.15 or stroke > 0.12 then
             return disable("start stopped, edge 20 cm high, ejector back")
         end
@@ -129,12 +126,13 @@ function step(dt)
     local err = holdEdge(dt)
     if err == nil then
         if phase ~= "off" then
+            endLoading("grade released")
             phase = "off"
             stopFeed()
         end
         return
     end
-    if phase == "manual" then return end
+    if phase == "manual" or phase == "load" then return end
     local ok, why = pcall(spread, dt, err)
     if not ok then disable("manual only: " .. tostring(why)) end
 end

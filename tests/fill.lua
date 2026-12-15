@@ -140,6 +140,35 @@ for _,field in ipairs({'gate','speed','push','y','ground'})do
    ticks(3,true)
    s.gate=36;s.speed=.8;s.push=0;s.ground=22.9;ticks(.7,true)
 end
+-- Exercise the same loaded script across fresh AUTO engagements. A fill
+-- pass cannot start lifting to relieve a cut, even after filling is cancelled.
+machine.drive_load=function()return 1 end
+machine.braking=function()return false end
+machine.pump_load=function()return .5 end
+machine.rpm=function()return 1800 end
+calibrate('clearance',60)
+s.travel,s.speed,s.cut=1,.4,205000
+ticks(1,true)
+assert(lift==0 and on)
+s.pusher=1;tick();s.pusher=0
+ticks(1,true)
+assert(lift==0 and on)
+on=false;tick();on=true
+ticks(1,true)
+assert(s.y>s.target+.02 and on,'rolling re-engagement must ease the cut')
+assert(table.concat(log,' '):find('pump=0.500 rpm=1800',1,true))
+-- Manual eject cancels loading. Returning to AUTO from a stop can spread again.
+s.pusher=1;tick();s.pusher=0
+ticks(2,true)
+assert(math.abs(s.y-s.target)<.0031)
+on=false;tick();on=true
+s.travel,s.speed,s.cut,s.y=0,0,0,s.target+.25
+ticks(3,true)
+assert(log[#log]=='PS14-fill ready clearance')
+s.speed=.8;s.ground=s.target-.1;ticks(.45)
+assert(feed and motion>0)
+write('PS14 fill, manual ejection, loading and fill again passed in one session')
+
 machine.forward_speed=nil
 beginFeed('clearance',60)
 s.pusher=-1;ticks(.3,true);s.pusher=0;ticks(.5,true)

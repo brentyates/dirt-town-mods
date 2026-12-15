@@ -33,17 +33,19 @@ This measures controller response to synthetic inputs on fixed supports. Vehicle
 
 ## Mac API investigation and offline experiments · 15 December 2026
 
-The [native API inventory and first live checks](mac-scripting.md) cover Steam build 27366926. Run `python3 verify.py` to reproduce the simulations at 30, 60 and 120 Hz. Both released controllers and all vehicle parameters are unchanged.
+The [native API inventory and first live checks](mac-scripting.md) cover Steam build 27366926. Run `python3 verify.py` to reproduce the simulations at 30, 60 and 120 Hz. The API investigation used v12 and G14 v3. The loading trial below now runs against the packaged v13 controller. Vehicle physics parameters remain unchanged.
 
 - **Hydraulic interruption.** Both vehicles had zero lift motion for 0.5 s, then 25% movement for 2 s. The target reversed before full movement returned. Worst absolute error in the last half-second was under 3 mm for both. This restricts motion after the valve request and does not model pump pressure.
 - **G14 crossfall.** In 36 simulated combinations of a 2% crossfall, ±6% climb, blade angles of 0° and ±40°, two assumed cross-error scales and three tick rates, the largest final end error was 4.96 mm or less. Check the actual cross-error scaling in Dirt Town.
 - **PS14 terrain sampling.** At 0.8 m/s across a finished ±8% grade, the ejector stayed still with a co-located clearance sample and with a 0.5 m trailing sample. A deliberately displaced 1 m sample on the climb produced up to 144.2 mm of ram travel in five seconds. A metre of separation on that slope creates an apparent 8 cm shortfall, enough to pass the 7 cm feed threshold. This is a sensitivity test. The installed game has no demonstrated one-metre offset.
 
-### PS14 loading experiment
+### PS14 v13 intelligent loading trial · 15 December 2026
 
-`tests/cut_load.lua` temporarily raises the simulated target for a heavy cut. It feeds the same packaged PS14 controller with and without this adjustment. It reads dry body mass (30,800 kg), rated power (284 kW) and rimpull (205 kN) from the package. The test assumes a 10 cm bite, 1 m/s speed limit, constant drag of 8% of rimpull and cutting resistance proportional to depth. Four of ten seconds use 120% of rimpull at full depth, otherwise 45%. This is a timed load, so both variants face it for the same duration.
+[Loading instructions](PS14-loading.md) cover arming, manual takeover and local calibration. The PS14 alone adjusts the error supplied to the shared grade controller during an armed loading pass. It issues one inverted lift request per tick. A rolling start excludes fill calibration until AUTO is released. The physical model, control IDs, grade sticks, power, stroke limits, pump rates and G14 are unchanged.
 
-The test uses synthetic drive demand above 90%, resistance above 70% of rimpull and forward speed below 0.7 m/s for 0.2 s. Relief rises at 60 mm/s up to 60 mm and decays at 25 mm/s. Only the simulated error changes. No actuator, stick or save gets an extra command. The G14 keeps the requested finishing grade throughout its own tests.
+`tests/cut_load.lua` now runs the packaged controller twice with the same unmodified grade signal. Only the apron position at AUTO engagement differs. It reads dry body mass (30,800 kg), rated power (284 kW) and rimpull (205 kN) from the package. The test assumes a 10 cm bite, 1 m/s speed limit, constant drag of 8% of rimpull and cutting resistance proportional to depth. Four of ten seconds use 120% of rimpull at full depth, otherwise 45%. This is a timed load, so both variants face it for the same duration.
+
+The test uses synthetic drive demand above 90%, resistance above 70% of rimpull and forward speed below 0.7 m/s for 0.2 s. Relief rises at 60 mm/s up to 60 mm and decays at 25 mm/s. The controller applies this offset internally. No actuator, stick or save gets an extra command. The G14 keeps the requested finishing grade throughout its own tests.
 
 | 60 Hz synthetic pass | Fixed target | Temporary relief |
 | --- | ---: | ---: |
@@ -52,7 +54,7 @@ The test uses synthetic drive demand above 90%, resistance above 70% of rimpull 
 | Peak edge height above target | 0 mm | 36.1 mm |
 | Geometric volume swept | 1.83 m³ | 2.16 m³ |
 
-At all three tick rates the model reduced time near a stop, left a shallower cut in the hard section and returned within 3.1 mm at the end. Returning to grade later still leaves material behind on the earlier section. Swept volume ignores material loss, fill capacity, changes in traction and added mass. Drive demand is a proxy derived from assumed resistance. No native wheel-slip signal was established. Keep this experiment out of the vehicles until live readings establish force units, timing, useful thresholds and how to separate loading from finishing and spreading.
+At all three tick rates the model reduced time near a stop, left a shallower cut in the hard section and returned within 3.1 mm at the end. Returning to grade later still leaves material behind on the earlier section. Swept volume ignores material loss, fill capacity, changes in traction and added mass. Drive demand is a proxy derived from assumed resistance. No native wheel-slip signal was established. The rolling start makes this a field trial. Check the native cut force units, timing, drive load and thresholds on a fresh solo site before relying on it. No in-game test has been run for v13. Offline tests also cover missed sensor reads, handoff, the 60 mm limit and repeated AUTO engagements switching between loading and spreading.
 
 ## PS14 v11 · moving bail and fixed push pads
 
