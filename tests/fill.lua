@@ -64,7 +64,7 @@ local function tick()
   s.y=s.y-(asks.height or 0)*.32*dt
   s.angle=s.angle+(asks.height or 0)*6*dt
   if asks.open and not s.jammed then s.gate=math.clamp(s.gate+asks.open*18*dt,0,37) end
-  if asks.unload then s.push=math.clamp(s.push+asks.unload*.39*dt,0,2.5) end
+  if asks.unload and not s.stuckRam then s.push=math.clamp(s.push+asks.unload*.39*dt,0,2.5) end
 end
 
 local function run(seconds,quiet)
@@ -76,8 +76,14 @@ end
 local function moving()
   s.travel,s.speed=1,.9
 end
+-- Build a load through actual cutting before testing spread behaviour.
+local function loaded(hz)
+  start(hz);moving();s.gate=37;s.speed=4;s.ground=7.10;s.cut=37000
+  run(6);assert(s.push==0)
+  moving();s.cut=0;s.ground=7;run(.25)
+end
 local function hollow(hz)
-  start(hz);moving();s.gate=37;s.ground=s.target-.10
+  loaded(hz);s.ground=s.target-.10
   run(.45);assert(asks.unload and asks.unload>0)
 end
 
@@ -109,10 +115,10 @@ for _,hz in ipairs({30,60,120}) do
   end
 
   -- Keep AUTO on for three stalls and recoveries, including pinned starts.
-  start(hz);moving();s.gate=37;s.ground=6.88
+  loaded(hz);s.ground=6.88
   for _,v in ipairs({0,.08,.42}) do
     s.speed=v;s.cut=210000
-    run(.8,true)
+    run(.8);assert(s.push<=.015)
     assert(s.y>7.035 and s.on,'stuck knife failed to lift')
     s.speed=1.2;s.cut=0
     run(.6,true)
@@ -128,24 +134,59 @@ for _,hz in ipairs({30,60,120}) do
     {.092,.09,1.6,7545},{.1,0,.01,0},{.1,0,5.6,0},{.1,0,8,0},{.1,0,11.1,0}
   }) do
     local gap,err,v,cut=table.unpack(case)
-    start(hz);moving();s.gate=37;s.push=1.795
+    loaded(hz)
     s.ground=s.target-gap;s.y=s.target-err;s.speed=v;s.cut=cut
     run(.6)
-    assert(s.push>1.795 and math.abs(asks.unload-math.min(1,gap*v/(1.25*.39)))<1e-6)
+    assert(s.push>0 and math.abs(asks.unload-math.min(1,gap*v/(1.25*.39)))<1e-6)
   end
-  hollow(hz);s.push=.8;s.cut=180000;run(.5,true)
+  hollow(hz);run(.8);s.cut=180000;run(.19,true)
+  run(.12);assert(asks.unload<0,'sustained resistance should make room for a cut')
+  hollow(hz);run(.8)
   s.cut=0;s.ground=7.05;run(.19,true)
   run(.12);assert(asks.unload<0,'confirmed high ground should retract')
-  hollow(hz);s.y=s.ground-.20;run(.25,true)
+  hollow(hz);s.y=s.ground-.20;run(.20,true)
   run(.4);assert(asks.unload>0,'resume when the edge clears the dirt')
 
-  -- One engagement, closed apron, fully extended pusher, no setup motion.
+  -- Valley downhill start. Fully forward, then short cuts between dips.
+  -- Neither a hollow nor a brief contact should send an empty plate out.
+  start(hz);moving();s.speed=5;s.gate=37;s.push=2.5
+  for i=1,8*hz do
+    local x=i*dt
+    s.ground=7-.3*math.cos(x*4)
+    s.cut=x<6 and 4500 or 0
+    tick()
+    assert(i>6.3*hz or asks.unload==-1)
+    assert((asks.unload or 0)<=0)
+  end
+  assert(s.push<=.015)
+  s.ground=6.75;run(10,true)
+  -- No load from an isolated scrape, an obstruction without travel,
+  -- a shut apron, or simply driving over an uncut ridge.
+  s.ground=7.03;s.cut=20000;run(.4)
+  s.speed=0;run(3)
+  s.speed=4;s.gate=0;s.jammed=true;run(5)
+  s.gate=37;s.jammed=false;s.cut=0;run(6)
+  s.ground=6.8;run(4,true)
+  -- A modest cut permits a limited spread. Hold the ram jammed first
+  -- to distinguish measured stroke from a timer or commanded travel.
+  s.ground=7.1;s.speed=2;s.cut=30000;run(2)
+  s.ground=6.8;s.cut=0;s.stuckRam=true;run(4)
+  assert(asks.unload>0)
+  s.stuckRam=false
+  local peakStroke=0
+  for i=1,6*hz do tick();peakStroke=math.max(peakStroke,s.push) end
+  assert(peakStroke>.28 and peakStroke<.4 and s.push<=.015 and s.on)
+  run(3,true)
+  write('PS14 downhill return, empty pass and limited fill',hz,'Hz, peak stroke (m)',peakStroke)
+
+  -- Start at rest, respect the brake, then keep retracting across a
+  -- moving start. Complete another cut/fill cycle without resetting AUTO.
   start(hz)
-  s.push=2.5;s.ground=7.1
-  run(.8,true)
+  s.push=2.5;s.ground=7.1;s.brake=true
+  run(.4,true);s.brake=false;run(.8)
+  assert(s.push<2.21 and asks.unload==-1 and s.gate==0)
   moving();s.cut=37000
-  run(.08,true)
-  run(7)
+  run(13)
   assert(s.gate>=36 and s.push<=.015)
   local back=s.push
   s.ground=7;s.cut=0
@@ -157,7 +198,7 @@ for _,hz in ipairs({30,60,120}) do
   s.ground=6.95;run(.2)
   assert(asks.unload>0,'feed should continue through a shallow tail')
   s.ground=6.98;run(.2,true)
-  s.ground=6.95;run(.5,true)
+  s.ground=6.95;run(.2);assert(asks.unload<0)
   s.ground=7.07;run(.8)
   assert(s.push<=.015 and s.on)
   s.ground=7;run(3.6)
@@ -168,14 +209,14 @@ for _,hz in ipairs({30,60,120}) do
   assert(asks.unload>0 and s.on)
   write('PS14 cut / fill / cut / haul / fill',hz,'Hz, first fill stroke (m)',spread)
 
-  -- A rolling start in a hollow also works with a closed apron.
+  -- Starting empty in a hollow must never trigger a dump.
   start(hz);moving();s.speed=4.5;s.ground=6.88
-  run(3);assert(asks.unload>0)
-  run(22);assert(s.push>=2.46 and s.push<2.5 and not asks.unload)
-  s.ground=7.1;run(7)
-  assert(s.push<=.015,'return from end of stroke')
-  -- A fast succession of bumps must not shuttle the ejector.
-  s.push=.8
+  run(22);assert(s.push==0 and s.gate>=36)
+  -- A full load must run out and return home even on a long low patch.
+  s.ground=7.1;s.cut=50000;run(10)
+  s.cut=0;s.ground=6.88;run(6.5)
+  assert(s.push>2.3)
+  run(8);assert(s.push<=.015 and not asks.unload)
   for i=1,30 do
     s.ground=i%2==0 and 7.04 or 6.92
     run(.07,true)
@@ -200,7 +241,7 @@ for _,hz in ipairs({30,60,120}) do
     if asks.unload then
       local sign=asks.unload>0 and 1 or -1
       if sign~=last then changes=changes+1;last=sign end
-      assert(sign==1 and x>40 and x<80 or sign==-1 and x>80)
+      assert(sign==1 and x>40 and x<80 or sign==-1 and x>76)
     end
     peak=math.max(peak,s.push)
     assert(s.on)
@@ -210,11 +251,11 @@ for _,hz in ipairs({30,60,120}) do
 end
 
 -- A delayed or stalled apron must physically open before feeding.
-start(60);moving();s.jammed=true;s.ground=6.85
+loaded(60);s.gate=0;s.jammed=true;s.ground=6.85
 run(5);assert(s.push==0 and asks.open==1)
 s.jammed=false;run(2);assert(s.push>0)
 -- Neutral immediately stops feed, even if the ejector has more stroke.
-s.ground=7;run(.45,true)
+s.ground=7;run(.2,true)
 local pauses={
   brake=function()s.stop=1 end, brakeFlag=function()s.brake=true end,
   halted=function()s.speed=0 end,
@@ -239,7 +280,7 @@ for _,key in ipairs({'lift','pusher','door'}) do
     hollow(60);s[key]=sign;tick()
     assert(not s.on and not next(asks),'yield manual '..key)
     s[key]=0;run(.5,true)
-    s.on=true;run(.1,true);run(.3);assert(asks.unload>0)
+    s.on=true;run(1);assert(s.push<=.015 and not asks.unload)
   end
 end
 hollow(60);s.on=false;run(.5,true);assert(not next(asks))
@@ -252,7 +293,7 @@ local worst=0
 for _,hz in ipairs({30,60,120})do
   for _,slope in ipairs({-.08,.08})do
     for _,behind in ipairs({0,.5,1})do
-      start(hz);moving();s.speed=.8;s.gate=36
+      loaded(hz);s.speed=.8;s.gate=36
       for i=1,hz*5 do
         local x=i*dt*s.speed
         s.target=7+slope*x

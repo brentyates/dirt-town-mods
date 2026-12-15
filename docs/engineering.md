@@ -18,6 +18,16 @@ From the repository root run `python3 verify.py`. Python 3.11+ and a Lua interpr
 
 The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical references. The v9 scraper used the v8 height controller. Keep the comparison stable as new controllers evolve.
 
+## PS14 v17 load before spreading
+
+**Valley, v16.** The first downhill samples showed an open apron and a fully extended 2.500 m ejector. After 24 periodic samples the plate was still at 2.482 m. A later partial return reached 2.108 m before a hollow sent it forward again. The controller needed continuous high ground to retract and had no evidence of a load before extending.
+
+**v17.** Each AUTO engagement starts with a complete return and an empty estimate. The [spreading guide](PS14-auto-eject.md) describes the estimated cut volume, 0.75 m³ threshold and debit from actual ram movement. The G14 has no loading mechanism. Both vehicles retain their standard drive controls because the [native range input](mac-scripting.md#speed-ranges) belongs to the tracked drive. Only the PS14 controller and manifest changed in the archives.
+
+**Offline, 15 December 2026.** Both archives passed `python3 verify.py`. At 30, 60 and 120 Hz, the fully extended plate came home through alternating dips and short cuts. A 22-second empty run in a hollow produced no extension. A small simulated load advanced the plate 0.363–0.379 m after a four-second jam, then it returned on the same low ground. The 120 m cut and fill profile still produced 2.105–2.111 m of peak travel. Brake, reverse, repeated stall relief, uphill tracking and manual takeover passed.
+
+**Pending.** Verify the return under real pump load and compare the estimated contents with visible material, especially on partial cuts and sand. Verify that v17 loads enough during shallow passes. The game does not report retained volume. The slope sampling limitations below remain. No v17 drive was performed.
+
 ## PS14 v16 uphill tracking and spreading
 
 **Valley observations with v15, 15 December 2026.** The stick line climbed 1.64 m over 20.37 m. Only three of 224 periodic AUTO readings showed positive feed. Of 39 readings with a 7–45 cm deficit, 20 had nonzero cutting force and 25 had more than 3.5 cm of grade error. Those groups overlap. Another 41 readings exceeded the 45 cm deficit limit. The roughly one-second samples can miss brief motion. They show why several feed conditions failed together. They do not establish a fore-aft measurement error or the volume delivered.
@@ -53,7 +63,7 @@ This measures controller response to synthetic inputs on fixed supports. Vehicle
 
 ## Mac API investigation and offline experiments · 15 December 2026
 
-The [native API inventory and first live checks](mac-scripting.md) cover Steam build 27366926. Run `python3 verify.py` to reproduce the simulations at 30, 60 and 120 Hz. The API investigation used v12 and G14 v3. The original v13 results below are historical. The suite now runs the packaged v16 controller. Vehicle physics parameters remain unchanged.
+The [native API inventory and first live checks](mac-scripting.md) cover Steam build 27366926. Run `python3 verify.py` to reproduce the simulations at 30, 60 and 120 Hz. The API investigation used v12 and G14 v3. The original v13 results below are historical. The suite now runs the packaged v17 controller. Vehicle physics parameters remain unchanged.
 
 - **Hydraulic interruption.** Both vehicles had zero lift motion for 0.5 s, then 25% movement for 2 s. The target reversed before full movement returned. Worst absolute error in the last half-second was under 3 mm for both. This restricts motion after the valve request and does not model pump pressure.
 - **G14 crossfall.** In 36 simulated combinations of a 2% crossfall, ±6% climb, blade angles of 0° and ±40°, two assumed cross-error scales and three tick rates, the largest final end error was 4.96 mm or less. Check the actual cross-error scaling in Dirt Town.
