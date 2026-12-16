@@ -48,7 +48,8 @@ def check(folder):
     control = next(c for c in item['control'] if c['name']=='bail_lift')
     assert control['key']=='J / K' and control['ends']==['raise bail','lower bail']
     assert {p['side'] for p in item['recovery']}=={'front','rear'}
-    assert len({c['key'] for c in item['control']})==len(item['control'])
+    keys=[c['key'] for c in item['control'] if c['kind']!='select']
+    assert len(set(keys))==len(keys)
     raw = (folder/item['model']['file']).read_bytes()
     count = struct.unpack_from('<I',raw,8)[0]
     nodes = [struct.unpack_from('<32si3f',raw,24+64*i) for i in range(count)]

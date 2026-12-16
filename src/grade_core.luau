@@ -70,6 +70,76 @@ local function brakeRoad(dt)
     time=time+dt
 end
 
+-- Optional local fleet plugin. The selector is a stock Dirt Town control.
+-- Missing extension names raise on a stock launch. Probe at most once a
+-- second in that case and keep the normal travel and terrain paths intact.
+local retry,linked,foot,lastRange=0,false,nil,nil
+local function fleetInput(dt)
+    linked,foot=false,nil
+    if not usable(dt) or dt<=0 or dt>.12 then return end
+    retry=math.max(0,retry-dt)
+    if retry>0 or not machine.occupied() or not machine.running() then return end
+    if machine.is_copy and machine.is_copy() then return end
+    local available,live=pcall(machine.lever,"pf_live")
+    if not available then retry=1 return end
+    linked=live==23
+    if machine.lever("pf_seat")~=23 then return end
+    local share=machine.lever("speed")
+    local raw=machine.lever("pf_foot")
+    if not usable(share) or not usable(raw) or math.abs(raw)>1 then return end
+    foot=raw
+    local range=math.abs(share-.10)<.005 and 1 or math.abs(share-.20)<.005 and 2
+        or math.abs(share-1)<.005 and 3 or nil
+    if not range then return end
+    if lastRange~=range and type(machine.toast)=="function" then
+        pcall(machine.toast,range==1 and "1   Crawl   4 km/h" or range==2 and "2   Work   8 km/h" or "3   Travel")
+    end
+    lastRange=range
+    if range==3 or raw<=0 or machine.braking()~=false then return end
+    local v=machine.forward_speed()
+    if not usable(v) or v<0 then return end
+    -- Keep full pull below the approach band. Never create throttle,
+    -- engage a brake, latch cruise or reduce the reversing input.
+    local target=range*4/3.6
+    local cap=math.clamp((target-v)/.32,0,1)
+    if cap<raw then machine.lever(string.format("pf_go%02d",math.floor(cap*20+.5))) end
+end
+
+local function travelInput()
+    if foot~=nil then return foot end
+    return machine.lever("travel")
+end
+
+local function median(a,b,c)
+    return math.max(math.min(a,b),math.min(math.max(a,b),c))
+end
+
+-- The plugin returns current clearance and the soil deltas one metre
+-- forward and back at each of the three stations. Positive = needs fill.
+local function profile(hold,err)
+    if not linked then return end
+    local cross=hold:cross_error()
+    if not usable(cross) or math.abs(cross)>3 then return end
+    local samples={}
+    for i=1,9 do
+        local value=machine.lever("pf_map"..i)
+        if not usable(value) or math.abs(value)>3 then return end
+        samples[i]=value
+    end
+    local l,r=gradeEnds(err,cross)
+    local left,middle,right=l+samples[1],err+samples[2],r+samples[3]
+    local band=median(left,middle,right)
+    local result={gap=band,clearance=math.min(samples[1],samples[2],samples[3]),
+        left=left,right=right}
+    if gradient then
+        result.frontL=left+gradient-samples[4]
+        result.frontR=right+gradient-samples[6]
+        result.front=median(result.frontL,middle+gradient-samples[5],result.frontR)
+        result.rear=median(left-gradient-samples[7],middle-gradient-samples[8],right-gradient-samples[9])
+    end
+    return result
+end
+
 local function soil(body,p)
     local h=body:height()
     if usable(h) and h~=p.y and math.abs(h)<5 then return p.y-h end
@@ -180,7 +250,7 @@ end
 
 -- Falling ground speed under high drive demand with the tool loaded
 -- indicates lost progress. This does not measure individual tyre slip.
-local function road(dt,name,scoutName,half,up,forward,err,v,pedal,force)
+local function road(hold,dt,name,scoutName,half,up,forward,err,v,pedal,force)
     if not usable(dt) or dt<=0 or dt>.12 or not usable(v) then resetRoad() return end
     time=time+dt
     local tool=machine.body(name)
@@ -190,6 +260,11 @@ local function road(dt,name,scoutName,half,up,forward,err,v,pedal,force)
     if not ok then l,r=0,0 end
     local sensor=machine.body(scoutName)
     local ahead,distance,inferred=preview(tool,sensor,x,y+err,z,sensor:forward(),v)
+    local valid,grid=pcall(profile,hold,err)
+    if not valid then grid=nil end
+    if grid and grid.front and v>.05 then
+        ahead,distance,inferred=grid.front,1,false
+    end
     local read,drive=pcall(machine.drive_load)
     local fading=lastSpeed and (lastSpeed-v)>.30*dt
     lastSpeed=v
@@ -199,7 +274,7 @@ local function road(dt,name,scoutName,half,up,forward,err,v,pedal,force)
     else
         traction=math.max(0,traction-2*dt)
     end
-    return {ahead=ahead,distance=distance,inferred=inferred,left=l,right=r,
+    return {grid=grid,ahead=ahead,distance=distance,inferred=inferred,left=l,right=r,
         strain=traction>=.10 and pedal>=.70 and v>=0 and force>=15000}
 end
 

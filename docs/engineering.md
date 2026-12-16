@@ -24,6 +24,14 @@ From the repository root run `python3 verify.py`. Python 3.11+ and a Lua interpr
 
 The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical references. The v9 scraper used the v8 height controller. Keep the comparison stable as new controllers evolve.
 
+## PS14 v23 and G14 v10
+
+**16 December 2026.** The [optional Mac fleet plugin](mac-scripting.md#fleet-plugin-on-apple-silicon) connects the nine soil samples to both controllers and caps forward throttle in the first two positions of the native speed selector. The third position preserves normal travel. Use the loader app to activate these features. Vehicle IDs, models, joint order, drive ratings, reverse gears, hydraulic limits and manual controls are unchanged. One selector, one controller and the manifest changed per package. The locally installed M800 remains v4 with observation only in the plugin.
+
+**Offline checks.** Run `python3 verify.py`. The [script tests](../tests/road.lua) cover missing and malformed profiles, individual ruts, full-width hollows, a buried end, trailing overfill, separate leading tip obstacles, throttle limits and manual takeover at 30, 60 and 120 Hz. On Apple Silicon with C++17 and Lua headers discoverable through `pkg-config lua`, the [linked test](../tests/fleet_link.hpp) also runs the packaged scripts against the compiled plugin callbacks, synthetic machine records, a stub loader and controlled soil heights at all three rates. These checks passed locally, including a separate run under AddressSanitizer and UndefinedBehaviorSanitizer. The installed files matched the build and the loader was verified as signed and notarized. The bundled example mods were left disabled.
+
+**Live verification pending.** Neither app was opened. Check for `terrain=1 ranges=1` in the loader log, the selected range toast and `grid=9` in the AUTO trace. Verify actual throttle response on level ground, transitions between seats, changing ranges at speed, a ridge under one blade tip and a broad hollow with a loaded scraper. Confirm the engine callbacks share a thread and that site tick and mixer ordering agree with the offline fixture. Check Keep Speed and coasting separately. No automatic braking or individual wheel slip reading is claimed.
+
 ## PS14 v22 and G14 v9
 
 **16 December 2026, offline only.** Same vehicle IDs, physical models, drivetrains, rams and bindings. Only the controllers and manifests changed in the ZIPs. Both remain standalone. The Mac observer is a separate research tool and is excluded from the packages.

@@ -17,19 +17,27 @@ python3 build.py
 python3 verify.py
 ```
 
-With a C++17 compiler available as `c++`, verification also tests the [offline M800 fracture prototype](docs/mac-scripting.md#offline-prototype). The optional Mac observer also tests nine terrain samples on each wheeled vehicle. It is excluded from the vehicle ZIPs.
+With a C++17 compiler available as `c++`, verification also tests the [offline M800 fracture prototype](docs/mac-scripting.md#offline-prototype). The optional Mac fleet plugin supplies nine terrain samples and a forward throttle limiter to both wheeled vehicles. It is excluded from the vehicle ZIPs.
 
-The verification command rebuilds the releases, unpacks each ZIP into a temporary directory, checks the models and configuration, and runs offline controller simulations. Set `LUA` to a specific interpreter if needed. The [earlier Flower Hill test](docs/engineering.md#flower-hill-drive-on-mac) covered PS14 driving, grade control, loading and discharge. G14 v9 and PS14 v22 still need live grade checks.
+The verification command rebuilds the releases, unpacks each ZIP into a temporary directory, checks the models and configuration, and runs offline controller simulations. Set `LUA` to a specific interpreter if needed. The [earlier Flower Hill test](docs/engineering.md#flower-hill-drive-on-mac) covered PS14 driving, grade control, loading and discharge. G14 v10 and PS14 v23 still need live grade checks.
 
 ## What to install
 
 | ZIP in `dist/` | Contents |
 | --- | --- |
 | Prairie-Breaker-M800-v4-Mac | Tracked forestry mulcher with a 2.3 m drum, push frame, automatic head height and three speed ranges |
-| Prairie-Line-G14-v9-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
-| Prairie-PS14-v22-Mac | Scraper with [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
+| Prairie-Line-G14-v10-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
+| Prairie-PS14-v23-Mac | Scraper with [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
 
 Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
+
+### Optional Mac terrain sensing and 1/2/3 speeds
+
+Use [Dirt Town Mod Loader for Mac 0.11.0](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-/releases/tag/v0.11.0) with the [fleet plugin](docs/mac-scripting.md#fleet-plugin-on-apple-silicon) on the matching Apple Silicon game build. Open **Dirt Town Mod Loader** to use the plugin. Steam Play runs the regular vehicle scripts without the nine-point measurements or wheeled throttle limiter.
+
+Press **1** for a 4 km/h crawl, **2** for 8 km/h work or **3** for unrestricted travel. A range toast indicates the controller found the plugin. Keep driving with your normal keys. These are forward throttle limits. Use the brake on descents. Reverse and steering remain manual. The range works independently of AUTO.
+
+Choose a grade and press **/** for automatic tool control. The plugin samples soil under each tip and the centre, plus a metre ahead and behind each point. The scraper looks for a broad hollow. The grader can ease one end before it hits a ridge when tilt lock is engaged. See [offline tests and outstanding checks](docs/engineering.md#ps14-v23-and-g14-v10).
 
 ### Prairie Breaker M800 v4
 
@@ -39,7 +47,7 @@ Use **,** to lower the clearance and **.** to raise it in 2.5 cm steps. It start
 
 The push frame and drum rely on Dirt Town's tree and log physics. Wood may need several passes or remain on the ground. V4 checks individual drum contacts for tree and wood before applying pressure. It cannot order a log to split. See the [Flower Hill findings and offline tests](docs/engineering.md#m800-v4-forestry-mulcher) and [Mac fracture investigation](docs/mac-scripting.md#m800-wood-contact-and-fracture).
 
-### G14 v9
+### G14 v10
 
 Use tilt lock with AUTO to follow the selected grade at both ends of the blade. With tilt lock off, AUTO follows the centre and leaves bank to you. At full lift the blade keeps trying to match the slope. If you see “Full lift, grade above reach”, the blade cannot reach the selected height from that wheel position. Check the grade and offset or approach from higher ground.
 
@@ -51,7 +59,7 @@ First reverse is geared for 5.9 km/h at rated RPM. The grader retains all-wheel 
 
 [Offline tests and limits](docs/engineering.md#ps14-v22-and-g14-v9) cover the new controls. Back up before opening an old v3 grader save because the joint layout changed in v4.
 
-### PS14 v22
+### PS14 v23
 
 First gear now reaches about 5 km/h at rated RPM. The automatic transmission keeps the previous five gears above it. Both axles are powered. The lower gear and tyre changes also apply in manual mode.
 

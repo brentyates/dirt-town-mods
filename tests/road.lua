@@ -42,7 +42,22 @@ local grade={
 machine={
     body=body,grade=function() return grade end,
     forward_speed=function() return s.speed end,cut_force=function() return s.force end,
-    drive_load=function() return s.drive end,lever=function(n) return s[n] or 0 end,
+    drive_load=function() return s.drive end,lever=function(n)
+        if n=="speed" then return s.rangeShare end
+        if n:sub(1,3)=="pf_" then
+            if nativeLever then return nativeLever(n) end
+            if not s.grid then error("no loader") end
+            if n=="pf_live" or n=="pf_seat" then return 23 end
+            if n=="pf_foot" then return s.travel end
+            local i=n:match("^pf_map([1-9])$")
+            if i then return s.grid[tonumber(i)] end
+            local cap=n:match("^pf_go(%d%d)$")
+            assert(cap and tonumber(cap)<=20)
+            cmd.cap=tonumber(cap)/20
+            return tonumber(cap)
+        end
+        return s[n] or 0
+    end,
     running=function() return true end,occupied=function() return true end,
     braking=function() return s.stopping end,
     joint=function(n) return s[n] or 0 end,
@@ -59,11 +74,50 @@ end
 local function run(t)
     for i=1,math.max(1,math.floor(t/dt+.5)) do
         cmd={}
+        if nativeAdvance then cmd.pedal=nativeAdvance(s.mode or 0,s.travel) end
         s.z=s.z+dt*s.speed
         step(dt)
     end
     if scraper then return -(cmd.height or 0) end
     return cmd.raise
+end
+if nativeAdvance then
+    for _,hz in ipairs({30,60,120}) do
+        dt=1/hz
+        start()
+        s.rangeShare=.1
+        s.speed=1.4
+        run(.1)
+        assert(cmd.pedal==0,'native limiter missed range 1')
+        s.rangeShare=.2
+        run(.1)
+        assert(cmd.pedal==1,'range 2 lost pull')
+        s.speed=2.5
+        run(.1)
+        assert(cmd.pedal==0,'native limiter missed range 2')
+        s.travel=-1
+        run(dt)
+        assert(cmd.pedal==-1,'native limiter suppressed reverse')
+        s.rangeShare,s.travel=1,1
+        run(.5)
+        assert(cmd.pedal==1)
+        if scraper then
+            s.mode,s.force=1,65000
+            run(1.2)
+            s.mode,s.force=2,0
+            run(.3)
+            assert(cmd.unload and cmd.unload>0,'native profile missed hollow')
+        else
+            s.mode=3
+            assert(run(.3)>0 and cmd.roll>0,'native profile missed left')
+            s.mode=0
+            run(.6)
+            s.mode=4
+            assert(run(.3)>0 and cmd.roll<0,'native profile missed right')
+        end
+        write(model,'native to packaged controller link passed',hz,'Hz')
+    end
+    return
 end
 for _,hz in ipairs({30,60,120}) do
     dt=1/hz
@@ -178,5 +232,77 @@ for _,hz in ipairs({30,60,120}) do
     s.lift=1
     run(dt)
     assert(not s.on,'manual takeover failed')
+    -- Native extension, independent from the script body-height readings.
+    start()
+    s.grid={0,0,0,0,0,0,0,0,0}
+    s.rangeShare=.10
+    s.on=false
+    s.speed=.2
+    run(dt)
+    assert(not cmd.cap,'lost pull at launch')
+    s.speed=1
+    run(dt)
+    assert(cmd.cap>.25 and cmd.cap<.45)
+    s.speed=1.5
+    run(dt)
+    assert(cmd.cap==0,'range 1 missed')
+    s.rangeShare=.20
+    run(dt)
+    assert(not cmd.cap,'range 2 too slow')
+    s.speed=2.4
+    run(dt)
+    assert(cmd.cap==0,'range 2 missed')
+    s.rangeShare=1
+    run(dt)
+    assert(not cmd.cap,'range 3 limited')
+    s.rangeShare=.1
+    s.travel=-1
+    run(dt)
+    assert(not cmd.cap,'reverse limited')
+    s.travel=1
+    s.stopping=true
+    run(dt)
+    assert(not cmd.cap,'brake interference')
+    s.stopping=false
+    s.on=true
+    s.speed=1.6
+    assert(run(.6)==0)
+    if scraper then
+        s.force=65000
+        s.grid={-.08,-.08,-.08,0,0,0,0,0,0}
+        run(1.5)
+        s.force=0
+        s.grid={0,.12,0,0,0,0,0,0,0}
+        run(.5)
+        assert(not cmd.unload,'ejected into one rut')
+        s.grid={.11,.12,.11,0,0,0,0,0,0}
+        run(.35)
+        assert(cmd.unload and cmd.unload>0,'missed broad native hollow')
+        s.push=1.8
+        s.grid[7],s.grid[8],s.grid[9]=.25,.25,.25
+        run(.4)
+        local taper=cmd.unload
+        s.grid[7],s.grid[8],s.grid[9]=0,0,0
+        run(.4)
+        assert(cmd.unload>taper,'overfill behind blade ignored')
+        s.grid[1]=-.1
+        run(.12)
+        assert(not cmd.unload or cmd.unload<=0,'buried end fed')
+    else
+        for _,side in ipairs({1,-1}) do
+            s.grid[side==1 and 4 or 6]=.30
+            assert(run(.3)>0 and cmd.roll*side>0,'front grid corner missed')
+            s.grid[4],s.grid[6]=0,0
+            assert(run(.6)==0 and cmd.roll==0)
+        end
+    end
+    start()
+    s.grid={0,0,0,.32,.32,.32,0,0,0}
+    assert(run(.8)>.01,'front grid ridge missed')
+    s.grid[9]=0/0
+    assert(run(.7)==0,'incomplete grid did not fall back')
+    s.grid=nil
+    assert(run(.6)==0 and not cmd.cap,'missing extension')
+    write(model,'nine-point profile and 1/2/3 throttle checks passed',hz,'Hz')
     write(model,'terrain preview, edge contacts, relief and takeover passed',hz,'Hz')
 end

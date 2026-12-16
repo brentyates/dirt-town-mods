@@ -106,6 +106,19 @@ template<class Read> class View {
 public:
     explicit View(Read copy):read(copy) {}
 
+    // These two manifests put travel first. The select is stored separately.
+    bool hasRanges(Address machine) const {
+        Address def;
+        Rows controls;
+        bool travel=false,speed=false;
+        std::uint8_t select, running;
+        return get(machine,0x12e8,def) && get(machine,0xca4,running) && running==2 &&
+            vector_at(def,0x7c0,0xa0,32,controls) && controls.count &&
+            matches(controls.first,0,"travel",travel) && travel &&
+            get(def,0x8a8,select) && select==1 &&
+            matches(def,0x888,"speed",speed) && speed;
+    }
+
     // The physics origin is at the authored cut face on both vehicles.
     // The script frame at +0x60 instead subtracts the rotated body offset.
     bool edge(Address machine, prairie::Edge& result) const {

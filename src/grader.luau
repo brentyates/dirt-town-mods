@@ -116,7 +116,7 @@ local function cutLimit(dt,h,err,locked)
         resetRoad()
         return nil
     end
-    local pedal,brake=machine.lever("travel"),machine.lever("brake")
+    local pedal,brake=travelInput(),machine.lever("brake")
     local speed,force=machine.forward_speed(),machine.cut_force()
     if not usable(pedal) or not usable(brake) or not usable(speed)
         or type(force)~="number" or force~=force or abs(force)>1000000 then
@@ -129,7 +129,7 @@ local function cutLimit(dt,h,err,locked)
         resetCut()
         return nil
     end
-    local reading=scanRoad(dt,"board","drawbar",2.135,.14,.405,err,speed,pedal,abs(force))
+    local reading=scanRoad(grade,dt,"board","drawbar",2.135,.14,.405,err,speed,pedal,abs(force))
     if pedal<-.05 or speed<-.15 then resetCut() return end
     roadInfo=reading
     local pulling=pedal>=.70
@@ -140,6 +140,18 @@ local function cutLimit(dt,h,err,locked)
     if working and locked and reading and speed<2.5 then
         if reading.left>2*reading.right then left=.032 end
         if reading.right>2*reading.left then right=.032 end
+    end
+    local grid=reading and reading.grid
+    if grid and locked and pulling and speed>.10 then
+        -- Ease a leading tip before impact. A ridge that continues
+        -- behind the edge needs a lighter bite only when under load.
+        local function ease(current,front,prior)
+            local ahead=front and speed>=.85 and math.clamp((-front-.10)*.22,0,.032) or 0
+            local trailing=working and grid.rear and grid.rear<-.06 and .014 or 0
+            return math.max(prior,ahead,working and math.clamp(-current-.07,0,.032) or 0,trailing)
+        end
+        left=ease(grid.left,grid.frontL,left)
+        right=ease(grid.right,grid.frontR,right)
     end
     tipLeft=tipLeft+math.clamp(left-tipLeft,-.07*dt,.13*dt)
     tipRight=tipRight+math.clamp(right-tipRight,-.07*dt,.13*dt)
@@ -233,6 +245,7 @@ end
 
 local traceTime,aboveReach=0,0
 function step(dt)
+    pcall(fleetInput,dt)
     local h,b,c,p=rad(machine.joint("ball.elevation")),rad(machine.joint("ball.incline")),rad(machine.joint("turn")),rad(machine.joint("rake"))
     local s,x = rad(machine.joint("ball.swing")),machine.joint("slide")
     local v,w=lever("lift"),lever("bank")
@@ -329,10 +342,10 @@ function step(dt)
         traceTime=traceTime-dt
         if traceTime<=0 and type(print)=="function" then
             traceTime=1
-            print(string.format("G14-grade centre=%.3f cross=%s elevation=%.2f bank=%.2f turn=%.2f lift=%.2f roll=%.2f relief=%s ahead=%s tipL=%.3f tipR=%.3f strain=%s",
+            print(string.format("G14-grade centre=%.3f cross=%s elevation=%.2f bank=%.2f turn=%.2f lift=%.2f roll=%.2f relief=%s ahead=%s tipL=%.3f tipR=%.3f strain=%s grid=%s",
                 gradeError,crossError and string.format("%.3f",crossError) or "manual",
                 math.deg(h),math.deg(b),math.deg(c),v,w,tostring(minimumLift~=nil),roadInfo and roadInfo.ahead and string.format("%.3f",roadInfo.ahead) or "?",
-                tipLeft,tipRight,tostring(roadInfo and roadInfo.strain or false)))
+                tipLeft,tipRight,tostring(roadInfo and roadInfo.strain or false),roadInfo and roadInfo.grid and "9" or "off"))
         end
     end
     if floating then lift:float() else lift:ask(v,1) end

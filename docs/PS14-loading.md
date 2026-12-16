@@ -1,4 +1,4 @@
-# PS14 v22 · Automatic cut and fill
+# PS14 v23 · Automatic cut and fill
 
 **Choose a target, press the game’s grade hold key (normally `/`) and drive forward.** Start stopped or moving. AUTO controls the bowl, apron and ejector together. Leave it on across ridges and hollows. The controller needs a moving cut to recognize a load.
 
@@ -20,6 +20,10 @@ Use the game's grade group selector to follow sticks or choose Level. Level uses
 The game can follow the rear floor nearly 3 m behind the knife. AUTO starts with the native reading, then uses about 55 cm of travel with a consistent contact point to estimate the road slope. It projects the target to the cutting edge and allows for the lower end when the scraper leans. A stop preserves the estimate. Starting on a slope or changing grades abruptly can briefly reduce accuracy.
 
 ## Reading ahead
+
+With the [fleet plugin](mac-scripting.md#fleet-plugin-on-apple-silicon), AUTO checks three points across the knife and two parallel rows a metre ahead and behind it. The current middle value after sorting the three grade gaps drives loading and spreading. A single deep rut cannot trigger a push on an otherwise level road. Use **1** for a 4 km/h forward throttle limit, **2** for 8 km/h or **3** for normal travel. Brake manually when rolling downhill.
+
+### Without the plugin
 
 Keep AUTO on when reversing along the work line. A short trail of measured soil heights can prepare the apron or ease the next bite. The PS14 also watches for a growing rise or dip on the first pass. A prediction alone cannot start a push. See the [shared fleet checks](engineering.md#ps14-v22-and-g14-v9).
 

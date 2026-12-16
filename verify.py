@@ -2,6 +2,7 @@
 import math
 import os
 from pathlib import Path
+import shlex
 import shutil
 import struct
 import subprocess
@@ -73,6 +74,11 @@ def check_mod(base):
             assert (base/d['scripts']['step']).is_file()
             assert not d.get('grade_hold') and not d.get('axle')
             continue
+        assert d['control'][0]['name']=='travel' and d['control'][0]['kind']=='axis'
+        selector, = (c for c in d['control'] if c['kind']=='select')
+        assert selector==dict(name='speed',kind='select',positions=[.10,.20,1.0],start=1)
+        assert all(k.strip() not in {'1','2','3'} for c in d['control']
+                   for k in c.get('key','').split('/'))
         assert len(d['grade_hold'])==1
         hold = d['grade_hold'][0]
         assert hold['body'] in bodies
@@ -103,6 +109,7 @@ def main():
     vehicles = build()
     assert len(vehicles) == 3
     seen = set()
+    steps = {}
     for path in vehicles:
         with tempfile.TemporaryDirectory() as temp, ZipFile(path) as z:
             assert z.testzip() is None
@@ -124,7 +131,7 @@ def main():
                     if sys.platform=='darwin' and os.uname().machine=='arm64':
                         subprocess.run([cxx,'-std=c++17','-O2','-Wall','-Wextra','-Werror',
                                         '-fvisibility=hidden','-dynamiclib','-undefined','dynamic_lookup',
-                                        ROOT/'native/m800_monitor.cpp','-o',Path(temp)/'m800_monitor.dylib'],
+                                        ROOT/'native/m800_monitor.cpp','-o',Path(temp)/'prairie_fleet.dylib'],
                                        check=True)
                 else:
                     print('Skipped offline M800 native prototype tests (no c++ compiler).')
@@ -134,6 +141,7 @@ def main():
                 test('both.lua','G14',TESTS/'baseline/g14_v2.luau',controller)
                 test('grader.lua',controller)
                 test('road.lua','G14',controller)
+                steps['G14']=controller.read_bytes()
             else:
                 subprocess.run([sys.executable, TESTS/'bail.py', folder],check=True)
                 controller = folder/'grade.luau'
@@ -141,6 +149,7 @@ def main():
                 test('scraper.lua',controller)
                 test('fill.lua',controller)
                 test('road.lua','PS14',controller)
+                steps['PS14']=controller.read_bytes()
                 ps = tomllib.loads((folder/'ps14.toml').read_text())
                 drive, = ps['wheel_drive']
                 assert drive['axles'] == [a['name'] for a in ps['axle']] == ['front','back']
@@ -164,6 +173,20 @@ def main():
                 test('cut_load.lua', controller, str(sum(b['mass'] for b in ps['body'])),
                      str(ps['engine'][0]['power']), str(ps['wheel_drive'][0]['rimpull']))
     assert seen == {'sc_prairie', 'sc_g14', 'sc_m800'}
+    if sys.platform=='darwin' and os.uname().machine=='arm64' and shutil.which('c++'):
+        pkg=shutil.which('pkg-config')
+        if pkg and subprocess.run([pkg,'--exists','lua']).returncode==0:
+            flags=shlex.split(subprocess.check_output([pkg,'--cflags','--libs','lua'],text=True))
+            with tempfile.TemporaryDirectory() as temp:
+                base=Path(temp)
+                for model,source in steps.items():
+                    (base/model).write_bytes(source)
+                probe=base/'fleet-link'
+                subprocess.run(['c++','-std=c++17','-O2','-Wall','-Wextra','-Werror',
+                                '-DPRAIRIE_LUA',TESTS/'m800_site.cpp',*flags,'-o',probe],check=True)
+                subprocess.run([probe,base/'PS14',base/'G14',TESTS/'road.lua'],check=True)
+        else:
+            print('Skipping optional native bridge link test (requires pkg-config and Lua headers).')
     print('All three vehicle archives passed offline checks.')
 
 

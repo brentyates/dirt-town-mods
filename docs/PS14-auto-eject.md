@@ -1,4 +1,4 @@
-# Prairie Cut PS14 v22 · Automatic spreading
+# Prairie Cut PS14 v23 · Automatic spreading
 
 **Select a grade, press the grade hold key (normally `/`) and drive.** One [AUTO engagement](PS14-loading.md) handles repeated cuts and fills. The apron can start closed. There is no minimum or maximum forward speed for spreading.
 
@@ -20,7 +20,9 @@ Dirt Town exposes no verified bowl volume sensor. AUTO looks for at least 0.45 s
 
 ## Measurement and diagnostics
 
-On [Mac build 27366926](mac-scripting.md), the vertical clearance estimate starts at `bowl:height() + 0.48 * bowl:up().y`. The script uses the estimated grade slope to account for the horizontal separation of the origin and the knife. It adds the corrected centre error to estimate the gap. End protection, stall relief and trunnion lead are excluded. The actual soil slope can differ from the survey. A reading equal to position Y is rejected because it can indicate missing terrain, even at a true elevation of zero.
+The [fleet plugin](mac-scripting.md#fleet-plugin-on-apple-silicon) provides all nine measurements together. AUTO takes the median of the left, centre and right design gaps. A buried shoulder can veto feed. After take-up the trailing row can reduce flow where the last metre is already high or increase it modestly when a deficit remains. The game still exposes no verified amount of material retained in the bowl. Look for `grid=9` in the local AUTO trace.
+
+**Fallback.** On [Mac build 27366926](mac-scripting.md), the vertical clearance estimate starts at `bowl:height() + 0.48 * bowl:up().y`. The script uses the estimated grade slope to account for the horizontal separation of the origin and the knife. It adds the corrected centre error to estimate the gap. End protection, stall relief and trunnion lead are excluded. The actual soil slope can differ from the survey. A reading equal to position Y is rejected because it can indicate missing terrain, even at a true elevation of zero.
 
 Search a local run log for `PS14-auto`. Positive `gap` means low ground. Compare `native` with the corrected centre error `err` and learned `slope`. A question mark means the corresponding reading is unavailable. Check `loaded`, `action`, requested `feed` and actual `stroke` together. The trace distinguishes initial travel (`takeup`) from metered flow (`fill`). The temporary cut limit above grade is `biteLift`. The temporary stall lift is `rise` and the uphill lead is `lead`, both in metres. Keep logs and saves local.
 

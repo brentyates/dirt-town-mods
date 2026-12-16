@@ -166,6 +166,13 @@ ends = ["reverse", "forward"]
 key = "W / S"
 pad = "-LS y"
 
+# The local Mac plugin governs forward travel using these stock range keys.
+[[control]]
+name = "speed"
+kind = "select"
+positions = [0.10,0.20,1.0]
+start = 1
+
 [[control]]
 name = "steering"
 label = "Steer front wheels"

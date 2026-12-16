@@ -63,6 +63,8 @@ local function handleMaterial(dt, err, gap, v, force, gate, stroke, roadInfo)
     local high = gap <= -.045
     local low = gap >= (feed > 0 and .035 or .07)
     local clearance = gap - err
+    local grid=roadInfo and roadInfo.grid
+    local buried=grid and grid.clearance<-.08 or clearance<-.08
     local cutting = force >= 1000 and clearance < .025 and gap < .035
     highTime = high and highTime + dt or 0
     lowTime = low and lowTime + dt or 0
@@ -92,7 +94,7 @@ local function handleMaterial(dt, err, gap, v, force, gate, stroke, roadInfo)
 
     local lastFeed = feed
     feed = 0
-    local blocked = rise > 0 or force >= heavyCut or clearance < -.08 or (shoulder and force>=15000)
+    local blocked = rise > 0 or force >= heavyCut or buried or (shoulder and force>=15000)
     if returning then
         if not ready or lowTime < delay or blocked or gate < 30 then
             machine.ram("unload"):ask(-1, 1)
@@ -112,7 +114,7 @@ local function handleMaterial(dt, err, gap, v, force, gate, stroke, roadInfo)
         if rise > 0 then return "relief" end
         if force >= heavyCut then return "heavy-cut" end
         if shoulder and force>=15000 then return "edge-cut" end
-        if clearance < -.08 then return "buried" end
+        if buried then return "buried" end
         -- Partial loads can sit in the last metre near the mouth.
         -- Take up the space behind them, then meter the remaining stroke
         -- by forward speed and deficit, within the stock ram flow.
@@ -121,6 +123,11 @@ local function handleMaterial(dt, err, gap, v, force, gate, stroke, roadInfo)
         if roadInfo and roadInfo.ahead and roadInfo.distance<=v*.85 then
             -- Blend toward the next measured deficit without pre-feeding a hole.
             deficit=math.clamp(.7*gap+.3*roadInfo.ahead,.5*gap,1.25*gap)
+        end
+        if grid and grid.rear then
+            -- The trailing row sees the result of earlier delivery. Taper
+            -- above grade and ease up toward full flow if a deficit remains.
+            deficit=deficit*math.clamp(1+grid.rear*1.5,.65,1.15)
         end
         if shoulder then deficit=deficit*.60 end
         local demand = takeup and 1 or math.min(1, deficit*v/(1.25*.39))
@@ -138,7 +145,7 @@ local function work(dt, err)
     local hand, door = machine.lever("pusher"), machine.lever("door")
     if not number(hand) or not number(door) then return false end
     if math.abs(hand) > .05 or math.abs(door) > .05 then return "manual" end
-    local brake, travel = machine.lever("stop"), machine.lever("travel")
+    local brake, travel = machine.lever("stop"), travelInput()
     if not number(brake) or not number(travel) or math.abs(travel) > 1 then return false end
     if brake > .05 or machine.braking() ~= false then
         brakeRoad(dt)
@@ -150,7 +157,7 @@ local function work(dt, err)
         or not number(stroke) or stroke < -.03 or stroke > 2.53 then return false end
 
     local force = math.abs(cut)
-    local roadInfo=scanRoad(dt,"bowl","bridge",1.5,.48,0,err,v,travel,force)
+    local roadInfo=scanRoad(grade,dt,"bowl","bridge",1.5,.48,0,err,v,travel,force)
     if travel < -.05 then return "pause" end
     if not active then
         active = true
@@ -158,6 +165,7 @@ local function work(dt, err)
     end
     local ok, gap = pcall(gapAtKnife, err)
     if not ok then gap = nil end
+    if roadInfo and roadInfo.grid then gap=roadInfo.grid.gap end
     relieve(dt, err, travel, v, force, gap, previousGap, roadInfo)
     followClimb(dt, err, v)
     local action = handleMaterial(dt, err, gap, v, force, gate, stroke, roadInfo)
@@ -165,15 +173,16 @@ local function work(dt, err)
     traceTime = traceTime - dt
     if traceTime <= 0 and (v > 0 or travel >= .70 or returning) and type(print) == "function" then
         traceTime = 1
-        print(string.format("PS14-auto gap=%s v=%.2f cut=%.0f rise=%.3f err=%.3f gate=%.1f stroke=%.3f feed=%.2f lead=%.3f native=%.3f slope=%s loaded=%s action=%s biteLift=%.3f ahead=%s strain=%s",
+        print(string.format("PS14-auto gap=%s v=%.2f cut=%.0f rise=%.3f err=%.3f gate=%.1f stroke=%.3f feed=%.2f lead=%.3f native=%.3f slope=%s loaded=%s action=%s biteLift=%.3f ahead=%s strain=%s grid=%s",
             gap and string.format("%.3f", gap) or "?", v, cut, rise, err, gate, stroke, feed, lead, nativeError, slope and string.format("%.3f", slope) or "?",
             tostring(hasLoad()), action, biteLift, roadInfo and roadInfo.ahead and string.format("%.3f",roadInfo.ahead) or "?",
-            tostring(roadInfo and roadInfo.strain or false)))
+            tostring(roadInfo and roadInfo.strain or false),roadInfo and roadInfo.grid and "9" or "off"))
     end
     return true
 end
 
 function step(dt)
+    pcall(fleetInput,dt)
     if not grade:engaged() then resetPass() return end
     local ok, err = pcall(readGrade, grade, false)
     if not ok or not usable(err) or math.abs(machine.lever("lift")) > .10 then

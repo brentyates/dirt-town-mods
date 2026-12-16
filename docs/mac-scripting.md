@@ -63,7 +63,7 @@ On this Mac, local analysis interpreted the arithmetic at `0xBEC310–0xBEC39C` 
 
 ### M800 drum observer and standing trees
 
-[The Mac observer](../native/m800_monitor.cpp) is a separate read-only diagnostic. It checks the main executable’s arm64 UUID before registering the site callback. For the mulcher it uses the loader’s logging, controlled machine and site callback interfaces. It copies fields within the host process with a bounded read budget and discards the page cache after each callback. It reports changes and periodic samples to the local loader log. No loader or observer is installed by the build.
+The [fleet plugin](../native/m800_monitor.cpp) keeps the M800 observer read-only. It checks the main executable’s arm64 UUID before registering the site callback. For the mulcher it uses the loader’s logging, controlled machine and site callback interfaces. It copies fields within the host process with a bounded read budget and discards the page cache after each callback. It reports changes and periodic samples to the local loader log. The vehicle build itself installs no loader or plugin.
 
 [The reader](../native/m800_site.hpp) resolves the controlled machine named `delivered_sc_breaker800`. It looks up `drum`, `shaft.flex` and `mulch` by name each time. The lever path at `0x162F70` uses the definition at machine + `0x12E8`, control list at definition + `0x7C0`, channel at control + `0x98` and values at machine + `0x13A8`. The joint speed path at `0x1621F4` uses definition + `0x30` and cached rates at machine + `0x1CE0`. The motion flag requires engine state 2, toggle above 0.5 and absolute shaft speed over 90 degrees/s in either direction. Instantaneous speed alone could include recoil. Check the signed speed trace against the actual reversing strokes.
 
@@ -83,24 +83,39 @@ The debug formatter at `0xB56770` distinguishes the three states. The root pass 
 
 ### Terrain readings for the PS14 and G14
 
-The [Mac loader interface](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-/blob/main/include/macloader.h) exposes `ml_ground(site,x,z)` to native plugins. The [read-only observer](../native/m800_monitor.cpp) now requests a [nine-point profile](../native/road_profile.hpp) for the controlled PS14 or G14 every 30 site ticks. It logs left, centre and right clearance and soil elevation changes 1 m ahead and behind along the horizontal chassis heading. Turning, skidding or articulation can move the actual path away from that heading.
+The [Mac loader interface](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-/blob/main/include/macloader.h) exposes `ml_ground(site,x,z)` to native plugins. The [fleet plugin](../native/m800_monitor.cpp) requests a [nine-point profile](../native/road_profile.hpp) each site step for the controlled PS14 or G14. It limits terrain logging to once per 30 ticks. It logs left, centre and right clearance and soil elevation changes 1 m ahead and behind along the horizontal chassis heading. Turning, skidding or articulation can move the actual path away from that heading.
 
 On this build the transform copy at `0x1550BC–0x155148` stores the physics pose starting at body row + `0x80`. The origin at `0xC0` corresponds to the authored pivot. The cached script frame at `0x60` subtracts the rotated definition offset. The height binding at `0x16202C` queries the latter position. A body with its pivot 2 m ahead can therefore sample soil close to the implement. The two blade pivots match their cut face centres. The observer uses the physical centre and local X axis with half widths of 1.5 and 2.135 m. Validate these against an actual pose before relying on absolute clearance.
 
-The [regular vehicle controllers](engineering.md#ps14-v22-and-g14-v9) receive no native plugin data. They use the measured script coordinates, ground contacts (`against == "ground"` at the collector around `0xA69ABC`), cached reverse samples and conservative estimates. Their logs distinguish the estimated or sampled gap ahead from loss of progress under load. Direct soil sampling at arbitrary positions, true tyre slip and retained bowl volume are unavailable to these scripts.
+### Fleet plugin on Apple Silicon
+
+The [loader SDK](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-/blob/v0.11.0/include/macloader.h) provides the site callback, terrain lookup and checked callback registration. The extension targets only the arm64 UUID listed above. Compile the local plugin with Apple Clang from the checkout root.
+
+```sh
+mkdir -p build
+c++ -std=c++17 -arch arm64 -O2 -Wall -Wextra -Werror -fvisibility=hidden -dynamiclib -undefined dynamic_lookup native/m800_monitor.cpp -o build/prairie_fleet.dylib
+```
+
+With the game closed, place the library at `~/Library/Application Support/Dirt Town/macloader/mods/prairie_fleet/prairie_fleet.dylib` and install PS14 v23 and G14 v10 in the regular vehicle mods folder. Start the signed **Dirt Town Mod Loader** app to activate it. Launch from Steam for the original controller path. Neither vehicle requires the plugin for basic driving or grade control. The loader and its example code are separate from this repository.
+
+**Controller bridge.** The loader checks the entry signatures for the named lever reader and the input mixer. A failed reader registration leaves both features off. A failed mixer registration leaves terrain available. The private `pf_` names identify one callback's samples and driver input for the selected Prairie vehicle. Other queries use the game's reader. The script checks a version marker before reading the nine measurements. A failed or nonfinite reading causes the whole grid to be discarded. The fallback uses the [earlier local measurements](engineering.md#ps14-v22-and-g14-v9) and historical samples. Neither method changes stakes. The two logs report `grid=9` or `grid=off`.
+
+**Terrain use.** Edge clearance plus target error gives the soil deficit at each station. The centre and end targets come from the held grade and its cross error. After fitting the local design gradient, the controller projects the target 1 m forward and back, then subtracts measured terrain changes. The PS14 uses the median current deficit, the worst clearance, the front row for anticipation and rear row for flow feedback. The G14 uses the outer measurements independently with tilt lock. Steering, a changing grade, an angled blade, slip and articulation can separate a sampled line from actual travel.
 
 ## Speed ranges
 
 The M800 connects `speed.value` to the tracked transmission's `range.share`. The native number keys select nominal limits of 2.7, 5.6 and 7.5 km/h in v2. The player's v1 run confirmed that the tracked package loaded. Keep Speed was on. Actual travel speed by range was not logged in v1.
 
-A native `select` control exposes a share of top speed and a position. The tracked `hydrostatic_drive` accepts a range signal. The PS14 `wheel_drive` and G14 `road_drive` accept throttle and brake signals but have no corresponding range input in this build. Their automatic gear ratios are static. The step API reads throttle and speed and cannot command a drive speed. The available filter mixes throttle and steering into left and right track commands. Connecting the selector directly to throttle would replace the operator’s signed travel input. Neither vehicle binds speed presets. Keep Speed is a separate game setting and its behaviour on these machines needs a field check.
+A native `select` control exposes a share of top speed and a position. The tracked `hydrostatic_drive` accepts a range signal. The PS14 `wheel_drive` and G14 `road_drive` accept throttle and brake signals but have no corresponding range input in this build. Their automatic gear ratios are static. The step API reads throttle and speed and cannot command a drive speed. The available filter mixes throttle and steering into left and right track commands. Connecting the selector directly to throttle would replace the operator’s signed travel input. PS14 v23 and G14 v10 use the game's three-position select and the optional plugin to limit forward pedal demand instead. Keep Speed is a separate game setting and its behaviour needs a field check.
+
+The selector returns 0.10, 0.20 or 1.0. The first two positions target 4 and 8 km/h. Full pull remains available until the last 0.32 m/s below target. The controller tapers the next forward request in 5% steps. Range 3 sends no reduction. The plugin gives the mixer a local copy only when the cap reduces a positive pedal. It checks the machine identity, engine, travel slot and selector, and expires the request after one use or a tick gap. The original pedal is retained for tool relief. This does not shift gears, add power or apply downhill braking.
 
 **G14 v8 and PS14 v20 review.** The Mac loader rejects an engine governor on either wheeled drive. The selector supplies a positive fraction and a position. The track mixer produces two signed belt demands and has no ground-speed feedback. The script can observe braking and travel but cannot apply a brake or hold a transmission gear. A speed display or warning alone would still leave speed control to the driver.
 
 | Vehicle | Configured speed | First three forward gears at rated RPM | Highest gear at rated RPM |
 | --- | ---: | ---: | ---: |
-| G14 v9 | 41.04 km/h | 4.15, 5.93, 8.63 km/h | 41.21 km/h |
-| PS14 v22 | 39.96 km/h | 5.01, 6.97, 11.32 km/h | 40.07 km/h |
+| G14 v10 | 41.04 km/h | 4.15, 5.93, 8.63 km/h | 41.21 km/h |
+| PS14 v23 | 39.96 km/h | 5.01, 6.97, 11.32 km/h | 40.07 km/h |
 
 Calculated from wheel circumference times rated RPM times 0.06, divided by gear ratio and final drive ratio. These estimates assume no slip. They do not predict shift points or downhill speed. The G14 uses a road drive with a service brake and automatic ratios. The PS14 wheel drive has a separate engine brake setting that the road drive does not expose.
 

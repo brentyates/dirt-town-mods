@@ -11,8 +11,28 @@
 #include <cstdarg>
 static void (*callback)(uintptr_t);
 static uintptr_t current;
+static unsigned char received[0xe4];
+static bool fallback(Address,const char*,size_t,double*,uint8_t*) { return false; }
+static void seatInput(Address,const void* p) { std::memcpy(received,p,sizeof received); }
+extern "C" uintptr_t ml_slide() { return 0; }
+extern "C" int ml_hook(uintptr_t target,const uint8_t*,void* handler,void** out) {
+    if (target==0x100162f70 && handler==reinterpret_cast<void*>(lever))
+        *out=reinterpret_cast<void*>(fallback);
+    else if (target==0x10014bac8 && handler==reinterpret_cast<void*>(mix))
+        *out=reinterpret_cast<void*>(seatInput);
+    else return -1;
+    return 0;
+}
 static std::vector<std::string> messages;
-extern "C" float ml_ground(uintptr_t,float x,float z) { return x*.125f+z*.25f; }
+static int testTerrain=-1;
+extern "C" float ml_ground(uintptr_t,float x,float z) {
+    if (testTerrain<0) return x*.125f+z*.25f;
+    if (testTerrain==1) return 10.08f;
+    if (testTerrain==2) return 9.88f;
+    if (testTerrain==3 && x>1 && z>.5f) return 10.30f;
+    if (testTerrain==4 && x< -1 && z>.5f) return 10.30f;
+    return 10.f;
+}
 extern "C" void ml_log(const char* format, ...) {
     char line[1024];
     va_list args;
@@ -52,8 +72,14 @@ struct Buffer {
     }
 };
 
+#ifdef PRAIRIE_LUA
+#include "fleet_link.hpp"
+int main(int argc,char** argv) {
+    assert(argc==4);
+#else
 int main() {
-    Buffer world(0x16000), machine(0x1e00), def(0x800), bodies(0x300), ids(0x1c0);
+#endif
+    Buffer world(0x16000), machine(0x1e00), def(0x900), bodies(0x300), ids(0x1c0);
     Buffer joints(0x1a0), rates(16), controls(0x140), levers(128), loads(3*128), wood(2*0x2e0);
     constexpr Body drum=0x81000017, trunk=0x2200000a;
     machine.name(8,"delivered_sc_breaker800");
@@ -229,6 +255,64 @@ int main() {
     world.put(0x15bd4,60u);
     callback(world.addr());
     assert(messages.back().find("PS14 tick=60 clearance_LCR=2.625,3.000,3.375")!=std::string::npos);
+    Buffer context(16),seat(0xe4);
+    context.put(8,machine.addr());
+    controls.name(0,"travel");
+    def.name(0x888,"speed");
+    def.bytes[0x8a8]=1;
+    seat.put(0x50,1.f);
+    seat.put(0x54,-.7f);
+    auto request=[&](const char* key) {
+        double d=0;
+        uint8_t toggle=1;
+        if (!lever(context.addr(),key,std::strlen(key),&d,&toggle)) return -999.;
+        assert(toggle==0);
+        return d;
+    };
+    auto run=[&](unsigned tick) {
+        world.put(0x15bd4,tick);
+        callback(world.addr());
+        mix(machine.addr(),seat.bytes.data());
+        float v,w;
+        std::memcpy(&v,received+0x50,4);
+        std::memcpy(&w,received+0x54,4);
+        assert(w==-.7f);
+        return v;
+    };
+    for (bool ps : {true,false}) {
+        machine.name(8,ps?"delivered_sc_ps14":"delivered_sc_line14");
+        bodies.name(0,ps?"bowl":"board");
+        bodies.name(0x180,ps?"tractor":"spine");
+        assert(run(80)==1 && request("pf_live")==23 && request("pf_seat")==23);
+        assert(request("pf_map2")==3 && request("pf_map4")==.25 && request("pf_map9")==-.25);
+        assert(request("pf_go05")==5 && run(81)==.25f && request("pf_foot")==1);
+        assert(run(82)==1); // consumed once
+        assert(request("pf_go00")==0);
+        seat.put(0x50,-1.f);
+        assert(run(83)==-1);
+        seat.put(0x50,1.f);
+        assert(request("pf_go00")==0 && run(86)==1); // stale cap
+        context.put(8,Address(1));
+        assert(request("pf_live")==-999);
+        context.put(8,machine.addr());
+        assert(request("pf_go21")==-999 && request("unknown")==-999);
+        assert(request("pf_go00")==0);
+        ml_mod_switched(0);
+        assert(run(87)==1 && request("pf_live")==-999);
+        ml_mod_switched(1);
+        assert(run(88)==1);
+    }
+    std::cout<<"Fleet terrain bridge and throttle pass-through checks passed\n";
+#ifdef PRAIRIE_LUA
+    ids.put(0xc0,Point{0,10,0});
+    ids.put(0x80,Axis{1,0,0});
+    for (bool ps : {true,false}) {
+        machine.name(8,ps?"delivered_sc_ps14":"delivered_sc_line14");
+        bodies.name(0,ps?"bowl":"board");
+        bodies.name(0x180,ps?"tractor":"spine");
+        testLink(world,seat,context,ps?"PS14":"G14",argv[ps?1:2],argv[3]);
+    }
+#endif
     current=1;
     callback(world.addr()); // inaccessible data must not crash or reuse a target
     assert(messages.back().find("unavailable")!=std::string::npos);
