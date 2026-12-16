@@ -101,32 +101,59 @@ end
 -- Work from actual ball elevation so even a buried target can be freed.
 local contact, bog, pinned, coast = 0, 0, 0, 0
 local startLift, minimumLift
+local tipLeft,tipRight,approach=0,0,0
+local roadInfo
 local function resetCut()
     contact, bog, pinned, coast = 0, 0, 0, 0
     startLift, minimumLift = nil, nil
+    tipLeft,tipRight,approach,roadInfo=0,0,0,nil
 end
 
-local function cutLimit(dt,h)
+local function cutLimit(dt,h,err,locked)
     if not usable(dt) or dt<=0 or dt>.12 or not machine.occupied()
-        or not machine.running() or machine.braking()~=false then
+        or not machine.running() then
         resetCut()
+        resetRoad()
         return nil
     end
     local pedal,brake=machine.lever("travel"),machine.lever("brake")
     local speed,force=machine.forward_speed(),machine.cut_force()
     if not usable(pedal) or not usable(brake) or not usable(speed)
-        or type(force)~="number" or force~=force or abs(force)>1000000
-        or brake>.05 or pedal<-.05 or speed<-.15 then
+        or type(force)~="number" or force~=force or abs(force)>1000000 then
+        resetCut()
+        resetRoad()
+        return nil
+    end
+    if brake>.05 or machine.braking()~=false then
+        brakeRoad(dt)
         resetCut()
         return nil
     end
+    local reading=scanRoad(dt,"board","drawbar",2.135,.14,.405,err,speed,pedal,abs(force))
+    if pedal<-.05 or speed<-.15 then resetCut() return end
+    roadInfo=reading
     local pulling=pedal>=.70
+    -- Bias only the loaded end while approaching a ridge or catching a
+    -- corner. A sustained stall still lifts the entire drawbar.
+    local working=pulling and speed>.10 and abs(force)>=15000
+    local left,right=0,0
+    if working and locked and reading and speed<2.5 then
+        if reading.left>2*reading.right then left=.032 end
+        if reading.right>2*reading.left then right=.032 end
+    end
+    tipLeft=tipLeft+math.clamp(left-tipLeft,-.07*dt,.13*dt)
+    tipRight=tipRight+math.clamp(right-tipRight,-.07*dt,.13*dt)
+    local target=0
+    if pulling and speed>.10 and reading and reading.ahead and reading.distance<=speed*.85 then
+        target=math.clamp((-reading.ahead-.10)*.25,0,.032)
+    end
+    approach=approach+math.clamp(target-approach,-.07*dt,.13*dt)
     contact = pulling and abs(force)>=5000 and .30 or math.max(0,contact-dt)
     bog = pulling and speed<.75 and abs(force)>=75000 and bog+dt or 0
     -- Wheelspin can unload the blade. Once pinned, wait for movement.
     pinned = pulling and speed<.20 and (contact>0 or pinned>=.45) and pinned+dt or 0
     local stuck=pinned>=.45
-    if stuck or bog>=.18 then
+    if stuck or bog>=.18 or (reading and reading.strain) then
         if not startLift or (stuck and pinned-dt<.45) then
             if type(print)=="function" then
                 print(string.format("G14-auto %s speed=%.2f cut=%.0f lift=%.2f",
@@ -178,7 +205,9 @@ local function followEnds(h,b,c,p,x,err,cross,limit,dt)
         leadLeft,leadRight=0,0
     end
     lastLeft,lastRight=goalLeft,goalRight
-    local l,r=endRate(left,leadLeft),endRate(right,leadRight)
+    -- Keep soil relief out of the measured motion of the design line.
+    local l=endRate(left+math.max(tipLeft,approach),leadLeft)
+    local r=endRate(right+math.max(tipRight,approach),leadRight)
     -- Square up while descending from transport height. The high end
     -- can drop, but slow the low end until the crossfall catches up.
     local descent=math.min(0,-.24+2*abs(cross))
@@ -221,6 +250,7 @@ function step(dt)
     end
     if not grade:engaged() then
         forgetGrade()
+        resetRoad()
         resetCut()
         traceTime=0
         aboveReach=0
@@ -232,8 +262,9 @@ function step(dt)
         local locked=grade:locked()
         local effort, err, de=gradeDemand(grade,locked,dt,11)
         if effort~=nil then
-            local ok,limit=pcall(cutLimit,dt,h)
+            local ok,limit=pcall(cutLimit,dt,h,err,locked)
             if not ok then
+                resetRoad()
                 resetCut()
                 limit=nil
             end
@@ -242,9 +273,11 @@ function step(dt)
                 crossError=de
                 v,w=followEnds(h,b,c,p,x,err,de,limit,dt)
             else
+                if approach>0 then effort=math.max(effort,clip((err+approach)*11)) end
                 v=limit and math.max(effort,limit) or effort
             end
         else
+            resetRoad()
             resetCut()
         end
     end
@@ -296,9 +329,10 @@ function step(dt)
         traceTime=traceTime-dt
         if traceTime<=0 and type(print)=="function" then
             traceTime=1
-            print(string.format("G14-grade centre=%.3f cross=%s elevation=%.2f bank=%.2f turn=%.2f lift=%.2f roll=%.2f relief=%s",
+            print(string.format("G14-grade centre=%.3f cross=%s elevation=%.2f bank=%.2f turn=%.2f lift=%.2f roll=%.2f relief=%s ahead=%s tipL=%.3f tipR=%.3f strain=%s",
                 gradeError,crossError and string.format("%.3f",crossError) or "manual",
-                math.deg(h),math.deg(b),math.deg(c),v,w,tostring(minimumLift~=nil)))
+                math.deg(h),math.deg(b),math.deg(c),v,w,tostring(minimumLift~=nil),roadInfo and roadInfo.ahead and string.format("%.3f",roadInfo.ahead) or "?",
+                tipLeft,tipRight,tostring(roadInfo and roadInfo.strain or false)))
         end
     end
     if floating then lift:float() else lift:ask(v,1) end

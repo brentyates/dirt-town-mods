@@ -1,0 +1,182 @@
+-- Run both shipped controllers with measured world positions and independent
+-- height/contact inputs. No engine physics or real wheel-slip signal here.
+local model,file=arg[1],arg[2]
+local scraper=model=="PS14"
+local name=scraper and "bowl" or "board"
+local scout=scraper and "bridge" or "drawbar"
+local half=scraper and 1.5 or 2.135
+local up=scraper and .48 or .14
+local front=scraper and 0 or .405
+local write=print
+print=function() end
+math.clamp=function(n,a,b) return math.min(b,math.max(n,a)) end
+local s,cmd,dt
+local function vec(x,y,z) return {x=x,y=y,z=z} end
+local function body(part)
+    assert(part==name or part==scout)
+    local ahead=part==scout
+    return {
+        position=function()
+            if ahead then return vec(s.side,11,s.z+s.range) end
+            return vec(0,10-up+s.slope*s.z,s.z-front)
+        end,
+        up=function() return vec(0,1,0) end,
+        forward=function() return vec(0,0,1) end,
+        height=function(self)
+            local y=self:position().y
+            if ahead and s.fault then return y end
+            return y-(10+self:position().z*s.slope+(ahead and s.nextHeight or s.depth))
+        end,
+        contacts=function()
+            if s.failHits then error('no contact data') end
+            if not s.hit then return {} end
+            return {{body=name,against=s.material,at=vec(s.hit*half*.87,10,s.z+s.offset),force=23000}}
+        end
+    }
+end
+local grade={
+    error=function() return 0 end,cross_error=function() return 0 end,
+    locked=function() return s.locked end,engaged=function() return s.on end,
+    let_go=function() s.on=false end
+}
+machine={
+    body=body,grade=function() return grade end,
+    forward_speed=function() return s.speed end,cut_force=function() return s.force end,
+    drive_load=function() return s.drive end,lever=function(n) return s[n] or 0 end,
+    running=function() return true end,occupied=function() return true end,
+    braking=function() return s.stopping end,
+    joint=function(n) return s[n] or 0 end,
+    ram=function(n) return {ask=function(_,v)
+        assert(not cmd[n] and math.abs(v)<=1)
+        cmd[n]=v
+    end} end
+}
+local function start()
+    s={on=true,locked=true,drive=.5,force=0,speed=1.2,travel=1,z=0,slope=0,range=.72,
+       side=0,gate=36,push=0,depth=0,nextHeight=0,offset=0,material='ground',stopping=false}
+    dofile(file)
+end
+local function run(t)
+    for i=1,math.max(1,math.floor(t/dt+.5)) do
+        cmd={}
+        s.z=s.z+dt*s.speed
+        step(dt)
+    end
+    if scraper then return -(cmd.height or 0) end
+    return cmd.raise
+end
+for _,hz in ipairs({30,60,120}) do
+    dt=1/hz
+    start()
+    assert(run(1)==0)
+    s.nextHeight=.25
+    assert(run(.3)>.05,'no ridge anticipation')
+    s.nextHeight=0
+    assert(run(.7)==0,'failed to settle after ridge')
+    for _,case in ipairs({{side=.7},{range=-.8},{range=0},{fault=true}}) do
+        start()
+        s.nextHeight=.4
+        for k,v in pairs(case) do s[k]=v end
+        assert(run(1)==0,'invalid preview lifted the edge')
+    end
+    for _,slope in ipairs({-.14,.14}) do
+        start()
+        s.slope=slope
+        for i=1,2*hz do assert(run(dt)==0,'false lift on finished slope') end
+    end
+    -- First pass, without a separated point. Predict a growing departure,
+    -- leave an already finished slope alone and reject stale reverse data.
+    start()
+    s.range=0
+    run(.6)
+    for i=1,math.floor(.42*hz) do
+        s.depth=.24*i*dt
+        run(dt)
+    end
+    assert((scraper and -cmd.height or cmd.raise)>.01,'missed developing ridge')
+    start()
+    s.range=0
+    s.speed,s.travel=-1,-1
+    s.depth=.3
+    run(2)
+    s.depth,s.speed,s.travel=0,0,0
+    run(25)
+    s.speed,s.travel=1,1
+    assert(run(1)==0,'expired preview used')
+    -- Back across a ridge, then return over its actual coordinates.
+    start()
+    s.z,s.speed,s.travel,s.range=3+front,-1,-1,0
+    s.depth=.32
+    run(1.4)
+    s.depth=0
+    run(1.6+front)
+    s.stopping,s.speed=true,0
+    assert(run(.3)==0)
+    s.stopping=false
+    s.speed,s.travel=1,1
+    assert(run(.65)==0)
+    assert(run(.75)>.04,'no preview on retraced pass')
+    s.on=false
+    run(dt)
+    s.on=true
+    assert(run(.75)==0,'stale trail after takeover')
+    -- A loaded deceleration should relieve earlier than a steady cut.
+    start()
+    s.drive,s.force=.95,36000
+    assert(run(.5)==0)
+    for i=1,math.floor(.19*hz) do
+        s.speed=s.speed-dt
+        run(dt)
+    end
+    assert((scraper and -cmd.height or cmd.raise)>.01,'missed loss of progress')
+    s.stopping=true
+    assert(run(dt)==0,'brake must release relief')
+    start()
+    s.nextHeight=-.2
+    run(2)
+    assert(not cmd.unload,'empty load pushed')
+    if scraper then
+        s.depth,s.force,s.nextHeight=.08,60000,0
+        run(1.2)
+        s.depth,s.force,s.gate=0,0,5
+        run(1.5)
+        assert(cmd.open==-1)
+        s.nextHeight=-.10
+        run(.25)
+        assert(cmd.open==1 and not cmd.unload,'preview should only prepare apron')
+        s.gate,s.depth=36,-.10
+        run(.09)
+        assert(cmd.unload and cmd.unload>0,'delayed confirmed hollow')
+        s.hit,s.force=1,20000
+        run(.1)
+        assert((cmd.unload or 0)<=0,'shoulder cut must interrupt fill')
+        s.material='tree'
+        run(.1)
+        assert(cmd.unload>0,'tree counted as ground')
+        s.hit,s.force,s.push=nil,0,1.7
+        s.nextHeight=-.02
+        run(.2)
+        local taper=cmd.unload
+        s.nextHeight=-.20
+        run(.2)
+        assert(cmd.unload>taper,'feed did not track predicted depression')
+    else
+        for _,side in ipairs({-1,1}) do
+            start()
+            s.hit,s.force=side,25000
+            assert(run(.4)>0 and cmd.roll*side>0,'incorrect end relief')
+            s.hit=nil
+            assert(run(.7)==0 and cmd.roll==0,'tip relief did not clear')
+        end
+        for _,case in ipairs({{locked=false},{material="wood"},{offset=-.8},{failHits=true}}) do
+            start()
+            s.hit,s.force=1,25000
+            for k,v in pairs(case) do s[k]=v end
+            assert(run(.45)==0 and cmd.roll==0,'false contact relief')
+        end
+    end
+    s.lift=1
+    run(dt)
+    assert(not s.on,'manual takeover failed')
+    write(model,'terrain preview, edge contacts, relief and takeover passed',hz,'Hz')
+end

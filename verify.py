@@ -133,12 +133,14 @@ def main():
                 controller = folder/'grader.luau'
                 test('both.lua','G14',TESTS/'baseline/g14_v2.luau',controller)
                 test('grader.lua',controller)
+                test('road.lua','G14',controller)
             else:
                 subprocess.run([sys.executable, TESTS/'bail.py', folder],check=True)
                 controller = folder/'grade.luau'
                 test('both.lua','PS14',TESTS/'baseline/ps14_v8.luau',controller)
                 test('scraper.lua',controller)
                 test('fill.lua',controller)
+                test('road.lua','PS14',controller)
                 ps = tomllib.loads((folder/'ps14.toml').read_text())
                 drive, = ps['wheel_drive']
                 assert drive['axles'] == [a['name'] for a in ps['axle']] == ['front','back']

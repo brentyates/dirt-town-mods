@@ -1,6 +1,7 @@
 #pragma once
 
 #include "m800_fracture.hpp"
+#include "road_profile.hpp"
 #include <cstring>
 
 // Read-only view of the D2C66119 arm64 build. Only use inside the loader's
@@ -104,6 +105,29 @@ template<class Read> class View {
 
 public:
     explicit View(Read copy):read(copy) {}
+
+    // The physics origin is at the authored cut face on both vehicles.
+    // The script frame at +0x60 instead subtracts the rotated body offset.
+    bool edge(Address machine, prairie::Edge& result) const {
+        bool ps=false,g14=false;
+        if (!matches(machine,8,"delivered_sc_ps14",ps) ||
+            !matches(machine,8,"delivered_sc_line14",g14) || !(ps || g14)) return false;
+        Address def;
+        Rows bodies,poses;
+        std::size_t blade=0, chassis=0;
+        if (!get(machine,0x12e8,def) || !vector_at(def,0x18,0x180,64,bodies) ||
+            !vector_at(machine,0x12f8,0xe0,64,poses) || bodies.count!=poses.count ||
+            !lookup(bodies,0x180,ps?"bowl":"board",blade) ||
+            !lookup(bodies,0x180,ps?"tractor":"spine",chassis)) return false;
+        prairie::Edge e{};
+        e.scraper=ps;
+        e.half=ps?1.5:2.135;
+        if (!get(poses.first,blade*0xe0+0xc0,e.centre) ||
+            !get(poses.first,blade*0xe0+0x80,e.left) ||
+            !get(poses.first,chassis*0xe0+0xa0,e.forward)) return false;
+        result=e;
+        return true;
+    }
 
     Observation observe(Address world, Address controlled) const {
         Observation o;

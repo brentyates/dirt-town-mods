@@ -63,7 +63,7 @@ On this Mac, local analysis interpreted the arithmetic at `0xBEC310–0xBEC39C` 
 
 ### M800 drum observer and standing trees
 
-[The Mac observer](../native/m800_monitor.cpp) is a separate read-only diagnostic. It checks the main executable’s arm64 UUID before registering the site callback. It uses only the loader’s logging, controlled machine and site callback interfaces. It copies fields within the host process with a bounded read budget and discards the page cache after each callback. It reports changes and periodic samples to the local loader log. No loader or observer is installed by the build.
+[The Mac observer](../native/m800_monitor.cpp) is a separate read-only diagnostic. It checks the main executable’s arm64 UUID before registering the site callback. For the mulcher it uses the loader’s logging, controlled machine and site callback interfaces. It copies fields within the host process with a bounded read budget and discards the page cache after each callback. It reports changes and periodic samples to the local loader log. No loader or observer is installed by the build.
 
 [The reader](../native/m800_site.hpp) resolves the controlled machine named `delivered_sc_breaker800`. It looks up `drum`, `shaft.flex` and `mulch` by name each time. The lever path at `0x162F70` uses the definition at machine + `0x12E8`, control list at definition + `0x7C0`, channel at control + `0x98` and values at machine + `0x13A8`. The joint speed path at `0x1621F4` uses definition + `0x30` and cached rates at machine + `0x1CE0`. The motion flag requires engine state 2, toggle above 0.5 and absolute shaft speed over 90 degrees/s in either direction. Instantaneous speed alone could include recoil. Check the signed speed trace against the actual reversing strokes.
 
@@ -81,13 +81,13 @@ The debug formatter at `0xB56770` distinguishes the three states. The root pass 
 
 **Outstanding.** Match a real M800 trace to the game’s own root, crown and break events. Verify single-player authority, protection, solve identity, piece bounds and pose, and a safe point after other consumers finish with each body. Accounting, effects, site changes and reloading also need checks. No private engine routine is invoked by the observer.
 
-### Possible improvements for wheeled vehicles
+### Terrain readings for the PS14 and G14
 
-The [Mac loader interface](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-/blob/main/include/macloader.h) exposes `ml_ground(site,x,z)`. This supplies a way to sample current soil independently of the surveyed design. It still requires a verified world pose for each implement. A chassis position and yaw alone miss bank, pitch, articulation, blade slide and rotation. Neither vehicle currently consumes loader data.
+The [Mac loader interface](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-/blob/main/include/macloader.h) exposes `ml_ground(site,x,z)` to native plugins. The [read-only observer](../native/m800_monitor.cpp) now requests a [nine-point profile](../native/road_profile.hpp) for the controlled PS14 or G14 every 30 site ticks. It logs left, centre and right clearance and soil elevation changes 1 m ahead and behind along the horizontal chassis heading. Turning, skidding or articulation can move the actual path away from that heading.
 
-- **PS14.** Compare soil at both knife ends, the centre and a short distance ahead against the grade target and existing bowl-origin estimate. A hollow extending across the knife is stronger evidence for spreading than a single rut. Measure the ground behind the pass to check actual delivery. Retain the load check and early stall relief. Terrain height cannot measure retained bowl volume.
-- **G14.** The controller already computes separate end demands. Compare their planned paths with the moving tips and soil under each tip. Identify whether a miss starts with an incorrect grade target, bank error, blocked lift or a tip hitting a ridge. Limit the affected end first and keep following the designed crossfall.
-- **Both.** Correlate speed, wheel contact if available, cut resistance and edge depth before changing relief. Separate wheel spin from a pinned tool. Individual wheel slip, signed drive control and braking authority remain unverified. This evidence alone cannot implement three governed speeds or downhill cruise.
+On this build the transform copy at `0x1550BC–0x155148` stores the physics pose starting at body row + `0x80`. The origin at `0xC0` corresponds to the authored pivot. The cached script frame at `0x60` subtracts the rotated definition offset. The height binding at `0x16202C` queries the latter position. A body with its pivot 2 m ahead can therefore sample soil close to the implement. The two blade pivots match their cut face centres. The observer uses the physical centre and local X axis with half widths of 1.5 and 2.135 m. Validate these against an actual pose before relying on absolute clearance.
+
+The [regular vehicle controllers](engineering.md#ps14-v22-and-g14-v9) receive no native plugin data. They use the measured script coordinates, ground contacts (`against == "ground"` at the collector around `0xA69ABC`), cached reverse samples and conservative estimates. Their logs distinguish the estimated or sampled gap ahead from loss of progress under load. Direct soil sampling at arbitrary positions, true tyre slip and retained bowl volume are unavailable to these scripts.
 
 ## Speed ranges
 
@@ -99,8 +99,8 @@ A native `select` control exposes a share of top speed and a position. The track
 
 | Vehicle | Configured speed | First three forward gears at rated RPM | Highest gear at rated RPM |
 | --- | ---: | ---: | ---: |
-| G14 v8 | 41.04 km/h | 4.15, 5.93, 8.63 km/h | 41.21 km/h |
-| PS14 v21 | 39.96 km/h | 5.01, 6.97, 11.32 km/h | 40.07 km/h |
+| G14 v9 | 41.04 km/h | 4.15, 5.93, 8.63 km/h | 41.21 km/h |
+| PS14 v22 | 39.96 km/h | 5.01, 6.97, 11.32 km/h | 40.07 km/h |
 
 Calculated from wheel circumference times rated RPM times 0.06, divided by gear ratio and final drive ratio. These estimates assume no slip. They do not predict shift points or downhill speed. The G14 uses a road drive with a service brake and automatic ratios. The PS14 wheel drive has a separate engine brake setting that the road drive does not expose.
 

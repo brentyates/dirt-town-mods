@@ -24,6 +24,22 @@ From the repository root run `python3 verify.py`. Python 3.11+ and a Lua interpr
 
 The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical references. The v9 scraper used the v8 height controller. Keep the comparison stable as new controllers evolve.
 
+## PS14 v22 and G14 v9
+
+**16 December 2026, offline only.** Same vehicle IDs, physical models, drivetrains, rams and bindings. Only the controllers and manifests changed in the ZIPs. Both remain standalone. The Mac observer is a separate research tool and is excluded from the packages.
+
+**Shared terrain logic.** The [shared controller](../src/grade_core.luau) fits design elevation along the current path over at least 42 cm of motion. It checks the world position of a second body and stores up to 160 terrain samples while backing under AUTO, spaced at least 10 cm apart. Samples expire after 24 s and must fall 0.20–3.20 m ahead and within 28 cm laterally. Brief braking preserves the trail. Disengagement clears it. Without a measured preview, an increasing discrepancy over 20 cm of travel can contribute up to 9 cm of extrapolation. A forecast never changes the sticks. A sharp change in slope, disturbed soil, a turn or a path change can still invalidate a forecast.
+
+**PS14.** A ridge can ease the next bite by up to 45 mm. The apron can open in anticipation. A measured hollow ahead can shorten the current hollow confirmation from 120 to 65 ms. The load, current gap, apron and obstruction checks still gate spreading at any forward speed. After take-up the ram meters a blend of current and expected deficit. Ground contact at a shoulder reduces that demand and stops it during significant cutting. Bowl contents remain estimated.
+
+**G14.** With tilt lock on, an outer ground contact more than twice as strong as the opposite end during a moving cut can temporarily ease that tip up to 32 mm. An approaching ridge can ease both ends by up to 32 mm. Both adjustments sit outside the grade motion estimate. The existing mechanical guards and whole-tool rescue remain active.
+
+**Progress under load.** Both machines can trigger earlier relief above 86% drive load with sustained deceleration or very low speed, forward demand and cutting resistance. This is a proxy for lost progress. There is no verified per-wheel slip input, governed 1/2/3 speed selection or downhill brake command.
+
+**Verification.** The [packaged controller simulations](../tests/road.lua) at 30, 60 and 120 Hz covered first-pass trends, flat and sloping finished roads, reverse surveying with a brake pause, expired and misplaced readings, loaded deceleration, manual takeover, interrupted feed and independent tip response. The [observer tests](../tests/m800_site.cpp) exercised an angled edge on a synthetic plane and failed terrain reads. Both passed under the native test harness where applicable. No live engine measurements were taken.
+
+**Next live checks.** Compare a first cut and a retraced cut on the same ridge, a loaded run over a hollow and a one-sided grader catch. Record the existing grade errors alongside the new ahead and strain fields. Check the ground contact labels, tip position, force scale, terrain timing and frame cost. The [native nine-point diagnostic](mac-scripting.md#terrain-readings-for-the-ps14-and-g14) has not run in the game.
+
 ## M800 v4 forestry mulcher
 
 The original model follows the [Prinoth Raptor 800 and Grizzly M900m data sheet](https://www.prinoth-vegetationmanagement.com/04_vegetation-management/products/raptor/raptor%20800/Update2026/RAPTOR800_Datenblatt_EN_web.pdf). The carrier and head total 26 t, including the 5,250 kg head. The engine is rated at 470 kW. The hydrostatic drive has three ranges up to 7.5 km/h on 600 mm shoes. The 900 mm drum carries 52 visible teeth over a 2.3 m working width. The push frame, hood and curtain move together with the head.
@@ -56,7 +72,7 @@ The track mixer takes positive steering for a right turn. The keyboard order is 
 
 **Mac fracture prototype, December 16.** [Callback timing and cut calculation](mac-scripting.md#callback-timing-on-this-build) were checked offline. The Apple Silicon test recorders received the expected split and whole-piece arguments. AddressSanitizer and UndefinedBehaviorSanitizer reported no errors in the standalone tests. The actual game has not received a call. The prototype is separate from the M800 v4 installation and has no effect on the G14 or PS14.
 
-**Mac observer, December 16.** The [drum and standing-tree investigation](mac-scripting.md#m800-drum-observer-and-standing-trees) separates root failure, crown loss and bare-log bearing. The arm64 monitor compiled and passed standalone callback tests with simulated records under AddressSanitizer and UndefinedBehaviorSanitizer. No game launch, runtime installation, felling or fracture occurred. All three rebuilt packages matched the installed vehicle files. The [fleet review](mac-scripting.md#possible-improvements-for-wheeled-vehicles) proposes independent soil readings at the knife and blade tips before changing either controller.
+**Mac observer, December 16.** The [drum and standing-tree investigation](mac-scripting.md#m800-drum-observer-and-standing-trees) separates root failure, crown loss and bare-log bearing. The arm64 monitor compiled and passed standalone callback tests with simulated records under AddressSanitizer and UndefinedBehaviorSanitizer. No game launch, runtime installation, felling or fracture occurred. All three rebuilt packages matched the installed vehicle files. The [fleet review](mac-scripting.md#terrain-readings-for-the-ps14-and-g14) covers independent measurements at the knife and blade tips.
 
 ## PS14 v21 loading gear and earlier relief
 

@@ -1,4 +1,4 @@
-// Optional read-only diagnostic for the Apple Silicon loader. No game calls.
+// Optional read-only diagnostic for the Apple Silicon loader. No private engine calls.
 #include "m800_site.hpp"
 #include <mach-o/dyld.h>
 #include <mach-o/loader.h>
@@ -12,6 +12,7 @@ extern "C" {
 void ml_log(const char*, ...) __attribute__((format(printf,1,2)));
 void ml_on_site_step(void (*)(uintptr_t));
 uintptr_t ml_controlled(uintptr_t);
+float ml_ground(uintptr_t,float,float);
 }
 
 namespace {
@@ -76,7 +77,25 @@ void step(Address site) {
         return from==tick ? reader.copy(from,out,n) : reader(from,out,n);
     });
     const auto o=view.observe(site,machine);
-    if (o.stage==Stage::idle) { last=o; return; }
+    if (o.stage==Stage::idle) {
+        last=o;
+        static thread_local std::uint32_t previous=0;
+        std::uint32_t now,end;
+        if (!machine || !reader.copy(tick,&now,sizeof now) || now-previous<30) return;
+        previous=now;
+        prairie::Edge edge{};
+        prairie::Profile data{};
+        if (!view.edge(machine,edge) ||
+            !prairie::profile(edge,[site](double x,double z){ return ml_ground(site,x,z); },data) ||
+            !reader.copy(tick,&end,sizeof end) || now!=end) return;
+        ml_log("%s tick=%u clearance_LCR=%.3f,%.3f,%.3f ahead_delta=%.3f,%.3f,%.3f "
+               "behind_delta=%.3f,%.3f,%.3f",
+               edge.scraper?"PS14":"G14",now,
+               data.clearance[0],data.clearance[1],data.clearance[2],
+               data.ahead[0],data.ahead[1],data.ahead[2],
+               data.behind[0],data.behind[1],data.behind[2]);
+        return;
+    }
     if (o.stage==Stage::unavailable) {
         if (last.stage!=o.stage) ml_log("M800 observation unavailable");
         last=o;

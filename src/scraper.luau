@@ -104,16 +104,16 @@ local pinned, contact = 0, 0
 -- Start easing before a stall. Keep the ejector's independent cut
 -- interlock unchanged so a lighter bite doesn't also change spreading.
 local easeForce, pinnedDelay = 112750, .35
-local biteLift = 0
+local biteLift, approach = 0, 0
 
 local function resetRelief()
     pinned, contact = 0, 0
-    biteLift = 0
+    biteLift, approach = 0, 0
     if rise > 0 then forgetGrade() end
     rise, slow, anchor, recovery, rollback = 0, 0, nil, 0, 0
 end
 
-local function relieve(dt, err, travel, v, force, gap, previousGap)
+local function relieve(dt, err, travel, v, force, gap, previousGap, roadInfo)
     biteLift = 0
     -- A pinned knife can unload the drive and rock the chassis through zero.
     rollback = v < -.08 and rollback + dt or 0
@@ -122,6 +122,14 @@ local function relieve(dt, err, travel, v, force, gap, previousGap)
         return
     end
     local driving = travel >= .70
+    -- A measured rise in the travel path can ease entry into a ridge.
+    -- Never lower the knife to chase a forecast or change the survey.
+    local target=0
+    if roadInfo and driving and v>.10 and gap and roadInfo.ahead
+        and roadInfo.distance<=v*.85 and roadInfo.ahead<-.12 and gap>roadInfo.ahead+.06 then
+        target=math.clamp((-roadInfo.ahead-.12)*.30,0,.045)
+    end
+    approach=approach+math.clamp(target-approach,-.09*dt,.18*dt)
     -- When the selected grade is buried under a ridge, take a moving
     -- cut before resorting to stall relief. Let the knife take more
     -- in soft material and ease out as load rises or travel slows.
@@ -141,7 +149,7 @@ local function relieve(dt, err, travel, v, force, gap, previousGap)
     pinned = driving and v < .25 and (contact > 0 or pinned >= pinnedDelay) and pinned+dt or 0
     slow = driving and force > easeForce and v < 1.10 and slow+dt or 0
     local stuck = pinned >= pinnedDelay
-    if slow >= .12 or stuck then
+    if slow >= .12 or stuck or (roadInfo and roadInfo.strain and not clear) then
         if not anchor then
             anchor = math.clamp(-err, 0, .55)
             rise = math.max(rise, anchor)
@@ -194,6 +202,6 @@ end
 -- Both paths share gradeDemand. Only this machine has an inverted trunnion.
 local rawError, endLift, nativeError
 local easedGrade = {
-    error = function() return rawError + math.max(endLift, rise, biteLift) + lead end,
+    error = function() return rawError + math.max(endLift, rise, biteLift, approach) + lead end,
     let_go = function() grade:let_go() end
 }

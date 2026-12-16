@@ -12,6 +12,7 @@
 static void (*callback)(uintptr_t);
 static uintptr_t current;
 static std::vector<std::string> messages;
+extern "C" float ml_ground(uintptr_t,float x,float z) { return x*.125f+z*.25f; }
 extern "C" void ml_log(const char* format, ...) {
     char line[1024];
     va_list args;
@@ -103,6 +104,32 @@ int main() {
         return true;
     });
     auto sample=[&] { return view.observe(world.addr(),machine.addr()); };
+    // The moving edge may be angled relative to travel. Use its physical
+    // origin and orientation, with the chassis supplying the advance axis.
+    for (bool ps : {true,false}) {
+        machine.name(8,ps?"delivered_sc_ps14":"delivered_sc_line14");
+        bodies.name(0,ps?"bowl":"board");
+        bodies.name(0x180,ps?"tractor":"spine");
+        ids.put(0xc0,Point{4,5,6});
+        ids.put(0x80,Axis{.8f,0,.6f});
+        ids.put(0xe0+0xa0,Axis{0,0,1});
+        prairie::Edge edge{};
+        prairie::Profile data{};
+        assert(view.edge(machine.addr(),edge) && edge.scraper==ps);
+        assert(prairie::profile(edge,[](double x,double z){return x*.125+z*.25;},data));
+        assert(data.clearance[1]==3.);
+        const double delta=(ps?1.5:2.135)*.25;
+        assert(std::abs(data.clearance[0]-(3-delta))<1e-5);
+        assert(std::abs(data.clearance[2]-(3+delta))<1e-5);
+        assert(std::abs(data.ahead[0]-.25)<1e-6 && std::abs(data.behind[2]+.25)<1e-6);
+        assert(!prairie::profile(edge,[](double,double){return NAN;},data));
+        edge.left={};
+        assert(!prairie::profile(edge,[](double,double){return 1;},data));
+    }
+    machine.name(8,"delivered_sc_breaker800");
+    bodies.name(0,"drum");
+    bodies.name(0x180,"carrier");
+    std::cout<<"PS14 and G14 native terrain profile checks passed\n";
     auto s=sample();
     assert(s.stage==Stage::standing && s.index==1 && s.target==trunk && s.torn==.625f);
     assert(s.powered() && s.speed==-330 && s.drum==drum && !bearing(s.hit));
@@ -196,6 +223,12 @@ int main() {
     callback(world.addr());
     assert(messages.back().find("stage=standing")!=std::string::npos);
     assert(messages.back().find("torn=0.625")!=std::string::npos);
+    machine.name(8,"delivered_sc_ps14");
+    bodies.name(0,"bowl");
+    bodies.name(0x180,"tractor");
+    world.put(0x15bd4,60u);
+    callback(world.addr());
+    assert(messages.back().find("PS14 tick=60 clearance_LCR=2.625,3.000,3.375")!=std::string::npos);
     current=1;
     callback(world.addr()); // inaccessible data must not crash or reuse a target
     assert(messages.back().find("unavailable")!=std::string::npos);
