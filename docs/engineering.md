@@ -18,6 +18,19 @@ From the repository root run `python3 verify.py`. Python 3.11+ and a Lua interpr
 
 The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical references. The v9 scraper used the v8 height controller. Keep the comparison stable as new controllers evolve.
 
+## G14 v4 spawn stability
+
+The v3 grader bounced and spun immediately after spawning on Mac. At rest, five pairs of boxes on separate bodies overlapped. Three involved the small bodies stacked at the drawbar ball. The other two were the saddle against the spine and the circle against the yoke. The circle also intersected the bounding box around the curved moldboard. The game may filter contacts between linked bodies. These findings alone cannot identify the cause of the instability.
+
+- One three-axis gimbal connects the drawbar directly to the spine. Its axes still turn in swing, elevation, bank order. The two former pivot bodies contribute 255 kg to the drawbar. Total body mass stays at 15,479 kg, plus six 214 kg wheels. The controller reads the three qualified axis names.
+- The front axle oscillates and the walking tandems pitch. The frame pin now turns only in yaw, removing the second roll mechanism and its stiff centring spring. The frame ram uses the existing pump and bend input with the same 20° stops, 11°/s rate and 312,000 N·m limit. Check simultaneous steering and blade inputs under load.
+- Internal links have separate collision bounds and ground contact disabled. Both chassis sections and the working blade retain ground contact. The solver uses 40 velocity and 8 position steps. Tyre frequency changed from 4.7 to 3.5 Hz and damping from 0.66 to 1.0. Engine, gearing, grip and blade rates are unchanged.
+- PS14 v18 has a single tractor-to-bridge roll joint and no stacked drawbar pivots or oscillating front axle. Its tractor and bridge boxes overlap slightly at the hitch, which also occurs on a machine that has driven successfully. Leave the scraper unchanged.
+
+**Offline checks.** The neutral-pose test detects the six overlapping bounds in v3 and none in v4. It checks the wheel plane, ram bindings, mesh frames and pin parents. With no input, the seven scripted valves stayed neutral for ten seconds each at 30, 60 and 120 Hz. Both 82° bank poses and the grade tests passed. The offline viewer passed its pose and control checks. These checks do not simulate ground contact or the game's constraint solver.
+
+**Mac check pending.** Back up the profile. In a separate test save, buy a new grader on level ground. Observe ten seconds before starting the engine, then idle, roll forward, steer, articulate and lift the blade. Check grade hold last. Record which step first causes movement if it recurs. The vehicle ID is unchanged, but v3 saved joint state may be incompatible. Check an older vehicle only on a backup copy.
+
 ## PS14 v18 knife reference and discharge
 
 **Offline only, 15 December 2026.** The [v17 Valley drive](#valley-road-drive-with-ps14-v17) provided the evidence. Dirt Town stayed closed for v18. Vehicle IDs, rig, flow, capacity and power are unchanged. The G14 has a short board with independent bank control and no scraper pan or ejector. Its controller and the shared grade loop are unchanged. Both packages passed `python3 verify.py`. Check the G14 reference on a slope before attempting any correction there.

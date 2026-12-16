@@ -317,11 +317,6 @@ post(-.39,-3.007,2.19,2.73,.11,D)
 post(-.39,-3.007,2.70,2.85,.159,K)
 post(-.39,-3.007,2.85,2.9,.175,F)
 part('power',(0,1.12,-2.13))
-# Drawbar ball and trunnion
-post(0,3.08,.888,1.196,.147,K,16)
-part('socket',(0,1.04,3.08))
-hub(0,1.04,3.08,.112,.414,M,14)
-part('trunnion',(0,1.04,3.08))
 for s in [-1,1]:
     a=(s*.07,1.04,3.065);b=(s*.82,1.043,.126)
     tube([a,b,(s*.74,1.045,-.524),(s*.5,1.045,-.706),(0,1.045,-.74)],.115,Y,8)
@@ -340,6 +335,9 @@ for ob in scene.objects:
     for vertex in ob.data.vertices:
         z = -vertex.co.y-ob.location.y-.52
         if z>1.05:vertex.co.y+=.52*(z-1.05)/(3.08-1.05)
+# Ball and cross pin share the drawbar's gimbal. Add them after tapering the arms.
+post(0,3.08,.888,1.196,.147,K,16)
+hub(0,1.04,3.08,.112,.414,M,14)
 part('drawbar',(0,1.04,3.08))
 # Roller circle with individually modelled gear teeth
 ring(.80,.08,.634,.214,.111,K,40)

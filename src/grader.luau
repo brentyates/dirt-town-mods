@@ -78,8 +78,8 @@ local function risk(h,b,c,p,x,s)
 end
 
 function step(dt)
-    local h,b,c,p=rad(machine.joint("elevation")),rad(machine.joint("incline")),rad(machine.joint("turn")),rad(machine.joint("rake"))
-    local s,x = rad(machine.joint("swing")),machine.joint("slide")
+    local h,b,c,p=rad(machine.joint("ball.elevation")),rad(machine.joint("ball.incline")),rad(machine.joint("turn")),rad(machine.joint("rake"))
+    local s,x = rad(machine.joint("ball.swing")),machine.joint("slide")
     local v,w=lever("lift"),lever("bank")
     local l,r=lever("left_end"),lever("right_end")
     local a,t,q,m=lever("angle"),lever("pitch"),lever("shift"),lever("side")

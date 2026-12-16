@@ -23,13 +23,13 @@ wheel = 5
 part = "tyre5"
 
 [[pinned_ram]]
-frame = 8
+frame = 6
 up = "x"
 barrel = "lift_l_barrel"
 rod = "lift_l_rod"
 
 [[pinned_ram]]
-frame = 8
+frame = 6
 up = "x"
 barrel = "lift_r_barrel"
 rod = "lift_r_rod"
@@ -53,7 +53,7 @@ barrel = "steer_r_barrel"
 rod = "steer_r_rod"
 
 [[pinned_ram]]
-frame = 5
+frame = 3
 up = "y"
 barrel = "tip_barrel"
 rod = "tip_rod"

@@ -11,7 +11,10 @@ machine={
         return {ask=function(_,v,s)assert(s==1 and math.abs(v)<=1 and cmd[n]==nil)cmd[n]=v end,
             float=function()assert(n=='raise')flt=true;cmd[n]=0 end}
     end,
-    joint=function(n)return assert(j[n])end,
+    joint=function(n)
+        assert(n~='elevation' and n~='incline' and n~='swing', 'unqualified ball axis')
+        return assert(j[(n:gsub('^ball%.',''))])
+    end,
     lever=function(n)return keys[n] or 0 end,release=function(n)keys[n]=0 end,
     grade=function(n)assert(n=='finish')return {engaged=function()return held end,locked=function()return locked end,
         error=function()return e end,cross_error=function()return delta end,let_go=function()held=false end}end
@@ -39,6 +42,16 @@ local function height(side)
     y,z=turn(y,z-2.48,j.elevation)
     return y+1.04
 end
+-- No operator, no grade selection. No valve may initiate movement at spawn.
+for _,hz in ipairs({30,60,120}) do
+    reset()
+    for i=1,10*hz do
+        tick(1/hz)
+        assert(not flt and not held)
+        for name in pairs(joints) do assert(cmd[name]==0, name) end
+    end
+end
+print('G14 neutral controls held for 10 seconds at 30, 60 and 120 Hz')
 local worst=0
 for _,angle in ipairs({-45,-25,0,25,45})do
   for _,side in ipairs({1,-1})do

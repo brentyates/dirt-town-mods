@@ -7,6 +7,7 @@ name = "spine"
 part = "spine"
 mass = 4570
 center_of_mass = [0, 1.59, 0.9]
+solver = { velocity_steps = 40, position_steps = 8 }
 inertia_box = [0.75, 1.17, 3.16]
 hull = true
 shape = [{ box = [0.89, 0.34, 0.735], at = [0, 1.465, -1.48] }, { box = [0.835, 0.744, 0.734], at = [0, 2.527, -1.43] }, { box = [0.22, 0.201, 1.15], at = [0, 2.203, 0.52] }, { box = [0.224, 0.178, 0.626], at = [0, 2, 2.176] }, { box = [0.207, 0.179, 0.466], at = [0, 1.683, 2.965] }, { box = [0.238, 0.274, 0.43], at = [0, 1.307, 3.663] }, { box = [0.55, 0.221, 0.207], at = [0, 1.26, 4.127] }]
@@ -17,36 +18,22 @@ part = "power"
 origin = [0, 1.12, -2.13]
 mass = 8050
 center_of_mass = [0, 1.223, -3.914]
+solver = { velocity_steps = 40, position_steps = 8 }
 inertia_box = [0.775, 0.831, 1.79]
 hull = true
 shape = [{ box = [0.523, 0.415, 1.351], at = [0, 0.943, -3.711] }, { box = [0.721, 0.424, 1.44], at = [0, 1.721, -3.967] }, { box = [0.831, 0.123, 0.252], at = [0, 1.019, -5.485] }]
 
-[[body]]
-name = "socket"
-part = "socket"
-origin = [0, 1.04, 3.08]
-mass = 124
-center_of_mass = [0, 1.04, 3.08]
-inertia_box = [0.16, 0.18, 0.19]
-shape = [{ box = [0.1, 0.107, 0.105], at = [0, 1.04, 3.08] }]
-
-[[body]]
-name = "trunnion"
-part = "trunnion"
-origin = [0, 1.04, 3.08]
-mass = 131
-center_of_mass = [0, 1.04, 3.08]
-inertia_box = [0.229, 0.151, 0.19]
-shape = [{ box = [0.192, 0.07, 0.07], at = [0, 1.04, 3.08] }]
-
+# One rigid drawbar includes the 255 kg of pivot hardware at the ball.
+# The blade and chassis contact the ground. Internal links do not.
 [[body]]
 name = "drawbar"
 part = "drawbar"
 origin = [0, 1.04, 3.08]
-mass = 803
-center_of_mass = [0, 1.041, 1.1]
+mass = 1058
+center_of_mass = [0, 1.04076, 1.57722]
+solver = { velocity_steps = 40, position_steps = 8 }
 inertia_box = [0.862, 0.147, 1.775]
-shape = [{ box = [0.773, 0.075, 0.58], at = [0, 1.039, 0.594] }, { box = [0.263, 0.075, 1.01], at = [0, 1.045, 2.06] }]
+shape = [{ box = [0.773, 0.075, 0.58], at = [0, 1.039, 0.594], ground = false }, { box = [0.263, 0.075, 1.01], at = [0, 1.045, 2.06], ground = false }]
 
 [[body]]
 name = "circle"
@@ -54,8 +41,9 @@ part = "circle"
 origin = [0, 1.04, 0.6]
 mass = 624
 center_of_mass = [0, 0.771, 0.531]
+solver = { velocity_steps = 40, position_steps = 8 }
 inertia_box = [0.799, 0.281, 0.804]
-shape = [{ box = [0.672, 0.076, 0.695], at = [0, 0.843, 0.608] }, { box = [0.518, 0.191, 0.101], at = [0, 0.562, 0.099] }]
+shape = [{ box = [0.672, 0.047, 0.695], at = [0, 0.89, 0.608], ground = false }, { box = [0.518, 0.08, 0.101], at = [0, 0.652, 0.099], ground = false }]
 
 [[body]]
 name = "yoke"
@@ -63,8 +51,9 @@ part = "yoke"
 origin = [0, 0.348, 0.082]
 mass = 248
 center_of_mass = [0, 0.462, 0.088]
+solver = { velocity_steps = 40, position_steps = 8 }
 inertia_box = [0.581, 0.175, 0.108]
-shape = [{ box = [0.521, 0.102, 0.056], at = [0, 0.44, 0.085] }]
+shape = [{ box = [0.521, 0.102, 0.056], at = [0, 0.44, 0.085], ground = false }]
 
 [[body]]
 name = "board"
@@ -72,6 +61,7 @@ part = "board"
 origin = [0, 0.14, 0.405]
 mass = 653
 center_of_mass = [0, 0.475, 0.254]
+solver = { velocity_steps = 40, position_steps = 8 }
 inertia_box = [2.135, 0.331, 0.114]
 cut = { sharpness = 0.016, face = { width = 4.27, height = 0.665, thickness = 0.052, at = [0, 0.14, 0.405] } }
 shape = [{ profile = [[0, 0], [0.09, -0.084], [0.186, -0.136], [0.279, -0.163], [0.382, -0.165], [0.48, -0.148], [0.577, -0.107], [0.665, -0.04]], width = 4.27, thickness = 0.052, at = [0, 0.14, 0.405], grains = true }]
@@ -82,46 +72,36 @@ part = "saddle"
 origin = [0, 2.282, 0.67]
 mass = 276
 center_of_mass = [0, 2.342, 0.67]
+solver = { velocity_steps = 40, position_steps = 8 }
 inertia_box = [0.96, 0.42, 0.117]
-shape = [{ box = [0.859, 0.079, 0.081], at = [0, 2.355, 0.674] }]
+shape = [
+  { box = [0.28, 0.079, 0.081], at = [-0.579, 2.355, 0.674], ground = false },
+  { box = [0.28, 0.079, 0.081], at = [0.579, 2.355, 0.674], ground = false }
+]
 
 [[joint]]
+# The front axle oscillates. The frame pin only steers.
 name = "waist"
-kind = "articulation"
+kind = "hinge"
 parent = "spine"
 child = "power"
 at = [0, 1.12, -2.13]
-axes = [{ name = "yaw", axis = [0, 1, 0], min_deg = -20, max_deg = 20, hz = 3.2, damping = 1 }, { name = "roll", axis = [0, 0, 1], min_deg = -1.25, max_deg = 1.25 }]
-
-[[joint]]
-name = "swing"
-kind = "hinge"
-parent = "spine"
-child = "socket"
-at = [0, 1.04, 3.08]
 axis = [0, 1, 0]
-min_deg = -17
-max_deg = 17
+min_deg = -20
+max_deg = 20
 
 [[joint]]
-name = "elevation"
-kind = "hinge"
-parent = "socket"
-child = "trunnion"
-at = [0, 1.04, 3.08]
-axis = [1, 0, 0]
-min_deg = -7.5
-max_deg = 7.6
-
-[[joint]]
-name = "incline"
-kind = "hinge"
-parent = "trunnion"
+# Keep this order in sync with the blade kinematics in grader.luau.
+name = "ball"
+kind = "gimbal"
+parent = "spine"
 child = "drawbar"
 at = [0, 1.04, 3.08]
-axis = [0, 0, 1]
-min_deg = -82
-max_deg = 82
+axes = [
+  { name = "swing", axis = [0, 1, 0], min_deg = -17, max_deg = 17 },
+  { name = "elevation", axis = [1, 0, 0], min_deg = -7.5, max_deg = 7.6 },
+  { name = "incline", axis = [0, 0, 1], min_deg = -82, max_deg = 82 }
+]
 
 [[joint]]
 name = "turn"
@@ -275,32 +255,21 @@ label = "Float lift"
 kind = "toggle"
 key = "N"
 
-[[steer]]
-name = "frame"
-joint = "waist.yaw"
-torque = 312000
-rate_deg = 11
-engine = "diesel"
-ask = "bend.value"
-held = true
-
-[[roll_spring]]
-name = "stabilizer"
-joint = "waist.roll"
-body = "spine"
-axle = "front"
-k = 18
-from_deg = 0.1
-to_deg = 1
-max = 0.35
-
 [[pump]]
 name = "pump"
 engine = "diesel"
 
 [[ram]]
+name = "frame"
+joint = "waist"
+pump = "pump"
+ask = "bend.value"
+rate_deg = 11
+relief = 312000
+
+[[ram]]
 name = "reach"
-joint = "swing"
+joint = "ball.swing"
 pump = "pump"
 ask = "shift.value"
 rate_deg = 6
@@ -308,7 +277,7 @@ relief = 280000
 
 [[ram]]
 name = "raise"
-joint = "elevation"
+joint = "ball.elevation"
 pump = "pump"
 ask = "lift.value"
 rate_deg = 5
@@ -317,7 +286,7 @@ float_relief = 9800
 
 [[ram]]
 name = "roll"
-joint = "incline"
+joint = "ball.incline"
 pump = "pump"
 ask = "bank.value"
 rate_deg = 10
@@ -369,8 +338,8 @@ radius = 0.685
 width = 0.436
 rim_radius = 0.321
 mass = 214
-tyre_freq = 4.7
-tyre_damping = 0.66
+tyre_freq = 3.5
+tyre_damping = 1.0
 friction = 0.95
 keyed = 0.28
 rolling_resistance = 0.031
@@ -497,4 +466,4 @@ turbo = 0.73
 [model]
 file = "line.mesh"
 rig = "motion.toml"
-frames = [{ body = "spine", at = [0, 0, 0] }, { body = "power", at = [0, 1.12, -2.13] }, { body = "socket", at = [0, 1.04, 3.08] }, { body = "trunnion", at = [0, 1.04, 3.08] }, { body = "drawbar", at = [0, 1.04, 3.08] }, { body = "circle", at = [0, 1.04, 0.6] }, { body = "yoke", at = [0, 0.348, 0.082] }, { body = "board", at = [0, 0.14, 0.405] }, { body = "saddle", at = [0, 2.282, 0.67] }]
+frames = [{ body = "spine", at = [0, 0, 0] }, { body = "power", at = [0, 1.12, -2.13] }, { body = "drawbar", at = [0, 1.04, 3.08] }, { body = "circle", at = [0, 1.04, 0.6] }, { body = "yoke", at = [0, 0.348, 0.082] }, { body = "board", at = [0, 0.14, 0.405] }, { body = "saddle", at = [0, 2.282, 0.67] }]

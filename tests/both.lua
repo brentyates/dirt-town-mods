@@ -17,7 +17,7 @@ machine={
         if id=='raise' or id=='height' then assert(valve==nil);valve=v end
     end}end,
     lever=function(id)if id=='lift' then return hand end return 0 end,
-    joint=function(id)if id=='elevation' then return q end return 0 end,
+    joint=function(id)if id=='elevation' or id=='ball.elevation' then return q end return 0 end,
     occupied=function()return false end
 }
 local function height()

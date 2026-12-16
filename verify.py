@@ -82,6 +82,7 @@ def main():
             assert folder.name not in seen, f'Duplicate vehicle package for {folder.name}'
             seen.add(folder.name)
             if folder.name=='sc_g14':
+                subprocess.run([sys.executable, TESTS/'grader_spawn.py', folder],check=True)
                 controller = folder/'grader.luau'
                 test('both.lua','G14',TESTS/'baseline/g14_v2.luau',controller)
                 test('grader.lua',controller)
