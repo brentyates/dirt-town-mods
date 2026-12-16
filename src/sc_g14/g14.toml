@@ -380,6 +380,8 @@ rate = 0.85
 name = "drive"
 engine = "diesel"
 axles = ["front", "lead", "trailing"]
+# The road drive otherwise powers only the axles behind the steer axle.
+four_wheel_drive = true
 throttle = "travel.value"
 brake = "brake.value"
 steer = "steering.value"
@@ -391,8 +393,8 @@ limited_slip = 1.23
 engine_torque = 905
 torque_curve = [0.76, 1.0, 0.82]
 engine_inertia = 2.65
-gear_ratios = [6.85, 4.84, 3.36, 2.43, 1.78, 1.32, 1.01, 0.8]
-reverse_ratios = [-6.7, -4.7, -3.4, -2.38, -1.81, -1.29]
+gear_ratios = [7.95, 5.56, 3.82, 2.62, 1.78, 1.32, 1.01, 0.8]
+reverse_ratios = [-7.95, -5.56, -3.82, -2.38, -1.81, -1.29]
 differential_ratio = 16.45
 
 [[recovery]]

@@ -22,11 +22,11 @@ The scraper sets the bowl origin and the cut face reference to [0, 0.48, 0]. The
 
 A native `select` control exposes a share of top speed and a position. The tracked `hydrostatic_drive` accepts a range signal. The PS14 `wheel_drive` and G14 `road_drive` accept throttle and brake signals but have no corresponding range input in this build. Their automatic gear ratios are static. The step API reads throttle and speed and cannot command a drive speed. The available filter mixes throttle and steering into left and right track commands. Connecting the selector directly to throttle would replace the operator’s signed travel input. Neither vehicle binds speed presets. Keep Speed is a separate game setting and its behaviour on these machines needs a field check.
 
-**G14 v5 and PS14 v18 review.** The Mac loader rejects an engine governor on either wheeled drive. The selector supplies a positive fraction and a position. The track mixer produces two signed belt demands and has no ground-speed feedback. The script can observe braking and travel but cannot apply a brake or hold a transmission gear. A speed display or warning alone would still leave speed control to the driver.
+**G14 v6 and PS14 v18 review.** The Mac loader rejects an engine governor on either wheeled drive. The selector supplies a positive fraction and a position. The track mixer produces two signed belt demands and has no ground-speed feedback. The script can observe braking and travel but cannot apply a brake or hold a transmission gear. A speed display or warning alone would still leave speed control to the driver.
 
 | Vehicle | Configured speed | First three forward gears at rated RPM | Highest gear at rated RPM |
 | --- | ---: | ---: | ---: |
-| G14 | 41.04 km/h | 4.81, 6.81, 9.81 km/h | 41.21 km/h |
+| G14 v6 | 41.04 km/h | 4.15, 5.93, 8.63 km/h | 41.21 km/h |
 | PS14 | 39.96 km/h | 6.97, 11.32, 17.81 km/h | 40.07 km/h |
 
 Calculated from wheel circumference times rated RPM times 0.06, divided by gear ratio and final drive ratio. These estimates assume no slip. They do not predict shift points or downhill speed. The G14 uses a road drive with a service brake and automatic ratios. The PS14 wheel drive has a separate engine brake setting that the road drive does not expose.

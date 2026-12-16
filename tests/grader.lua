@@ -223,3 +223,110 @@ for _,side in ipairs({-1,1}) do
  end
 end
 print('Manual lift, both individual blade ends with conflicting turn passed')
+
+-- Drive the packaged step with simulated blade force and forward speed.
+-- Measure actual edge travel through the ball, slide and circle above.
+local speed,force,braking,occupied,running
+machine.forward_speed=function()return speed end
+machine.cut_force=function()return force end
+machine.braking=function()return braking end
+machine.occupied=function()return occupied end
+machine.running=function()return running end
+local function ready(dt,lock)
+    reset();tick(dt)
+    held,locked,keys.travel=true,lock,1
+    speed,force,braking,occupied,running=0,90000,false,true,true
+end
+
+for _,hz in ipairs({30,60,120})do
+    local dt=1/hz
+    for _,lock in ipairs({true,false})do
+        -- A caught corner at the circle stop. Brief wheel hop and a force
+        -- dropout must not make the grader push the edge straight back down.
+        ready(dt,lock)
+        j.turn=48
+        local low,high=height(-1),height(1)
+        local target=height(0)-.18
+        for i=1,hz*3 do
+            speed=i%2==0 and -.04 or .06
+            force=(i<=hz and i%4==0) and 17000 or 0
+            e=target-height(0)
+            tick(dt)
+            assert(held and j.elevation<=7.6)
+        end
+        assert(height(-1)>low+.035 and height(1)>high+.06,'both ends must rise even above a buried target')
+        if lock then
+            assert(math.abs((height(-1)-low)-(height(1)-high))<.001,'uneven corner release')
+        end
+        local peak=height(0)
+        speed=1.6
+        for i=1,hz*6 do
+            e=target-height(0)
+            tick(dt)
+            if i<=.3*hz then assert(height(0)>=peak-.004,'dropped relief too soon') end
+        end
+        assert(held and math.abs(height(0)-target)<.0031,'failed to return to grade')
+
+        -- A hard patch at low but nonzero speed should take a shallow bite.
+        ready(dt,lock)
+        local base=height(0)
+        speed=.5
+        for i=1,hz*2 do e=base-height(0);tick(dt) end
+        assert(height(0)-base>.045 and height(0)-base<.06)
+        -- A second stall on this pass, followed by manual takeover.
+        speed=0
+        for i=1,hz do e=base-height(0);tick(dt) end
+        assert(height(0)-base>.12)
+        keys.lift=-1;tick(dt)
+        assert(not held and cmd.raise==-1)
+        keys.lift=0;held=true;e=0;tick(dt)
+        assert(cmd.raise==0,'old lift persisted across manual takeover')
+    end
+    for _,interrupt in ipairs({
+        function()keys.travel=0 end, function()keys.travel=-1 end,
+        function()speed=-.5 end, function()keys.brake=1 end,
+        function()braking=true end, function()occupied=false end,
+        function()running=false end, function()force=0/0 end,
+        function()speed=nil end, function()force=0 end,
+        function()speed=1.1 end, function()held=false end
+    })do
+        ready(dt,false);interrupt()
+        for i=1,hz*2 do tick(dt);assert(cmd.raise==0) end
+    end
+    ready(dt,true);keys.skim=1
+    for i=1,hz do tick(dt);assert(flt and not held and cmd.raise==0)end
+    ready(dt,false)
+    for i=1,hz do tick(dt)end
+    keys.brake=1;tick(dt);assert(cmd.raise==0 and held)
+    print('G14 rescue, repeat stall, recovery, float and manual takeover passed',hz,'Hz')
+end
+
+-- Reproduce a short patch where cutting resistance stops progress. The same
+-- simplified traction model runs with and without the relief trigger.
+local function patch(hz,assist)
+    local dt=1/hz
+    ready(dt,true)
+    local target=height(0)
+    local minimum,stopped,position,peak=1,0,0,0
+    speed=1
+    for i=1,hz*12 do
+        local resistance=math.max(0,(i<=hz*5 and .16 or .025)+target-height(0))*1000000
+        force=assist and resistance or 0
+        e=target-height(0)
+        tick(dt)
+        speed=math.clamp(speed+dt*(110000-resistance)/16763,0,1)
+        if speed<.05 then stopped=stopped+dt end
+        position=position+speed*dt
+        minimum=math.min(minimum,height(0))
+        peak=math.max(peak,height(0)-target)
+    end
+    assert(held and minimum>=target-.0031 and math.abs(height(0)-target)<.0031)
+    return stopped,position,peak
+end
+for _,hz in ipairs({30,60,120})do
+    local old,oldDist=patch(hz,false)
+    local new,newDist,peak=patch(hz,true)
+    assert(new<old and newDist>oldDist and peak>.04 and peak<.32)
+    print(string.format('G14 cut simulation %d Hz, stopped %.2f -> %.2f s, moved %.2f -> %.2f m, peak relief %.3f m',
+        hz,old,new,oldDist,newDist,peak))
+end

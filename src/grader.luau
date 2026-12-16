@@ -79,6 +79,62 @@ local function risk(h,b,c,p,x,s)
     return score
 end
 
+-- Under load, limit how far the drawbar can lower while in AUTO.
+-- Work from actual ball elevation so even a buried target can be freed.
+local contact, bog, pinned, coast = 0, 0, 0, 0
+local startLift, minimumLift
+local function resetCut()
+    contact, bog, pinned, coast = 0, 0, 0, 0
+    startLift, minimumLift = nil, nil
+end
+
+local function cutLimit(dt,h)
+    if not usable(dt) or dt<=0 or dt>.12 or not machine.occupied()
+        or not machine.running() or machine.braking()~=false then
+        resetCut()
+        return nil
+    end
+    local pedal,brake=machine.lever("travel"),machine.lever("brake")
+    local speed,force=machine.forward_speed(),machine.cut_force()
+    if not usable(pedal) or not usable(brake) or not usable(speed)
+        or type(force)~="number" or force~=force or abs(force)>1000000
+        or brake>.05 or pedal<-.05 or speed<-.15 then
+        resetCut()
+        return nil
+    end
+    local pulling=pedal>=.70
+    contact = pulling and abs(force)>=5000 and .30 or math.max(0,contact-dt)
+    bog = pulling and speed<.75 and abs(force)>=75000 and bog+dt or 0
+    -- Wheelspin can unload the blade. Once pinned, wait for movement.
+    pinned = pulling and speed<.20 and (contact>0 or pinned>=.45) and pinned+dt or 0
+    local stuck=pinned>=.45
+    if stuck or bog>=.18 then
+        if not startLift or (stuck and pinned-dt<.45) then
+            if type(print)=="function" then
+                print(string.format("G14-auto %s speed=%.2f cut=%.0f lift=%.2f",
+                    stuck and "pinned" or "easing",speed,force,math.deg(h)))
+            end
+        end
+        if not startLift then
+            startLift,minimumLift=h,h
+            forgetGrade()
+        end
+        local limit=math.min(rad(7.6),startLift+rad(stuck and 6.5 or 1.2))
+        if minimumLift<limit then
+            minimumLift=math.min(limit,minimumLift+rad(stuck and 5 or 2.5)*dt)
+        end
+        coast=.35
+    elseif minimumLift then
+        coast=math.max(0,coast-dt)
+        if coast==0 then
+            -- Ease the blade back in over the next few metres.
+            minimumLift=minimumLift-rad(math.clamp(speed*1.6,1,3))*dt
+            if minimumLift<=startLift then resetCut() end
+        end
+    end
+    if minimumLift then return clip((minimumLift-h)*12/rad(5)) end
+end
+
 function step(dt)
     local h,b,c,p=rad(machine.joint("ball.elevation")),rad(machine.joint("ball.incline")),rad(machine.joint("turn")),rad(machine.joint("rake"))
     local s,x = rad(machine.joint("ball.swing")),machine.joint("slide")
@@ -95,20 +151,33 @@ function step(dt)
     if grade:engaged() and (hand or floating or abs(b)>rad(20) or abs(c)>rad(60)) then
         grade:let_go()
     end
-    if not grade:engaged() then forgetGrade() end
+    if not grade:engaged() then
+        forgetGrade()
+        resetCut()
+    end
     if ends then
         v,w=mix(h,b,c,p,x,.115*(l+r),.115*(l-r))
     elseif grade:engaged() then
         local locked=grade:locked()
         local effort, _, de=gradeDemand(grade,locked,dt,11)
         if effort~=nil then
+            local ok,limit=pcall(cutLimit,dt,h)
+            if not ok then
+                resetCut()
+                limit=nil
+            end
+            local easing=limit and limit>effort
+            if easing then effort=limit end
             if locked then
-                -- Positive cross error means the +X end is too high.
-                local diff = abs(de)>.002 and -.22*clip(10*de) or 0
+                -- Lift both ends together during relief. With the circle
+                -- turned, lift alone could leave the near corner stuck.
+                local diff = not easing and abs(de)>.002 and -.22*clip(10*de) or 0
                 v,w=mix(h,b,c,p,x,.25*effort,diff)
             else
                 v=effort
             end
+        else
+            resetCut()
         end
     end
     local ringError=math.deg(b)-machine.joint("index")

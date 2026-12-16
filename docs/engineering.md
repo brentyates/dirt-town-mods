@@ -24,6 +24,18 @@ From the repository root run `python3 verify.py`. Python 3.11+ and a Lua interpr
 
 The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical references. The v9 scraper used the v8 height controller. Keep the comparison stable as new controllers evolve.
 
+## G14 v6 traction and cut recovery
+
+**Field report on v5.** The player reports frequent hang-ups in AUTO, manual cuts and travel. The Mac log confirms v5 ran. There was no matching dump with axle or blade loads, so the relative contributions of slip, bottoming out and blade resistance are unknown.
+
+**Drive.** The Mac road drive powers the axles after the steer axle by default. Its `four_wheel_drive` flag enables the first axle too, including on this three-axle layout. V6 enables that flag and shortens the first four forward and first three reverse gears. First gear at rated RPM goes from 4.81 to 4.15 km/h forward and 4.92 to 4.15 km/h in reverse. At 905 N·m peak torque the ideal first-gear force before losses rises from 149 to 173 kN forward. Real pull depends on available traction. The last four forward ratios, road speed, power curve, grip, brakes, collision geometry and hydraulic limits are unchanged. The PS14 already drives both axles through its different wheel drive.
+
+**AUTO only.** The G14 uses measured drawbar elevation as a temporary lower limit, leaving grade sticks and the shared grade controller unchanged. At 70% forward demand or more, 0.18 s below 0.75 m/s with absolute cutting force at least 75,000 starts up to 1.2° of relief. Below 0.20 m/s for 0.45 s with recent contact, the limit can rise by up to 6.5° from the initial elevation, capped by the normal 7.6° stop. Tilt lock uses the circle and bank geometry to lift both ends. Manual bank stays fixed when tilt lock is off. Brake, reverse input, unseating or missing readings cancel relief. It cannot free a chassis resting on a ridge with the blade already clear. Look for `G14-auto easing` and `G14-auto pinned` in the local log.
+
+**Offline results.** Both archives passed `python3 verify.py`. A synthetic five-second hard cut with the same assumed 110 kN available pull in both cases reduced time below 0.05 m/s from 4.68–4.70 s to 0.87–0.92 s at 30, 60 and 120 Hz. The blade rose 10.6–11.0 cm and returned to grade. This isolates the new lift logic. It does not simulate tyres, engine shifting or soil particles. With the circle turned 48°, the two locked ends lifted within 1 mm of one another in the simulated pinned test. Tests also cover interrupted force, repeated stalls, ordinary grading, manual takeover and float.
+
+**Live checks pending.** Compare a raised-blade crest crossing and reverse start with a manual cut, then repeat under AUTO with the circle square and angled. Check steering under power, gear hunting, sustained rollback, excessive lift and whether the blade returns smoothly. Capture a dump while stuck if the grader still hangs up. The scraper keeps its existing bowl-specific relief and the same v18 archive.
+
 ## G14 v5 Mac compatibility
 
 **Evidence.** The Mac log recorded the v3 delivery on Valley and a back-on-its-wheels event 667 ticks later. There was no matching physics dump to identify the first impulse. Removing stacked pivots, extra roll compliance and overlapping shapes is a plausible fix. The game can filter contacts between linked bodies, so the overlaps alone do not prove the cause.

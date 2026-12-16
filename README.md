@@ -16,20 +16,24 @@ python3 build.py
 python3 verify.py
 ```
 
-The verification command rebuilds the releases, unpacks each ZIP into a temporary directory, checks the models and configuration, and runs offline controller simulations. Set `LUA` to a specific interpreter if needed. The [earlier Flower Hill test](docs/engineering.md#flower-hill-drive-on-mac) covered PS14 driving, grade control, loading and discharge. G14 v4 still needs a fresh spawn and drive in Dirt Town.
+The verification command rebuilds the releases, unpacks each ZIP into a temporary directory, checks the models and configuration, and runs offline controller simulations. Set `LUA` to a specific interpreter if needed. The [earlier Flower Hill test](docs/engineering.md#flower-hill-drive-on-mac) covered PS14 driving, grade control, loading and discharge. G14 v6 needs a live traction and blade recovery check.
 
 ## What to install
 
 | ZIP in `dist/` | Contents |
 | --- | --- |
-| Prairie-Line-G14-v5-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
+| Prairie-Line-G14-v6-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
 | Prairie-PS14-v18-Mac | Scraper with [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
 
 Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
 
-### G14 v5
+### G14 v6
 
-This build keeps the simplified drawbar and frame from v4 and corrects two Mac loading issues. Spawn stability still needs a live check. Test a **new G14** on level ground in a spare save before loading a site with a v3 grader. Let it settle without touching the controls, then start the engine and check steering and blade lift. [Spawn checks and limitations](docs/engineering.md#g14-v5-mac-compatibility)
+The front axle now pulls with the tandems. Lower working gears help the grader get moving and back out. Engine torque, tyre grip, blade rates and top road speed are unchanged.
+
+**Press `/` to hold grade and keep driving forward through a tough patch.** If the blade bogs the machine down, AUTO takes a lighter cut. If the grader stays pinned, it requests a larger lift. With tilt lock on, both blade ends rise together. Once moving, the blade eases back to grade. A high spot may need another pass. Manual lift, bank, individual end controls and float release AUTO. Manual driving gets the traction changes without automatic blade movement.
+
+[Offline tests and limits](docs/engineering.md#g14-v6-traction-and-cut-recovery) cover the new controls. Back up before opening an old v3 grader save because the joint layout changed in v4.
 
 ### PS14 v18
 
