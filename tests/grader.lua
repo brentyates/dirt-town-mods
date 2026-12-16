@@ -259,6 +259,53 @@ for _,delay in ipairs({0,.05,.1}) do
     assert(under<tolerance and above<tolerance and bankMiss<.010)
 end
 
+-- A deep wheel drop puts both tips below the design line. Even when
+-- neither end can reach it, the blade should still match its slope.
+local stopError,notices=0,0
+machine.toast=function(msg)
+    assert(msg:find('grade above reach'))
+    notices=notices+1
+end
+for _,hz in ipairs({30,60,120}) do
+    local dt=1/hz
+    for _,angle in ipairs({-35,6.44,35}) do
+        for _,direction in ipairs({-1,1}) do
+            reset();tick(dt);held,locked=true,true
+            machine.occupied=function()return true end
+            notices=0
+            j.turn,j.elevation=angle,7.55
+            local target=height(0)+.65
+            local requested=height(1)-height(-1)+direction*.265
+            for i=1,3*hz do
+                e=target-height(0)
+                delta=height(1)-height(-1)-requested
+                tick(dt)
+                assert(held and j.elevation>7.45)
+            end
+            assert(notices==1)
+            stopError=math.max(stopError,math.abs(delta))
+            machine.occupied=nil
+            -- Coming back over the crest should restore normal control.
+            for i=1,5*hz do
+                e=.08-height(0)
+                delta=height(1)-height(-1)
+                tick(dt)
+            end
+            assert(held and math.abs(e)+math.abs(delta)/2<.003)
+        end
+    end
+    -- A further roll request at the bank guard must not veto safe lift.
+    reset();tick(dt);held,locked=true,true
+    j.index,j.incline,j.turn,j.elevation=-19.62,-19.62,48.69,4.12
+    e,delta=.083,.204
+    tick(dt)
+    print('G14 bank guard lift and roll',hz,cmd.raise,cmd.roll)
+    assert(cmd.raise>0 and cmd.roll==0 and held)
+end
+print('G14 unreachable height, worst remaining cross error (m)',stopError)
+assert(stopError<.0021)
+machine.occupied,machine.toast=nil,nil
+
 -- When the centre is high but one tip is already low, the first move
 -- must lift that tip. Feed back both world heights at full blade width.
 local worstDip,worstStop,worstSettle=0,0,0

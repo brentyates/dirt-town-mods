@@ -46,13 +46,15 @@ end
 local function handleMaterial(dt, err, gap, v, force, gate, stroke)
     if stroke >= 2.46 then swept, cuttingTime = 0, 0 end
     returning = stroke > .015 and (returning or not hasLoad())
-    -- Finish the return across bumps, hollows and a stationary start.
-    -- It needs no ground estimate. Brake and reverse still take precedence.
-    if returning and v >= 0 then machine.ram("unload"):ask(-1, 1) end
+    -- Always home an empty plate. A loaded partial return can be
+    -- interrupted only by a confirmed, clear hollow while moving.
     if v <= 0 or not gap or math.abs(gap) > 2.5
         or (previousGap and math.abs(gap - previousGap) > .15) then
         pauseMaterial()
-        if returning and v >= 0 then return "retract" end
+        if returning and v >= 0 then
+            machine.ram("unload"):ask(-1, 1)
+            return "retract"
+        end
         return "paused"
     end
     previousGap = gap
@@ -82,10 +84,14 @@ local function handleMaterial(dt, err, gap, v, force, gate, stroke)
 
     local lastFeed = feed
     feed = 0
-    if returning then return "retract" end
-    -- Default to loading. After a short neutral patch finish retracting
-    -- even if the next ridge is too short to get the ram all the way home.
     local blocked = rise > 0 or force >= heavyCut or clearance < -.08
+    if returning then
+        if not ready or lowTime < .12 or blocked or gate < 30 then
+            machine.ram("unload"):ask(-1, 1)
+            return "retract"
+        end
+        returning=false
+    end
     idleTime = ((not low or blocked) and stroke > .015) and idleTime + dt or 0
     if idleTime >= ((high or blocked or cutting) and .25 or 1.25) then
         returning = true
@@ -103,7 +109,7 @@ local function handleMaterial(dt, err, gap, v, force, gate, stroke)
         -- by forward speed and deficit, within the stock ram flow.
         local takeup = stroke < 1.50
         local demand = takeup and 1 or math.min(1, gap*v/(1.25*.39))
-        feed = math.min(demand, lastFeed + 2.5 * dt)
+        feed = math.min(demand, lastFeed + 6 * dt)
         machine.ram("unload"):ask(feed, 1)
         return takeup and "takeup" or "fill"
     end
@@ -132,16 +138,16 @@ local function work(dt, err)
     local force = math.abs(cut)
     local ok, gap = pcall(gapAtKnife, err)
     if not ok then gap = nil end
-    relieve(dt, err, travel, v, force, gap)
+    relieve(dt, err, travel, v, force, gap, previousGap)
     followClimb(dt, err, v)
     local action = handleMaterial(dt, err, gap, v, force, gate, stroke)
 
     traceTime = traceTime - dt
     if traceTime <= 0 and (v > 0 or travel >= .70 or returning) and type(print) == "function" then
         traceTime = 1
-        print(string.format("PS14-auto gap=%s v=%.2f cut=%.0f rise=%.3f err=%.3f gate=%.1f stroke=%.3f feed=%.2f lead=%.3f native=%.3f slope=%s loaded=%s action=%s",
+        print(string.format("PS14-auto gap=%s v=%.2f cut=%.0f rise=%.3f err=%.3f gate=%.1f stroke=%.3f feed=%.2f lead=%.3f native=%.3f slope=%s loaded=%s action=%s biteLift=%.3f",
             gap and string.format("%.3f", gap) or "?", v, cut, rise, err, gate, stroke, feed, lead, nativeError, slope and string.format("%.3f", slope) or "?",
-            tostring(hasLoad()), action))
+            tostring(hasLoad()), action, biteLift))
     end
     return true
 end

@@ -53,13 +53,17 @@ local function start(hz)
   dofile(arg[1])
 end
 
-local function tick()
+local function tick(queue,delay)
   asks={}
   step(dt)
   if s.on then assert(asks.height,'lost grade hold') end
   if asks.unload and asks.unload>0 then
     assert(s.gate>=30 and s.push<2.46 and s.speed>0 and not s.brake)
     assert(s.y-s.ground>=-.08 and math.abs(s.cut)<143500)
+  end
+  if queue then
+    queue[#queue+1]=asks.height
+    asks.height=#queue>delay and table.remove(queue,1) or 0
   end
   s.y=s.y-(asks.height or 0)*.32*dt
   s.angle=s.angle+(asks.height or 0)*6*dt
@@ -85,6 +89,51 @@ end
 local function hollow(hz)
   loaded(hz);s.ground=s.target-.10
   run(.45);assert(asks.unload and asks.unload>0)
+end
+
+-- A high ridge is deeper than one loaded pass can take. Same simplified
+-- dry mass, pull and force per cut depth as cut_load.lua, with a measured
+-- ground surface and an initial edge 30 cm above the selected grade.
+for _,hz in ipairs({30,60,120}) do
+  for _,delay in ipairs({0,hz/10}) do
+    local queue={}
+    start(hz);moving();s.speed=1.6;s.y=7.30;s.ground=7.30;s.gate=37
+    local travel,stopped,swept,deepest=0,0,0,0
+    for i=1,8*hz do
+      local depth=math.max(0,s.ground-s.y)
+      s.cut=1.2*205000*depth/.10
+      local available=math.min(205000,284000/math.max(.01,s.speed))
+      s.speed=math.clamp(s.speed+dt*(available-s.cut-.08*205000)/30800,0,1.6)
+      travel=travel+dt*s.speed
+      swept=swept+dt*s.speed*depth*3
+      if s.speed<.05 then stopped=stopped+dt end
+      deepest=math.max(deepest,depth)
+      tick(queue,delay)
+      assert(s.on and s.push==0)
+    end
+    write('PS14 deep ridge Hz, delay, travel, stalled, swept, depth',hz,delay/hz,travel,stopped,swept,deepest)
+    assert(travel>9 and stopped<.1 and swept>2 and deepest<.12)
+    -- On leaving the ridge the temporary cut limit must disappear.
+    s.ground=7;s.speed=1.2;s.cut=0;run(4)
+    assert(math.abs(s.y-7)<.004 and s.on)
+  end
+end
+
+-- At 3 m/s the plate cannot reach a partial load in a single 5.4 m
+-- hollow. Each intervening ridge must reverse the plate to make room,
+-- then the next hollow should resume the push without waiting for home.
+for _,hz in ipairs({30,60,120}) do
+  loaded(hz);s.speed=3
+  local peak=0
+  for i=1,4 do
+    s.ground=6.86;s.cut=0;run(1.8)
+    peak=math.max(peak,s.push)
+    s.ground=7.08;s.cut=48000;run(.6)
+    assert(asks.unload==-1 and s.push<peak)
+  end
+  write('PS14 four short hollows Hz, peak stroke (m)',hz,peak)
+  assert(peak>1.65 and peak<2.46)
+  run(7);assert(s.push<=.015)
 end
 
 -- The chassis stays on the approach for the first two seconds of a climb.

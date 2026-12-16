@@ -185,6 +185,13 @@ local function followEnds(h,b,c,p,x,err,cross,limit,dt)
     if cross>0 then r=math.max(r,descent)
     elseif cross<0 then l=math.max(l,descent) end
     local centre,diff=(l+r)*.5,(l-r)*.5
+    -- Both tips can hit the upward rate limit in a depression. Their
+    -- clipped speeds then agree even though the blade is still tilted.
+    -- Preserve the bank request through the upper lift stop.
+    if left>0 and right>0 and (l>=.32 or r>=.32) then
+        diff=math.clamp(-3*cross,-.26,.26)
+        centre=math.max(centre,abs(diff))
+    end
     if limit and limit*.25>centre then
         if limit>=0 then
             centre,diff=math.max(limit*.25,l,r),0
@@ -195,7 +202,7 @@ local function followEnds(h,b,c,p,x,err,cross,limit,dt)
     return mix(h,b,c,p,x,centre,diff,true)
 end
 
-local traceTime=0
+local traceTime,aboveReach=0,0
 function step(dt)
     local h,b,c,p=rad(machine.joint("ball.elevation")),rad(machine.joint("ball.incline")),rad(machine.joint("turn")),rad(machine.joint("rake"))
     local s,x = rad(machine.joint("ball.swing")),machine.joint("slide")
@@ -216,6 +223,7 @@ function step(dt)
         forgetGrade()
         resetCut()
         traceTime=0
+        aboveReach=0
     end
     local gradeError,crossError
     if ends then
@@ -259,7 +267,15 @@ function step(dt)
                 -- Keep their lift/roll pair together. Each additional motion
                 -- must clear the machine with all accepted motions included.
                 if (v~=0 or w~=0) and risk(H,B,c,p,x,s)>limit then
-                    v,w,H,B=0,0,h,b
+                    -- At a bank guard, keep raising if lift alone is
+                    -- clear and raises both tips. Keep manual ends paired.
+                    local liftAlone=crossError and v>0 and risk(H,b,c,p,x,s)<=limit
+                    if liftAlone then
+                        local a,_,f=geometry(h,b,c,p,x)
+                        liftAlone=a>abs(f)
+                    end
+                    if not liftAlone then v,H=0,h end
+                    w,B=0,b
                 end
                 if q~=0 and risk(H,B,c,p,x,S)>limit then q,S=0,s end
                 if m~=0 and risk(H,B,c,p,X,S)>limit then m,X=0,x end
@@ -268,9 +284,17 @@ function step(dt)
             end
         end
     end
-    if gradeError and usable(dt) and type(print)=="function" and machine.occupied and machine.occupied() then
+    if gradeError and usable(dt) and machine.occupied and machine.occupied() then
+        if gradeError>.10 and h>rad(7.45) then
+            if aboveReach<.6 and aboveReach+dt>=.6 and type(machine.toast)=="function" then
+                pcall(machine.toast,"G14   Full lift, grade above reach")
+            end
+            aboveReach=aboveReach+dt
+        elseif h<rad(6.5) or gradeError<.03 then
+            aboveReach=0
+        end
         traceTime=traceTime-dt
-        if traceTime<=0 then
+        if traceTime<=0 and type(print)=="function" then
             traceTime=1
             print(string.format("G14-grade centre=%.3f cross=%s elevation=%.2f bank=%.2f turn=%.2f lift=%.2f roll=%.2f relief=%s",
                 gradeError,crossError and string.format("%.3f",crossError) or "manual",

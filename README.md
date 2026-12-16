@@ -16,30 +16,30 @@ python3 build.py
 python3 verify.py
 ```
 
-The verification command rebuilds the releases, unpacks each ZIP into a temporary directory, checks the models and configuration, and runs offline controller simulations. Set `LUA` to a specific interpreter if needed. The [earlier Flower Hill test](docs/engineering.md#flower-hill-drive-on-mac) covered PS14 driving, grade control, loading and discharge. G14 v7 and PS14 v19 still need live grade checks.
+The verification command rebuilds the releases, unpacks each ZIP into a temporary directory, checks the models and configuration, and runs offline controller simulations. Set `LUA` to a specific interpreter if needed. The [earlier Flower Hill test](docs/engineering.md#flower-hill-drive-on-mac) covered PS14 driving, grade control, loading and discharge. G14 v8 and PS14 v20 still need live grade checks.
 
 ## What to install
 
 | ZIP in `dist/` | Contents |
 | --- | --- |
-| Prairie-Line-G14-v7-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
-| Prairie-PS14-v19-Mac | Scraper with [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
+| Prairie-Line-G14-v8-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
+| Prairie-PS14-v20-Mac | Scraper with [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
 
 Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
 
-### G14 v7
+### G14 v8
 
-Use tilt lock with AUTO to follow the selected grade at both ends of the blade. With tilt lock off, AUTO follows the centre and leaves bank to you. If the target looks too low, check the selected grade and offset before cutting.
+Use tilt lock with AUTO to follow the selected grade at both ends of the blade. With tilt lock off, AUTO follows the centre and leaves bank to you. At full lift the blade keeps trying to match the slope. If you see “Full lift, grade above reach”, the blade cannot reach the selected height from that wheel position. Check the grade and offset or approach from higher ground.
 
-Reverse is faster in all six gears. First reverse is geared for 5.9 km/h at rated RPM, up from 4.15, with less pulling force in reverse. Forward gears and all-wheel drive are unchanged.
+First reverse is geared for 5.9 km/h at rated RPM. The grader retains all-wheel drive.
 
 **Press `/` to hold grade and keep driving forward through a tough patch.** If the blade bogs the machine down, AUTO takes a lighter cut. If the grader stays pinned, it requests a larger lift. With tilt lock on, both blade ends rise together. Once moving, the blade eases back to grade. A high spot may need another pass. Manual lift, bank, individual end controls and float release AUTO. Manual driving gets the traction changes without automatic blade movement.
 
-[Offline tests and limits](docs/engineering.md#g14-v7-and-ps14-v19-grade-tracking) cover the new controls. Back up before opening an old v3 grader save because the joint layout changed in v4.
+[Offline tests and limits](docs/engineering.md#g14-v8-and-ps14-v20-on-rough-ground) cover the new controls. Back up before opening an old v3 grader save because the joint layout changed in v4.
 
-### PS14 v19
+### PS14 v20
 
-**Choose your grade, press `/` and drive forward.** [Automatic cut and fill](docs/PS14-loading.md) retracts the ejector first, estimates the stick height at the knife and lifts the bowl if you get stuck. After a moving cut, it can [spread over low spots](docs/PS14-auto-eject.md) at any forward speed. Keep AUTO on between the cut and the fill. Braking or reversing pauses material handling. Manual bowl, apron or ejector input releases AUTO. Version 19 corrects the knife height estimate on side slopes. See the [offline checks](docs/engineering.md#g14-v7-and-ps14-v19-grade-tracking).
+**Choose your grade, press `/` and drive forward.** [Automatic cut and fill](docs/PS14-loading.md) retracts the ejector first, estimates the stick height at the knife and lifts the bowl if you get stuck. After a moving cut, it can [spread over low spots](docs/PS14-auto-eject.md) at any forward speed. Keep AUTO on between the cut and the fill. Braking or reversing pauses material handling. Manual bowl, apron or ejector input releases AUTO. Keep forward power on through high ridges so AUTO can ease the cut before stalling. On closely spaced hollows a loaded scraper can resume a partial push while the plate is still returning. See the [offline checks](docs/engineering.md#g14-v8-and-ps14-v20-on-rough-ground).
 
 The bail starts raised. With default bindings, use **J** to lower the bail and **K** to raise it. Open the [scraper viewer](docs/PS14-Viewer.html) locally and choose **Push-pull** to see the two machines meet. [Pairing and upgrade notes](docs/PS14-push-pull.md) cover the rear catch and chain alternative. Back up before testing a save from an earlier version.
 

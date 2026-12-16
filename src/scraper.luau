@@ -102,23 +102,36 @@ local rise, slow, anchor, recovery = 0, 0, nil, 0
 local rollback, announced = 0, false
 local pinned, contact = 0, 0
 local heavyCut = 143500
+local biteLift = 0
 
 local function resetRelief()
     pinned, contact = 0, 0
+    biteLift = 0
     if rise > 0 then forgetGrade() end
     rise, slow, anchor, recovery, rollback = 0, 0, nil, 0, 0
 end
 
-local function relieve(dt, err, travel, v, force, gap)
+local function relieve(dt, err, travel, v, force, gap, previousGap)
+    biteLift = 0
     -- A pinned knife can unload the drive and rock the chassis through zero.
     rollback = v < -.08 and rollback + dt or 0
     if v <= -.20 or rollback >= .15 or (v < -.08 and travel < .70) then
         resetRelief()
         return
     end
+    local driving = travel >= .70
+    -- When the selected grade is buried under a ridge, take a moving
+    -- cut before resorting to stall relief. Let the knife take more
+    -- in soft material and ease out as load rises or travel slows.
+    if driving and v>=0 and gap and gap>=-2.5 and gap<-.10 and err<0
+        and force>=15000 and gap-err<-.015
+        and previousGap and math.abs(gap-previousGap)<=.15 then
+        local bite=.045+.04*math.clamp(v-.4,0,1.5)
+            +.10*math.clamp(1-force/160000,0,1)
+        biteLift=math.max(0,math.min(-gap-bite,-err+.035))
+    end
     -- A spinning wheel can lose contact and briefly unload the knife.
     -- Require a sustained loss of progress for the larger rescue lift.
-    local driving = travel >= .70
     local clear = gap and gap >= .07 and gap-err > .025 and rise == 0
     contact = force >= 5000 and not clear and .35 or math.max(0, contact-dt)
     -- Once pinned, unloading the knife alone is not recovery. Wait for
@@ -177,6 +190,6 @@ end
 -- Both paths share gradeDemand. Only this machine has an inverted trunnion.
 local rawError, endLift, nativeError
 local easedGrade = {
-    error = function() return rawError + math.max(endLift, rise) + lead end,
+    error = function() return rawError + math.max(endLift, rise, biteLift) + lead end,
     let_go = function() grade:let_go() end
 }

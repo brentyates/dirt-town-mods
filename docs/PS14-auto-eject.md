@@ -1,4 +1,4 @@
-# Prairie Cut PS14 v19 · Automatic spreading
+# Prairie Cut PS14 v20 · Automatic spreading
 
 **Select a grade, press the grade hold key (normally `/`) and drive.** One [AUTO engagement](PS14-loading.md) handles repeated cuts and fills. The apron can start closed. There is no minimum or maximum forward speed for spreading.
 
@@ -13,7 +13,7 @@ Dirt Town exposes no verified bowl volume sensor. AUTO looks for at least 0.45 s
 ## What to expect
 
 - With a load, a hollow at least 7 cm deep for 0.12 seconds requests an open apron. Feed can start at 30° and continues until the deficit falls below 3.5 cm. The knife can be below target while still clear of the dirt.
-- Heavy cutting, a knife more than 8 cm into the ground or active stall relief pauses feed. The plate retracts after a quarter second on high ground or under resistance. A brief neutral patch stops feed but preserves plate position for up to 1.25 seconds.
+- Heavy cutting, a knife more than 8 cm into the ground or active stall relief pauses feed. The plate retracts after a quarter second on high ground or under resistance. With a confirmed load, a second clear hollow can interrupt that return. A full push or fresh engagement still requires the plate to come all the way home. A brief neutral patch stops feed but preserves plate position for up to 1.25 seconds.
 - The first 1.5 m of travel takes up space behind a partial load at up to the stock 0.39 m/s. After that, depth and speed set the flow. At 2.46 m the plate returns home and a new cut is required. The initial travel alone takes about four seconds, plus about 1.7 seconds to reach the feed angle if the apron starts shut. A fast pass can still miss a short hollow.
 - Braking or reversing pauses material handling. At a standstill the plate can retract, but cannot spread. Unreliable terrain, a gap beyond ±2.5 m or a jump over 15 cm between readings suspends spreading. A stable patch qualifies again automatically. Manual bowl, apron or ejector input releases AUTO.
 - A centre reading can miss a rut at one side of the bowl.
@@ -22,7 +22,7 @@ Dirt Town exposes no verified bowl volume sensor. AUTO looks for at least 0.45 s
 
 On [Mac build 27366926](mac-scripting.md), the vertical clearance estimate starts at `bowl:height() + 0.48 * bowl:up().y`. The script uses the estimated grade slope to account for the horizontal separation of the origin and the knife. It adds the corrected centre error to estimate the gap. End protection, stall relief and trunnion lead are excluded. The actual soil slope can differ from the survey. A reading equal to position Y is rejected because it can indicate missing terrain, even at a true elevation of zero.
 
-Search a local run log for `PS14-auto`. Positive `gap` means low ground. Compare `native` with the corrected centre error `err` and learned `slope`. A question mark means the corresponding reading is unavailable. Check `loaded`, `action`, requested `feed` and actual `stroke` together. The trace distinguishes initial travel (`takeup`) from metered flow (`fill`). The temporary stall lift is `rise` and the uphill lead is `lead`, both in metres. Keep logs and saves local.
+Search a local run log for `PS14-auto`. Positive `gap` means low ground. Compare `native` with the corrected centre error `err` and learned `slope`. A question mark means the corresponding reading is unavailable. Check `loaded`, `action`, requested `feed` and actual `stroke` together. The trace distinguishes initial travel (`takeup`) from metered flow (`fill`). The temporary cut limit above grade is `biteLift`. The temporary stall lift is `rise` and the uphill lead is `lead`, both in metres. Keep logs and saves local.
 
 ## Field checks
 
