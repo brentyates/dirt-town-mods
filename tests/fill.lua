@@ -23,6 +23,7 @@ local grade={
   error=function()return s.target-s.y end
 }
 machine={
+  toast=function(msg)events[#events+1]=msg end,
   body=function(n)assert(n=='bowl' or n=='tractor')return body end,
   occupied=function()return s.seat end,running=function()return s.running end,
   forward_speed=function()return s.speed end,
@@ -89,6 +90,46 @@ end
 local function hollow(hz)
   loaded(hz);s.ground=s.target-.10
   run(.45);assert(asks.unload and asks.unload>0)
+end
+
+-- Flower Hill. Protect short interruptions but recover a loaded plate
+-- that was stranded at 2.066 m for the entire out-of-range stretch.
+for _,hz in ipairs({30,60,120}) do
+  hollow(hz);s.push=2.066;s.speed=8.38;s.ground=s.target-3.019
+  run(.5,true);assert(s.push==2.066)
+  run(.4);assert(asks.unload==-1 and s.push<2.066)
+  s.ground=s.target-7.384;run(6);assert(s.push<=.015 and s.on)
+  s.ground=s.target-.20;run(.35);assert(asks.unload>0,'partial load forgotten')
+  hollow(hz);s.push=1;s.fault='missing';run(1);assert(asks.unload==-1)
+  for _,pause in ipairs({'brake','travel','speed','seat','running'}) do
+    hollow(hz);s.push=1;s.ground=3
+    if pause=='brake' then s.brake=true
+    elseif pause=='speed' or pause=='travel' then s[pause]=-1
+    else s[pause]=false end
+    run(2,true)
+  end
+
+  start(hz);moving();s.target=12.514;run(3)
+  assert(math.abs(s.angle+1.86)<.001 and math.abs(asks.height)<.001 and s.on)
+  local warnings=0
+  for _,msg in ipairs(events) do if msg:find('out of reach') then warnings=warnings+1 end end
+  assert(warnings==1 and s.push==0)
+  s.target=7;run(4);assert(math.abs(s.y-7)<.004)
+  start(hz);moving();s.target=4;run(3)
+  assert(math.abs(s.y-6.92)<.001,'dug into a buried target')
+  s.speed=0;s.cut=55000;run(1.2);assert(s.y>7,'failed to rescue a buried knife')
+  start(hz);moving();s.angle=13.04;s.target=6.8;tick();assert(asks.height==0)
+
+  -- Modest resistance alone must not trigger early relief.
+  for _,initial in ipairs({.65,2.56}) do
+    start(hz);moving();s.speed=initial;s.cut=27000;run(.25)
+    s.speed=.65;s.cut=70000;run(.12)
+    assert((asks.height<0)==(initial>1),'missed or spurious momentum relief')
+  end
+  loaded(hz);s.speed=8;run(3);assert(s.gate>=30 and s.push==0)
+  s.ground=6.90;run(.5);assert(s.push>.12)
+  run(1.5);assert(s.push>.70 and s.push<=.78)
+  write('PS14 long pause, reach, early relief and fast hollow',hz,'Hz, stroke (m)',s.push)
 end
 
 -- A high ridge is deeper than one loaded pass can take. Same simplified

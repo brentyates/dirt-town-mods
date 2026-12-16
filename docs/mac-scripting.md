@@ -87,6 +87,23 @@ The [Mac loader interface](https://github.com/follow-your-feet/Dirt-Town-Mod-Loa
 
 On this build the transform copy at `0x1550BC–0x155148` stores the physics pose starting at body row + `0x80`. The origin at `0xC0` corresponds to the authored pivot. The cached script frame at `0x60` subtracts the rotated definition offset. The height binding at `0x16202C` queries the latter position. A body with its pivot 2 m ahead can therefore sample soil close to the implement. The two blade pivots match their cut face centres. The observer uses the physical centre and local X axis with half widths of 1.5 and 2.135 m. Validate these against an actual pose before relying on absolute clearance.
 
+### Prairie Switch
+
+This standalone [Mac loader plugin](../native/quick_switch.cpp) cycles available driver seats on the current site in roster order. While seated, tap **Tab** to go forward, **Shift+Tab** or **Control+Tab** to go back. The second shortcut is useful when Steam reserves Shift+Tab. Get into the first machine normally. Disable `prairie_switch` under **MAC MODS** to turn it off independently of the fleet plugin.
+
+Build with Apple Clang. Set `DIRT_TOWN_MAC_SDK` to an external checkout of [loader v0.11.0](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-/tree/v0.11.0) including its matching ImGui headers. From the repo root, with the game closed, run
+
+```sh
+python3 verify.py
+mkdir -p build
+c++ -std=c++17 -arch arm64 -O2 -Wall -Wextra -Werror -fvisibility=hidden -dynamiclib -undefined dynamic_lookup \
+    -I"$DIRT_TOWN_MAC_SDK/include" -I"$DIRT_TOWN_MAC_SDK/third_party/imgui" \
+    native/quick_switch.cpp -o build/prairie_switch.dylib
+codesign -s - --force build/prairie_switch.dylib
+```
+
+Install at `~/Library/Application Support/Dirt Town/macloader/mods/prairie_switch/prairie_switch.dylib`. Launch through **Dirt Town Mod Loader**. Check `macloader.log` for `Prairie switch ready` and the slot result on each keypress. The plugin checks the executable UUID, slide and three routine signatures before registering callbacks. The UI passes one direction to the next site step and expires the request after 150 ms or when the site or controlled machine changes. The game checks seat eligibility and handles entry. The plugin skips other owners and walkers, leaves tool swapping available on foot and never places machines or writes save files.
+
 ### Fleet plugin on Apple Silicon
 
 The [loader SDK](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-/blob/v0.11.0/include/macloader.h) provides the site callback, terrain lookup and checked callback registration. The extension targets only the arm64 UUID listed above. Compile the local plugin with Apple Clang from the checkout root.
@@ -96,7 +113,7 @@ mkdir -p build
 c++ -std=c++17 -arch arm64 -O2 -Wall -Wextra -Werror -fvisibility=hidden -dynamiclib -undefined dynamic_lookup native/m800_monitor.cpp -o build/prairie_fleet.dylib
 ```
 
-With the game closed, place the library at `~/Library/Application Support/Dirt Town/macloader/mods/prairie_fleet/prairie_fleet.dylib` and install PS14 v23 and G14 v10 in the regular vehicle mods folder. Start the signed **Dirt Town Mod Loader** app to activate it. Launch from Steam for the original controller path. Neither vehicle requires the plugin for basic driving or grade control. The loader and its example code are separate from this repository.
+With the game closed, place the library at `~/Library/Application Support/Dirt Town/macloader/mods/prairie_fleet/prairie_fleet.dylib` and install PS14 v24 and G14 v10 in the regular vehicle mods folder. Start the signed **Dirt Town Mod Loader** app to activate it. Launch from Steam for the original controller path. Neither vehicle requires the plugin for basic driving or grade control. The loader and its example code are separate from this repository.
 
 **Controller bridge.** The loader checks the entry signatures for the named lever reader and the input mixer. A failed reader registration leaves both features off. A failed mixer registration leaves terrain available. The private `pf_` names identify one callback's samples and driver input for the selected Prairie vehicle. Other queries use the game's reader. The script checks a version marker before reading the nine measurements. A failed or nonfinite reading causes the whole grid to be discarded. The fallback uses the [earlier local measurements](engineering.md#ps14-v22-and-g14-v9) and historical samples. Neither method changes stakes. The two logs report `grid=9` or `grid=off`.
 
@@ -106,7 +123,7 @@ With the game closed, place the library at `~/Library/Application Support/Dirt T
 
 The M800 connects `speed.value` to the tracked transmission's `range.share`. The native number keys select nominal limits of 2.7, 5.6 and 7.5 km/h in v2. The player's v1 run confirmed that the tracked package loaded. Keep Speed was on. Actual travel speed by range was not logged in v1.
 
-A native `select` control exposes a share of top speed and a position. The tracked `hydrostatic_drive` accepts a range signal. The PS14 `wheel_drive` and G14 `road_drive` accept throttle and brake signals but have no corresponding range input in this build. Their automatic gear ratios are static. The step API reads throttle and speed and cannot command a drive speed. The available filter mixes throttle and steering into left and right track commands. Connecting the selector directly to throttle would replace the operator’s signed travel input. PS14 v23 and G14 v10 use the game's three-position select and the optional plugin to limit forward pedal demand instead. Keep Speed is a separate game setting and its behaviour needs a field check.
+A native `select` control exposes a share of top speed and a position. The tracked `hydrostatic_drive` accepts a range signal. The PS14 `wheel_drive` and G14 `road_drive` accept throttle and brake signals but have no corresponding range input in this build. Their automatic gear ratios are static. The step API reads throttle and speed and cannot command a drive speed. The available filter mixes throttle and steering into left and right track commands. Connecting the selector directly to throttle would replace the operator’s signed travel input. PS14 v24 and G14 v10 use the game's three-position select and the optional plugin to limit forward pedal demand instead. Keep Speed is a separate game setting and its behaviour needs a field check.
 
 The selector returns 0.10, 0.20 or 1.0. The first two positions target 4 and 8 km/h. Full pull remains available until the last 0.32 m/s below target. The controller tapers the next forward request in 5% steps. Range 3 sends no reduction. The plugin gives the mixer a local copy only when the cap reduces a positive pedal. It checks the machine identity, engine, travel slot and selector, and expires the request after one use or a tick gap. The original pedal is retained for tool relief. This does not shift gears, add power or apply downhill braking.
 

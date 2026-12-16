@@ -123,7 +123,7 @@ def main():
                 test('mulcher.lua',folder/'mulcher.luau')
                 cxx=shutil.which('c++')
                 if cxx:
-                    for name in ('m800_fracture','m800_site'):
+                    for name in ('m800_fracture','m800_site','quick_switch'):
                         probe=Path(temp)/name
                         subprocess.run([cxx,'-std=c++17','-Wall','-Wextra','-pedantic','-O2',
                                         TESTS/(name+'.cpp'),'-o',probe],check=True)
@@ -174,6 +174,19 @@ def main():
                      str(ps['engine'][0]['power']), str(ps['wheel_drive'][0]['rimpull']))
     assert seen == {'sc_prairie', 'sc_g14', 'sc_m800'}
     if sys.platform=='darwin' and os.uname().machine=='arm64' and shutil.which('c++'):
+        sdk=os.environ.get('DIRT_TOWN_MAC_SDK')
+        if sdk:
+            with tempfile.TemporaryDirectory() as temp:
+                flags=['c++','-std=c++17','-O2','-Wall','-Wextra','-Werror',
+                       '-I'+str(Path(sdk)/'include'),'-I'+str(Path(sdk)/'third_party/imgui')]
+                probe=Path(temp)/'switch-check'
+                subprocess.run([*flags,'-DPRAIRIE_SWITCH_SDK',TESTS/'quick_switch.cpp',
+                                '-o',probe],check=True)
+                subprocess.run([probe],check=True)
+                subprocess.run([*flags,'-fvisibility=hidden','-dynamiclib','-undefined','dynamic_lookup',
+                                ROOT/'native/quick_switch.cpp','-o',Path(temp)/'prairie_switch.dylib'],check=True)
+        else:
+            print('Skipping optional Mac switch SDK checks (set DIRT_TOWN_MAC_SDK).')
         pkg=shutil.which('pkg-config')
         if pkg and subprocess.run([pkg,'--exists','lua']).returncode==0:
             flags=shlex.split(subprocess.check_output([pkg,'--cflags','--libs','lua'],text=True))

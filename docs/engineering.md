@@ -24,6 +24,18 @@ From the repository root run `python3 verify.py`. Python 3.11+ and a Lua interpr
 
 The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical references. The v9 scraper used the v8 height controller. Keep the comparison stable as new controllers evolve.
 
+## PS14 v24
+
+**16 December 2026, offline only.** The [v23 Flower Hill session](#ps14-v23-and-g14-v10) exposed a loaded plate stranded at 2.066 m. Repeated invalid readings cleared the normal return timer. The [material controller](../src/fill.luau) now times continuous interruption separately and starts retracting after 0.75 s while retaining evidence of a cut. Brakes, reversing, an empty seat or a stopped engine suspend material motion. A confirmed hollow can interrupt a partial return. The nine-point protocol stays at 23. Only the PS14 controller and manifest changed in the vehicle archives.
+
+**Reach and traction.** The [scraper](../src/scraper.luau) tapers valve demand at both trunnion stops, warns once per sustained excursion and limits a deeply buried target to a shallow cut when ground data is available. With 70% forward input, a loss of at least 0.35 m/s relative to a peak decaying at 1 m/s², below 1.65 m/s with at least 20 kN resistance for 0.08 s, can start relief. A clear hollow suppresses that trigger. Force, pinned-start and drive strain relief stay active. G14 already guards its lift stops and monitors loss of progress. Its mechanics and the shared grade calculations are unchanged.
+
+**Offline results.** At 30, 60 and 120 Hz the [bowl simulation](../tests/fill.lua) held through a brief interruption, returned from 2.066 m through gaps of 3.019–7.384 m and resumed on a 20 cm hollow. A 5.514 m target error gave one warning and stopped lift at the upper limit. A 2.56 to 0.65 m/s slowdown under 70 kN started relief within 0.12 s. Steady 0.65 m/s did not. On the same simulated loaded approach at 8 m/s after 3 s level, the plate travelled 0.733–0.744 m in a 16 m long, 10 cm deep dip versus 0.073–0.078 m in v23. The apron stayed above 30° and feed ramped up sooner. The ram still runs at up to 0.39 m/s and take-up can require 1.5 m. A fast pass may move the plate without delivering any dirt. Check actual retained load, spillage, false warnings, short dips and final surface height in game.
+
+## Prairie Switch on Mac
+
+**Offline only.** The [standalone plugin](mac-scripting.md#prairie-switch) uses the eligibility check and seat request from the installed arm64 game's vehicle cycle. It shares build identification with the fleet plugin. The [tests](../tests/quick_switch.cpp) cover both directions, wraparound, invalid seats, stale requests, player changes, menu focus and the on-foot exception. The external SDK check uses simulated callbacks and a synthetic roster. The installed loader exported all required symbols. Test with parked built-in and custom machines, verify camera and input handoff and check Steam overlay behaviour. The game and loader stayed closed.
+
 ## PS14 v23 and G14 v10
 
 **16 December 2026.** The [optional Mac fleet plugin](mac-scripting.md#fleet-plugin-on-apple-silicon) connects the nine soil samples to both controllers and caps forward throttle in the first two positions of the native speed selector. The third position preserves normal travel. Use the loader app to activate these features. Vehicle IDs, models, joint order, drive ratings, reverse gears, hydraulic limits and manual controls are unchanged. One selector, one controller and the manifest changed per package. The locally installed M800 remains v4 with observation only in the plugin.

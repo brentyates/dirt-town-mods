@@ -2,6 +2,8 @@
 local active, previousGap = false, nil
 local highTime, lowTime, levelTime, feed = 0, 0, 0, 0
 local traceTime = 0
+local interrupted, outside, warned = 0, 0, false
+local currentGap, fastHaul
 -- The game exposes no retained volume. Confirm a moving cut, then
 -- keep that evidence until a complete push or manual takeover.
 local swept, cuttingTime, returning, idleTime = 0, 0, true, 0
@@ -12,7 +14,7 @@ local function hasLoad()
 end
 
 local function pauseMaterial()
-    idleTime = 0
+    idleTime, interrupted = 0, 0
     highTime, lowTime, levelTime, feed, previousGap = 0, 0, 0, 0, nil
 end
 
@@ -25,6 +27,7 @@ local function resetPass()
     resetRoad()
     swept, cuttingTime, returning = 0, 0, true
     active, announced, traceTime = false, false, 0
+    outside, warned, fastHaul = 0, false, false
 end
 
 local function gapAtKnife(err)
@@ -48,18 +51,22 @@ end
 local function handleMaterial(dt, err, gap, v, force, gate, stroke, roadInfo)
     if stroke >= 2.46 then swept, cuttingTime = 0, 0 end
     returning = stroke > .015 and (returning or not hasLoad())
-    -- Always home an empty plate. A loaded partial return can be
-    -- interrupted only by a confirmed, clear hollow while moving.
-    if v <= 0 or not gap or math.abs(gap) > 2.5
-        or (previousGap and math.abs(gap - previousGap) > .15) then
-        pauseMaterial()
-        if returning and v >= 0 then
+    -- A brief jump must not reverse a loaded push. On a prolonged
+    -- interruption make room for the next cut without declaring it empty.
+    local distant = gap and math.abs(gap)>2.5
+    local jump = gap and previousGap and math.abs(gap-previousGap)>.15
+    if v<=0 or not gap or distant or jump then
+        highTime, lowTime, levelTime, feed, idleTime = 0,0,0,0,0
+        previousGap = jump and not distant and gap or nil
+        interrupted = v>=0 and interrupted+dt or 0
+        if stroke>.015 and interrupted>=.75 then returning=true end
+        if returning and v>=0 then
             machine.ram("unload"):ask(-1, 1)
             return "retract"
         end
-        return "paused"
+        return distant and "far" or "paused"
     end
-    previousGap = gap
+    previousGap, interrupted = gap, 0
     local high = gap <= -.045
     local low = gap >= (feed > 0 and .035 or .07)
     local clearance = gap - err
@@ -83,13 +90,20 @@ local function handleMaterial(dt, err, gap, v, force, gate, stroke, roadInfo)
     local shoulder=roadInfo and (roadInfo.left>0 or roadInfo.right>0)
     local confirmed=roadInfo and not roadInfo.inferred and roadInfo.ahead and roadInfo.ahead>.07
         and roadInfo.distance<=v*.85 and not shoulder
-    local delay=confirmed and .065 or .12
+    -- Keep confirmation within about 32 cm at speed when the front
+    -- row also sees a hollow. No preview alone can move the plate.
+    local fast=math.clamp((v-2.3)/3,0,1)
+    fastHaul=v>=3 or (fastHaul and v>2.6)
+    local delay=confirmed and math.clamp(.32/v,.04,.065) or (.12-.035*fast)
     -- The apron is slow. Leave it open across short neutral patches.
-    -- A long level stretch closes it for hauling. No lever requests on pause.
+    -- At travel speed, keep enough opening for a quick return to filling.
     if not ready or cutting or upcoming or highTime >= .12 or lowTime >= delay then
         if gate < 36 then machine.ram("open"):ask(1, 1) end
-    elseif levelTime >= 1.25 and gate > 1 then
-        machine.ram("open"):ask(-1, 1)
+    elseif levelTime >= 1.25 then
+        if fastHaul then
+            if gate<31 then machine.ram("open"):ask(1,1)
+            elseif gate>33 then machine.ram("open"):ask(-1,1) end
+        elseif gate>1 then machine.ram("open"):ask(-1,1) end
     end
 
     local lastFeed = feed
@@ -131,14 +145,14 @@ local function handleMaterial(dt, err, gap, v, force, gate, stroke, roadInfo)
         end
         if shoulder then deficit=deficit*.60 end
         local demand = takeup and 1 or math.min(1, deficit*v/(1.25*.39))
-        feed = math.min(demand, lastFeed + 6 * dt)
+        feed = math.min(demand, lastFeed + (6+6*fast)*dt)
         machine.ram("unload"):ask(feed, 1)
         return takeup and "takeup" or "fill"
     end
     return "hold"
 end
 
-local function work(dt, err)
+local function work(dt, err, angle)
     if not number(dt) or dt <= 0 or dt > .12 or not machine.occupied() or not machine.running() then
         return false
     end
@@ -166,17 +180,30 @@ local function work(dt, err)
     local ok, gap = pcall(gapAtKnife, err)
     if not ok then gap = nil end
     if roadInfo and roadInfo.grid then gap=roadInfo.grid.gap end
+    currentGap=gap
+    local stop = angle and ((angle<=-1.80 and err>.15) or (angle>=12.98 and err<-.15))
+    if stop or math.abs(err)>.85 or (gap and math.abs(gap)>2.5) then
+        outside=outside+dt
+        if outside>=.75 and not warned then
+            notice("PS14   Grade out of reach, check target")
+            warned=true
+        end
+    else
+        outside=0
+        if math.abs(err)<.10 and gap and math.abs(gap)<2 then warned=false end
+    end
     relieve(dt, err, travel, v, force, gap, previousGap, roadInfo)
-    followClimb(dt, err, v)
+    followClimb(dt, err, v, angle)
     local action = handleMaterial(dt, err, gap, v, force, gate, stroke, roadInfo)
 
     traceTime = traceTime - dt
     if traceTime <= 0 and (v > 0 or travel >= .70 or returning) and type(print) == "function" then
         traceTime = 1
-        print(string.format("PS14-auto gap=%s v=%.2f cut=%.0f rise=%.3f err=%.3f gate=%.1f stroke=%.3f feed=%.2f lead=%.3f native=%.3f slope=%s loaded=%s action=%s biteLift=%.3f ahead=%s strain=%s grid=%s",
-            gap and string.format("%.3f", gap) or "?", v, cut, rise, err, gate, stroke, feed, lead, nativeError, slope and string.format("%.3f", slope) or "?",
-            tostring(hasLoad()), action, biteLift, roadInfo and roadInfo.ahead and string.format("%.3f",roadInfo.ahead) or "?",
-            tostring(roadInfo and roadInfo.strain or false),roadInfo and roadInfo.grid and "9" or "off"))
+        local function fmt(value) return value and string.format("%.3f",value) or "?" end
+        print(string.format("PS14-auto grid=%s action=%s loaded=%s v=%.2f gap=%s err=%.3f cut=%.0f rise=%.3f gate=%.1f stroke=%.3f feed=%.2f loss=%d strain=%d native=%.3f slope=%s ahead=%s",
+            roadInfo and roadInfo.grid and "9" or "off", action,tostring(hasLoad()),v,fmt(gap),err,cut,rise,
+            gate,stroke,feed,losing and 1 or 0,roadInfo and roadInfo.strain and 1 or 0,
+            nativeError,fmt(slope),fmt(roadInfo and roadInfo.ahead)))
     end
     return true
 end
@@ -199,7 +226,10 @@ function step(dt)
         endLift = 0
     end
     -- A failed optional sensor or a brake pauses work, leaving grade usable.
-    local valid, status = pcall(work, dt, err)
+    currentGap=nil
+    local read,angle=pcall(machine.joint,"trunnion")
+    if not read or not number(angle) then angle=nil end
+    local valid, status = pcall(work, dt, err, angle)
     if valid and status == "manual" then
         resetPass()
         grade:let_go()
@@ -207,11 +237,17 @@ function step(dt)
     end
     if not valid or not status then resetRoad() end
     if not valid or not status or status=="pause" then
+        outside=0
         pauseMaterial()
         resetRelief()
         resetClimb()
     end
     rawError = err
     local effort = gradeDemand(easedGrade, false, dt, 10)
-    if effort then lift:ask(-effort, 1) end
+    if effort then
+        if number(dt) and dt>0 and dt<=.12 then
+            effort=limitTrunnion(effort,angle,err,currentGap,dt)
+        end
+        lift:ask(-effort, 1)
+    end
 end

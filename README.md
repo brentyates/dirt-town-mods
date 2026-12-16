@@ -19,7 +19,7 @@ python3 verify.py
 
 With a C++17 compiler available as `c++`, verification also tests the [offline M800 fracture prototype](docs/mac-scripting.md#offline-prototype). The optional Mac fleet plugin supplies nine terrain samples and a forward throttle limiter to both wheeled vehicles. It is excluded from the vehicle ZIPs.
 
-The verification command rebuilds the releases, unpacks each ZIP into a temporary directory, checks the models and configuration, and runs offline controller simulations. Set `LUA` to a specific interpreter if needed. The [earlier Flower Hill test](docs/engineering.md#flower-hill-drive-on-mac) covered PS14 driving, grade control, loading and discharge. G14 v10 and PS14 v23 still need live grade checks.
+The verification command rebuilds the releases, unpacks each ZIP into a temporary directory, checks the models and configuration, and runs offline controller simulations. Set `LUA` to a specific interpreter if needed. The [earlier Flower Hill test](docs/engineering.md#flower-hill-drive-on-mac) covered PS14 driving, grade control, loading and discharge. G14 v10 and PS14 v24 still need live grade checks.
 
 ## What to install
 
@@ -27,7 +27,7 @@ The verification command rebuilds the releases, unpacks each ZIP into a temporar
 | --- | --- |
 | Prairie-Breaker-M800-v4-Mac | Tracked forestry mulcher with a 2.3 m drum, push frame, automatic head height and three speed ranges |
 | Prairie-Line-G14-v10-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
-| Prairie-PS14-v23-Mac | Scraper with [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
+| Prairie-PS14-v24-Mac | Scraper with [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
 
 Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
 
@@ -38,6 +38,10 @@ Use [Dirt Town Mod Loader for Mac 0.11.0](https://github.com/follow-your-feet/Di
 Press **1** for a 4 km/h crawl, **2** for 8 km/h work or **3** for unrestricted travel. A range toast indicates the controller found the plugin. Keep driving with your normal keys. These are forward throttle limits. Use the brake on descents. Reverse and steering remain manual. The range works independently of AUTO.
 
 Choose a grade and press **/** for automatic tool control. The plugin samples soil under each tip and the centre, plus a metre ahead and behind each point. The scraper looks for a broad hollow. The grader can ease one end before it hits a ridge when tilt lock is engaged. See [offline tests and outstanding checks](docs/engineering.md#ps14-v23-and-g14-v10).
+
+### Optional Mac vehicle switching
+
+[Prairie Switch](docs/mac-scripting.md#prairie-switch) runs through **Dirt Town Mod Loader**. While seated, press **Tab** for the next available machine or **Shift+Tab** for the previous one. **Control+Tab** also goes back. On foot, Tab still works with the tool belt. The plugin has passed offline checks and awaits a live drive.
 
 ### Prairie Breaker M800 v4
 
@@ -59,11 +63,11 @@ First reverse is geared for 5.9 km/h at rated RPM. The grader retains all-wheel 
 
 [Offline tests and limits](docs/engineering.md#ps14-v22-and-g14-v9) cover the new controls. Back up before opening an old v3 grader save because the joint layout changed in v4.
 
-### PS14 v23
+### PS14 v24
 
 First gear now reaches about 5 km/h at rated RPM. The automatic transmission keeps the previous five gears above it. Both axles are powered. The lower gear and tyre changes also apply in manual mode.
 
-**Choose your grade, press `/` and drive forward.** [Automatic cut and fill](docs/PS14-loading.md) retracts the ejector first, estimates the stick height at the knife and lifts the bowl if you get stuck. After a moving cut, it can [spread over low spots](docs/PS14-auto-eject.md) at any forward speed. Keep AUTO on between the cut and the fill. Braking or reversing pauses material handling. Manual bowl, apron or ejector input releases AUTO. Keep forward power on through high ridges so AUTO can ease the cut before stalling. On closely spaced hollows a loaded scraper can resume a partial push while the plate is still returning. See the [offline checks](docs/engineering.md#ps14-v22-and-g14-v9).
+**Choose your grade, press `/` and drive forward.** [Automatic cut and fill](docs/PS14-loading.md) retracts the ejector first, estimates the stick height at the knife and lifts the bowl if you get stuck. After a moving cut, it can [spread over low spots](docs/PS14-auto-eject.md) at any forward speed. Keep AUTO on between the cut and the fill. Braking or reversing pauses material handling. Manual bowl, apron or ejector input releases AUTO. Keep forward power on through high ridges so AUTO can ease the cut before stalling. On closely spaced hollows a loaded scraper can resume a partial push while the plate is still returning. After a prolonged loss of usable terrain readings the plate retracts while AUTO remembers the cut. See the [v24 offline checks](docs/engineering.md#ps14-v24).
 
 AUTO can prepare the apron ahead of a hollow. A confirmed low spot at the knife and evidence of a moving cut are still required to feed. See the [shared terrain and relief tests](docs/engineering.md#ps14-v22-and-g14-v9).
 

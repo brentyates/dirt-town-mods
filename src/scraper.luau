@@ -101,6 +101,7 @@ end
 local rise, slow, anchor, recovery = 0, 0, nil, 0
 local rollback, announced = 0, false
 local pinned, contact = 0, 0
+local recentSpeed, fading, losing = 0, 0, false
 -- Start easing before a stall. Keep the ejector's independent cut
 -- interlock unchanged so a lighter bite doesn't also change spreading.
 local easeForce, pinnedDelay = 112750, .35
@@ -108,6 +109,7 @@ local biteLift, approach = 0, 0
 
 local function resetRelief()
     pinned, contact = 0, 0
+    recentSpeed, fading, losing = 0, 0, false
     biteLift, approach = 0, 0
     if rise > 0 then forgetGrade() end
     rise, slow, anchor, recovery, rollback = 0, 0, nil, 0, 0
@@ -148,8 +150,16 @@ local function relieve(dt, err, travel, v, force, gap, previousGap, roadInfo)
     -- ground speed or release of forward power, within the lift limit.
     pinned = driving and v < .25 and (contact > 0 or pinned >= pinnedDelay) and pinned+dt or 0
     slow = driving and force > easeForce and v < 1.10 and slow+dt or 0
+    -- A loaded knife can stop travel before the drive load climbs.
+    -- Track a decaying speed peak only under sustained forward demand.
+    recentSpeed = driving and math.max(v, recentSpeed-dt) or 0
+    local collapsing = driving and not clear and (not gap or gap<.07 or gap<err-.025)
+        and v>=0 and v<1.65
+        and recentSpeed-v>=.35 and force>=20000
+    fading = collapsing and fading+dt or 0
+    losing = fading>=.08
     local stuck = pinned >= pinnedDelay
-    if slow >= .12 or stuck or (roadInfo and roadInfo.strain and not clear) then
+    if slow >= .12 or stuck or losing or (roadInfo and roadInfo.strain and not clear) then
         if not anchor then
             anchor = math.clamp(-err, 0, .55)
             rise = math.max(rise, anchor)
@@ -180,10 +190,9 @@ local function resetClimb()
     lastAngle, lastError, climb, lead = nil, nil, 0, 0
 end
 
-local function followClimb(dt, err, v)
+local function followClimb(dt, err, v, angle)
     if v <= 0 or rise > 0 then resetClimb() return end
-    local ok, angle = pcall(machine.joint, "trunnion")
-    if not ok or not number(angle) then resetClimb() return end
+    if not angle then resetClimb() return end
     if lastAngle then
         local change = err - lastError - (angle - lastAngle) * (.32 / 6)
         -- Reject stick changes, large jolts and implausible joint motion.
@@ -205,3 +214,22 @@ local easedGrade = {
     error = function() return rawError + math.max(endLift, rise, biteLift, approach) + lead end,
     let_go = function() grade:let_go() end
 }
+
+-- Stop requesting flow into a hard stop. A deeply buried road can
+-- still be approached in shallow cuts, even without a usable drive load.
+local function limitTrunnion(effort, angle, err, gap, dt)
+    if gap and err < -.85 and effort < 0 then
+        local clearance = gap-err
+        local extra = math.max(0, rise-(anchor or 0))
+        -- Apply the rescue lift above the shallow cut on a buried road.
+        local target = -clearance-.08
+        effort = math.max(effort, math.clamp(10*(target+extra),-1,1))
+    end
+    if angle then
+        -- At most one remaining step of travel, in either direction.
+        local span = 6*math.max(.06,dt)
+        return math.clamp(effort, math.min(0,(angle-13.04)/span),
+                                 math.max(0,(angle+1.86)/span))
+    end
+    return effort
+end
