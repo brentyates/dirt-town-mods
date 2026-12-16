@@ -18,6 +18,26 @@ The scraper sets the bowl origin and the cut face reference to [0, 0.48, 0]. The
 
 **Load.** In the local simulation path, pump and drive loads are each clamped to 0–1. Overall load is their maximum. A pump at 95% and drive at 30% therefore give the same overall reading as the reverse. Use the separate channels. The cut force is a machine-level scalar and can include a pinned tool. Its units, sign, idle noise and timing still need calibration. Valley readings showed cutting force over hollows. The [v21 controller](PS14-loading.md) pauses feed at an absolute reading of 143,500. It uses resistance, time and distance near the ground to infer a cut. No native sensor confirms discharge. Stall relief uses forward input, speed and absolute cut force. A buried knife can unload the drive. Its thresholds are provisional.
 
+## M800 wood contact and fracture
+
+Static observations from the installed arm64 executable on December 16, Steam build `27366926`, UUID `D2C66119-9835-3851-8EDE-4BCA9354C1C6`. The routine names below describe their observed roles. The addresses are relative to the image base for this build only. No private function was called during this investigation.
+
+**Machine script.** The v3 `body:touching()` path selects a single surface, with branches for a terrain material or rock. I found no tree or wood classification on that path. `body:contacts()` filters by body and builds a list with up to 256 rows. The contact collector at `0xA698D8` emits `against = "tree"` for kinds 3 and 4 and `"wood"` for kind 1. The Luau binding at `0x2CDD00` includes fields such as `body`, `at`, `normal`, `force` and `against`. The optional `machine` and `other_body` strings describe machine contacts. No stable log identifier or fracture operation appears in this interface. A wood label alone cannot establish that a particular stem is eligible to split.
+
+**Simulation sequence.** Standing trees have a separate felling and crown loss sequence. The log pass groups loads by physics body, resolves that body against the current wood records and checks eligibility. It compares force to the local bearing limit and accumulates damage over time. At low speed a pinch can contribute. The game projects the load point onto the stem axis and clamps it to the current piece. Its two outcomes are whole-piece removal for a short log and a cut extending up to 0.75 m either side of the hit for a longer one. The latter can produce new pieces and retire a record. No chip output was established.
+
+| Image offset | Observed role and inputs |
+| --- | --- |
+| `0xB84E18` | The site simulation calls the wood load pass, then clears the per-machine load lists. |
+| `0xBEBBD4` | Wood load pass with the current site. Repeating it would process unrelated contacts too. |
+| `0x93F570` | Determine the current stem limits from the wood record and species. |
+| `0xBECDC4` | Split helper. The caller passes site and live record index in x0 and x1, then the clipped lower and upper stem coordinates in s0 and s1 as floats. |
+| `0xBECC60` | Retire a whole piece by site and current index. The split helper also calls this after handling remnants. |
+
+**Native integration still needs live validation.** The [Apple Silicon loader](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-) lists the matching build. Its [public interface](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-/blob/main/include/macloader.h) exposes a controlled machine and a [post-step callback](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-/blob/main/src/site.c). It has no wood API. That callback runs after the load lists above were cleared. The separate body-pair records used for contact reporting may still exist. Their lifetime and freshness at that point need a read-only check.
+
+For a native trial, first confirm a single-player simulation, the controlled M800, powered drum motion, exact drum body ID and opposite body ID in the same tick. Match the latter to one eligible log. Verify the point in the log's local frame against the engine's own result before attempting a cut. Skip standing trees, protected trees, ambiguous IDs, stale pairs and records already changed by the game. Re-resolve after every split. Never choose the closest tree or retain a vector index across steps. The current vehicle has no loader dependency.
+
 ## Speed ranges
 
 The M800 connects `speed.value` to the tracked transmission's `range.share`. The native number keys select nominal limits of 2.7, 5.6 and 7.5 km/h in v2. The player's v1 run confirmed that the tracked package loaded. Keep Speed was on. Actual travel speed by range was not logged in v1.

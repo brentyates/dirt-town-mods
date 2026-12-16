@@ -9,6 +9,7 @@ local clearance = .045
 local direction, previous, rpm, blocked, startAngle = 1, nil, 0, 0, nil
 local bog, recovery, floorAngle, trace = 0, 0, nil, 0
 local pressing = 0
+local treeSteps, woodSteps, peakForce, firstHit = 0, 0, 0, true
 local clamp, abs = math.clamp, math.abs
 local function valid(n)
     return type(n)=="number" and n==n and abs(n)<1000000
@@ -34,17 +35,29 @@ local function driveDrum(dt,angle)
     elseif angle<=-132 then direction=1
     elseif jam then direction=-direction end
     local reversed=direction~=old
+    -- A pinned shaft can show a high instantaneous rate as it shakes.
+    -- Require net travel beyond the +/-2 degree vibration test as well.
+    local advancing=not reversed and direction>0 and rate>90 and angle-startAngle>4
     if reversed or blocked>=.30 then blocked,startAngle=0,angle end
     motor:ask(direction,1)
-    return jam,reversed,rate
+    return jam,reversed,advancing
 end
 
--- On the down-going stroke, allow a short, shallow push only when the
--- drum reports timber. Unrecognized contacts keep ordinary clearance.
-local timber={wood=true,log=true,trunk=true,tree=true,["felled tree"]=true,["felled wood"]=true}
-local function woodContact()
-    local kind=drum:touching()
-    return timber[kind]==true
+-- One tooth can hit wood while another bears on the ground. Count each
+-- kind once per step. Never infer a hit from material, proximity or a jam.
+local function drumContact()
+    local rows=drum:contacts()
+    if type(rows)~="table" then return end
+    local tree,wood,peak=false,false,0
+    for _,hit in ipairs(rows) do
+        if type(hit)=="table" and hit.body=="drum" and not hit.machine
+            and (hit.against=="tree" or hit.against=="wood") then
+            if hit.against=="tree" then tree=true else wood=true end
+            local f=hit.force
+            if type(f)=="number" and f>peak and f<math.huge then peak=f end
+        end
+    end
+    return tree,wood,peak
 end
 
 -- A body height is only useful at the head. Some builds return the
@@ -63,6 +76,7 @@ local function resetCut()
     bog,recovery,floorAngle,trace=0,0,nil,0
     direction,previous,rpm,blocked,startAngle=1,nil,0,0,nil
     pressing=0
+    treeSteps,woodSteps,peakForce,firstHit=0,0,0,true
     motor:ask(0,1)
 end
 
@@ -95,7 +109,7 @@ function step(dt)
         return
     end
 
-    local jam,reversed,rate=driveDrum(dt,actual)
+    local jam,reversed,advancing=driveDrum(dt,actual)
     if reversed then pressing=0 end
     local ok,gap=pcall(measure)
     if not ok or not valid(gap) then gap=nil end
@@ -121,16 +135,20 @@ function step(dt)
         if recovery==0 then floorAngle=floorAngle-5*dt end
         if floorAngle<=angle-2 then floorAngle=nil end
     end
+    local read,tree,wood,force=pcall(drumContact)
+    local availableRows=read and tree~=nil
+    if not availableRows then tree,wood,force=false,false,0 end
+    if tree then treeSteps=treeSteps+1 end
+    if wood then woodSteps=woodSteps+1 end
+    peakForce=math.max(peakForce,force)
+    local timber=tree or wood
     local press=false
-    if not floorAngle and direction>0 and rate>90 and pressing<.18
+    if not floorAngle and advancing and pressing<.18
         and valid(v) and v>=-.05 and request==0 and clearance<=.046
-        and (gap or nominal)>.025 and not machine.braking() then
-        local found,wood=pcall(woodContact)
-        if found and wood then
-            pressing=pressing+dt
-            request=-.12
-            press=true
-        end
+        and (gap or nominal)>.025 and not machine.braking() and timber then
+        pressing=pressing+dt
+        request=-.12
+        press=true
     end
     if floorAngle then request=math.max(request,clamp((floorAngle-angle)*.75,-1,1)) end
     if (angle>=29.9 and request>0) or (angle<=-7.4 and request<0) then request=0 end
@@ -138,10 +156,13 @@ function step(dt)
     -- pin height instead of floating it into the lower stop.
     lift:ask(request,1)
     trace=trace-dt
-    if trace<=0 or reversed or (press and pressing==dt) then
+    if trace<=0 or reversed or (press and pressing==dt) or (firstHit and timber) then
         trace=1
-        print(string.format("M800 shaft=%.1f direction=%d measured_rpm=%.1f kmh=%.2f boom=%.2f gap=%s lift=%.2f jam=%s relief=%s press=%s",
+        if timber then firstHit=false end
+        print(string.format("M800 shaft=%.1f direction=%d measured_rpm=%.1f kmh=%.2f boom=%.2f gap=%s lift=%.2f jam=%s relief=%s press=%s sensor=%s tree_steps=%d wood_steps=%d peak_force=%.0f",
             actual,direction,rpm,valid(v) and v*3.6 or 0,angle,gap and string.format("%.3f",gap) or "nominal",
-            request,tostring(jam),tostring(floorAngle~=nil),tostring(press)))
+            request,tostring(jam),tostring(floorAngle~=nil),tostring(press),
+            availableRows and "rows" or "unavailable",treeSteps,woodSteps,peakForce))
+        treeSteps,woodSteps,peakForce=0,0,0
     end
 end

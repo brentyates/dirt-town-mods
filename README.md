@@ -23,19 +23,19 @@ The verification command rebuilds the releases, unpacks each ZIP into a temporar
 
 | ZIP in `dist/` | Contents |
 | --- | --- |
-| Prairie-Breaker-M800-v3-Mac | Tracked forestry mulcher with a 2.3 m drum, push frame, automatic head height and three speed ranges |
+| Prairie-Breaker-M800-v4-Mac | Tracked forestry mulcher with a 2.3 m drum, push frame, automatic head height and three speed ranges |
 | Prairie-Line-G14-v8-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
 | Prairie-PS14-v21-Mac | Scraper with [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
 
 Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
 
-### Prairie Breaker M800 v3
+### Prairie Breaker M800 v4
 
 Start in **1** for a heavy cut. Press **/** once to start the reversing drum and lower the head to working height. Drive with the arrow keys and brake with Space. Use **2** for lighter clearing and **3** for travel. The nominal speeds are 2.7, 5.6 and 7.5 km/h.
 
 Use **,** to lower the clearance and **.** to raise it in 2.5 cm steps. It starts at 4.5 cm. The drum sweeps back and forth under hydraulic power. At the default height it can press briefly on recognized timber. If it jams, the head can lift and reverse the stroke even while stationary. **W** raises the head manually and **S** lowers it. Either key releases AUTO and stops the drum drive. For travel, switch the drum off and lift the head.
 
-The push frame and drum rely on Dirt Town's tree and log physics. Wood may need several passes or remain on the ground. [Flower Hill findings and offline tests](docs/engineering.md#m800-v3-forestry-mulcher) cover the hydraulic drive. The new drive still needs an in-game trial.
+The push frame and drum rely on Dirt Town's tree and log physics. Wood may need several passes or remain on the ground. V4 checks individual drum contacts for tree and wood before applying pressure. It cannot order a log to split. See the [Flower Hill findings and offline tests](docs/engineering.md#m800-v4-forestry-mulcher) and [Mac fracture investigation](docs/mac-scripting.md#m800-wood-contact-and-fracture).
 
 ### G14 v8
 

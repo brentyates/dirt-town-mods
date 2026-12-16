@@ -1,18 +1,20 @@
 -- Rate-limited boom and inertial shaft. A pinned shaft cannot follow
--- commands. The harness does not simulate fracture or timber contact.
+-- commands. Synthetic contacts only exercise the sensor.
 math.clamp=function(v,a,b)return math.min(b,math.max(a,v))end
 local write=print
 local s,dt,drive,ask,events
 local inertia=1890*(.374^2+.374^2)/3
 local accel=math.deg(48000/inertia)
 print=function(msg)
+    s.trace=msg
     s.measured=assert(tonumber(msg:match('measured_rpm=([%d.-]+)')))
     if msg:find('jam=true') then s.jams=s.jams+1 end
 end
 local carrier={position=function()return {x=0,y=8,z=0}end}
-local drum={touching=function()
-    if s.touch=='failed' then error('no contact query') end
-    return s.touch
+local drum={contacts=function()
+    s.reads=s.reads+1
+    if s.missing then error('no contact list') end
+    return s.rows
 end}
 local function centre()
     local a=math.rad(s.angle)
@@ -46,7 +48,7 @@ machine={
 local function reset(hz)
     dt,events=1/hz,{}
     s={angle=0,rotor=0,v=1,travel=1,seat=true,running=true,load=.3,soil=0,
-       velocity=0,reversals=0,jams=0,last=0}
+       velocity=0,reversals=0,jams=0,last=0,reads=0}
     dofile(arg[1])
 end
 local function run(t)
@@ -69,7 +71,7 @@ local function run(t)
 end
 for _,hz in ipairs({30,60,120}) do
     reset(hz)
-    run(2);assert(drive==0 and s.angle==0)
+    run(2);assert(drive==0 and s.angle==0 and s.reads==0)
     s.mulch=1
     run(4)
     assert(s.reversals>=4 and s.jams==0 and math.abs(centre()-.495)<.013)
@@ -96,8 +98,13 @@ for _,hz in ipairs({30,60,120}) do
         reset(hz)
         s.v,s.travel,s.angle,s.mulch,s.badOrigin=0,0,-4.2,1,true
         s.pinned=0;s.shake=shake
-        run(.23);assert(ask==0 and drive==1 and s.jams==0)
+        s.rows={{body="drum",against="wood",force=40000}}
+        for i=1,math.floor(.23*hz+.5) do
+            run(dt);assert(ask==0 and drive==1 and s.jams==0)
+        end
         run(.22);assert(ask>0 and drive==-1 and s.jams==1)
+        assert(s.trace:find("jam=true relief=true press=false sensor=rows"))
+        s.rows={}
         run(.55);assert(s.reversals>=2 and centre()>.64)
         s.pinned=nil
         local count=s.reversals
@@ -108,20 +115,43 @@ for _,hz in ipairs({30,60,120}) do
     run(4);assert(s.angle<=24.1)
     s.lift=1;run(dt);assert(ask==1 and drive==0 and s.mulch==0)
     -- At working height the extra push is short and specific to timber.
-    for _,touch in ipairs({'rock','soil','failed','felled wood'}) do
+    for _,touch in ipairs({'rock','soil','failed','tree','wood'}) do
         reset(hz)
-        s.angle=-4.6;s.mulch=1;s.touch=touch
+        s.angle=-4.6;s.mulch=1;s.missing=touch=='failed'
+        s.rows={{body='drum',against=touch,force=5000}}
+        local timber=touch=='tree' or touch=='wood'
         local seconds=0
         for i=1,hz do
             run(dt)
             if ask<0 then
-                assert(drive>0 and ask==-.12 and touch=='felled wood')
+                assert(drive>0 and ask==-.12 and timber)
                 seconds=seconds+dt
             end
             assert(centre()>.475)
         end
-        assert(seconds<=.18+dt and (seconds>0)==(touch=='felled wood'))
+        assert(seconds<=.18+dt and (seconds>0)==timber)
+        if s.missing then assert(s.trace:find('sensor=unavailable')) end
     end
+    -- Reject ambiguous contacts and retain brief, simultaneous hits.
+    reset(hz)
+    s.angle,s.mulch,s.rows=-4.6,1,{}
+    run(.10);assert(ask==0)
+    s.rows={{body='head',against='tree'},{body='carrier',against='wood'},
+        {body='drum',against='ground',material='wood',force=95000},
+        {body='drum',against='wood',machine='other'},false,{}}
+    run(.10);assert(ask==0)
+    s.brake=true
+    s.rows[#s.rows+1]={body='drum',against='wood',force=5400}
+    s.rows[#s.rows+1]={body='drum',against='wood',force=6800}
+    s.rows[#s.rows+1]={body='drum',against='tree',force=0/0}
+    run(dt)
+    assert(ask==0 and s.trace:find('press=false sensor=rows tree_steps=1 wood_steps=1 peak_force=6800'))
+    s.brake=false;run(dt);assert(ask==-.12)
+    s.rows={};run(dt);assert(ask==0,'stale wood pressure')
+    local reads=s.reads
+    s.lift=1;run(dt);assert(s.reads==reads and ask==1 and drive==0)
+    s.lift,s.mulch=0,1;run(dt)
+    assert(s.trace:find('tree_steps=0 wood_steps=0 peak_force=0'))
     for _,fault in ipairs({'zero','failed','badOrigin'}) do
         reset(hz);s.mulch=1;s[fault]=true;run(2)
         assert(math.abs(centre()-.495)<.013)

@@ -24,7 +24,7 @@ From the repository root run `python3 verify.py`. Python 3.11+ and a Lua interpr
 
 The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical references. The v9 scraper used the v8 height controller. Keep the comparison stable as new controllers evolve.
 
-## M800 v3 forestry mulcher
+## M800 v4 forestry mulcher
 
 The original model follows the [Prinoth Raptor 800 and Grizzly M900m data sheet](https://www.prinoth-vegetationmanagement.com/04_vegetation-management/products/raptor/raptor%20800/Update2026/RAPTOR800_Datenblatt_EN_web.pdf). The carrier and head total 26 t, including the 5,250 kg head. The engine is rated at 470 kW. The hydrostatic drive has three ranges up to 7.5 km/h on 600 mm shoes. The 900 mm drum carries 52 visible teeth over a 2.3 m working width. The push frame, hood and curtain move together with the head.
 
@@ -32,7 +32,7 @@ The original model follows the [Prinoth Raptor 800 and Grizzly M900m data sheet]
 
 **V3 hydraulic drive.** The existing shaft now has one powered X axis on the engine pump. Its single saved angular state and body order are retained. A continuous turn is unproven in the Mac mod API. The controller instead sweeps between ±132 degrees with travel stops at ±170. Peak request is 330 degrees/s and the relief torque is 48 kN m. At that speed and torque the nominal demand is 276 kW of the 470 kW engine rating. The four full-width collision bars now cover only the core. Each of the 52 staggered teeth has its own contact box on the same rigid body. Native wood physics still determines all fractures. No script removes timber or creates wood chips.
 
-**Downward contact.** At working height the hoist can request 12% downward valve travel for up to 0.18 s per down-going stroke while the rotor advances above 90 degrees/s. This requires a recognized wood contact, estimated clearance above 25 mm, a low clearance setting, no braking and no relief. A missing or unfamiliar contact label skips this request. The Mac contact labels for timber have yet to be confirmed. A valve request does not establish a particular force. Look for `press=true` in the trace. Offline tests used simulated timber, rock, soil and missing contact signals.
+**Downward contact.** At working height the hoist can request 12% downward valve travel for up to 0.18 s per down-going stroke while the rotor advances above 90 degrees/s. With a simulated wood contact, a pinned rotor shaking by ±2 degrees could exceed that speed and briefly request pressure. V4 also requires more than four degrees of net downward progress in the current motion window. This requires a recognized wood contact, estimated clearance above 25 mm, a low clearance setting, no braking and no relief. A missing or unfamiliar contact label skips this request. A valve request does not establish a particular force. Look for `press=true` in the trace. Offline tests used simulated timber, rock, soil and missing contact signals.
 
 **Release.** Less than 45 degrees/s of net shaft progress during a 0.30 s window requests a reverse stroke and six degrees of head lift, including at zero throttle. The lift target is capped at 24 degrees. Sustained forward demand against a high drive load can also raise the head. Either manual lift direction, engine shutdown or leaving the seat stops the drive.
 
@@ -48,7 +48,11 @@ The head follows local ground clearance independently of the G14 and PS14 grade 
 
 The track mixer takes positive steering for a right turn. The keyboard order is now `Right / Left` like the stock tracked controls on this Mac. The three range shares are 36%, 75% and 100%, up from 24%, 55% and 100%. Rated power, top speed, traction and lift rate are unchanged. See [wheeled drive limits](mac-scripting.md#speed-ranges).
 
-**V3 in-game check pending.** Confirm loading and reload of the existing M800. Watch for regular reversals with the head clear. Compare shaft angles and signed rpm on successive strokes. Against an isolated trunk, check whether the drum fractures the wood or pushes it, whether a jam unloads and whether the head returns to working height. Confirm frame rate with all tooth contacts active.
+**Flower Hill, v3, December 16.** The player reloaded the M800. The shaft reached +55 and −55 rpm. One recorded jam triggered a lift and reversal, followed by restored motion and a return to working height. All 18 samples showed nominal clearance and none showed a pressure pulse. A pine shed its crown, leaving a 1,715 kg log. After the last M800 sample the game reported pine log breaks at 84 and 68 kN. Neither message identifies the tool or the log. These events cannot establish that the drum cut that pine.
+
+**V4 drum contacts.** The [Mac contact and fracture investigation](mac-scripting.md#m800-wood-contact-and-fracture) explains why the v3 surface query could miss timber. Each engaged step now checks the returned drum contacts, including simultaneous ground and wood. The first timber hit per engagement triggers a trace even if pressure is blocked. `tree_steps` and `wood_steps` count steps with each label since the previous trace. Several teeth on one piece count once per step. `peak_force` is the largest individual raw timber reading in that interval. The game's fracture calculation combines loads over time. `sensor` and `press` describe the current step. An unavailable query disables the extra push. Power, lift limits, jam response, bindings and geometry are unchanged.
+
+**V4 offline and pending checks.** At 30, 60 and 120 Hz the packaged controller handled mixed contacts, a brief hit while braking, release on loss of contact, other machines, head-only contact, missing queries and manual takeover. Neither grading controller uses the M800 surface query. In-game testing is pending. Compare a frame-only nudge, drum contact on a standing tree, then a pass over an isolated fallen log. Check the two counters separately from `press` and the game's break messages. Check frame rate and sensor availability under load. No direct engine call is enabled.
 
 ## PS14 v21 loading gear and earlier relief
 
