@@ -12,7 +12,8 @@ Address machines[]={10,0,20,30,40,50,60};
 int32_t owners[]={0,0,0,1,0,0,0};
 Address seat=10;
 int entries=0;
-bool pressed=true, menu=false;
+ImGuiKey pressed=ImGuiKey_RightBracket;
+bool both=false, menu=false;
 ImGuiIO input;
 }
 extern "C" {
@@ -26,7 +27,10 @@ int ml_is_walker(Address m) { return m==20; }
 }
 namespace ImGui {
 void MemFree(void* p) { assert(!p); }
-bool IsKeyPressed(ImGuiKey k,bool repeat) { assert(k==ImGuiKey_Tab && !repeat);return pressed; }
+bool IsKeyPressed(ImGuiKey k,bool repeat) {
+    assert((k==ImGuiKey_LeftBracket || k==ImGuiKey_RightBracket) && !repeat);
+    return both || pressed==k;
+}
 ImGuiIO& GetIO() { return input; }
 bool IsAnyItemActive() { return false; }
 bool IsPopupOpen(const char*,ImGuiPopupFlags) { return menu; }
@@ -50,20 +54,26 @@ void callbacks() {
     frame();step(site);step(site);
     assert(seat==50 && entries==1);
     step(site);
-    input.KeyShift=true;
+    pressed=ImGuiKey_LeftBracket;
     frame();step(site);assert(seat==10);
     step(site);
-    input.KeyShift=false;input.ConfigMacOSXBehaviors=true;input.KeySuper=true;
+    input.ConfigMacOSXBehaviors=true;
     frame();step(site);assert(seat==60);
     step(site);
-    input.KeySuper=false;
+    pressed=ImGuiKey_RightBracket;
     frame();step(site);assert(seat==10 && entries==4);
     step(site);
     for (auto flag : {&input.WantTextInput,&input.KeyCtrl,&input.WantCaptureKeyboard,
-                      &input.AppFocusLost,&input.KeyAlt,&menu}) {
+                      &input.AppFocusLost,&input.KeyAlt,&input.KeyShift,&input.KeySuper,&both,&menu}) {
         *flag=true;frame();step(site);*flag=false;
     }
-    pressed=false;frame();step(site);pressed=true;
+    for (auto key : {ImGuiKey_None,ImGuiKey_Tab}) {
+        pressed=key;frame();step(site);
+        input.KeyShift=true;frame();step(site);input.KeyShift=false;
+        input.KeySuper=true;frame();step(site);input.KeySuper=false;
+    }
+    assert(entries==4 && seat==10);
+    pressed=ImGuiKey_RightBracket;
     frame();ml_mod_switched(0);ml_mod_switched(1);step(site);
     frame();seat=50;step(site);
     seat=20;step(site);frame();step(site);

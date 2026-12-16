@@ -89,7 +89,7 @@ On this build the transform copy at `0x1550BC–0x155148` stores the physics pos
 
 ### Prairie Switch
 
-This standalone [Mac loader plugin](../native/quick_switch.cpp) cycles available driver seats on the current site in roster order. While seated, tap **Tab** to go forward, **Shift+Tab** or **Control+Tab** to go back. The second shortcut is useful when Steam reserves Shift+Tab. Get into the first machine normally. Disable `prairie_switch` under **MAC MODS** to turn it off independently of the fleet plugin.
+This standalone [Mac loader plugin](../native/quick_switch.cpp) cycles available driver seats on the current site in roster order. While seated, tap `[` for the previous vehicle or `]` for the next one. The plugin ignores modified keys, simultaneous bracket presses and Tab. Get into the first machine normally. Disable `prairie_switch` under **MAC MODS** to turn it off independently of the fleet plugin.
 
 Build with Apple Clang. Set `DIRT_TOWN_MAC_SDK` to an external checkout of [loader v0.11.0](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-/tree/v0.11.0) including its matching ImGui headers. From the repo root, with the game closed, run
 
@@ -103,6 +103,8 @@ codesign -s - --force build/prairie_switch.dylib
 ```
 
 Install at `~/Library/Application Support/Dirt Town/macloader/mods/prairie_switch/prairie_switch.dylib`. Launch through **Dirt Town Mod Loader**. Check `macloader.log` for `Prairie switch ready` and the slot result on each keypress. The plugin checks the executable UUID, slide and three routine signatures before registering callbacks. The UI passes one direction to the next site step and expires the request after 150 ms or when the site or controlled machine changes. The game checks seat eligibility and handles entry. The plugin skips other owners and walkers, leaves tool swapping available on foot and never places machines or writes save files.
+
+**December 16 binding change.** The initial plugin logged two successful seat changes in play, but Tab conflicts with a built-in control. The replacement uses the two unmodified bracket keys. Offline callback tests cover both directions, Tab, modified keys, simultaneous presses, focus, menus and seat changes. Confirm the bracket keys in play after restarting the loader. The plugin does not alter player bindings.
 
 ### Fleet plugin on Apple Silicon
 

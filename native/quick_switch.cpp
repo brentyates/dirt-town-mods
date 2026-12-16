@@ -23,20 +23,19 @@ double now() {
 }
 
 void frame() {
-    if (!ImGui::IsKeyPressed(ImGuiKey_Tab,false)) return;
+    const bool previous=ImGui::IsKeyPressed(ImGuiKey_LeftBracket,false);
+    const bool next=ImGui::IsKeyPressed(ImGuiKey_RightBracket,false);
+    if (previous==next) return;
     const auto& io=ImGui::GetIO();
-    // Steam may reserve Shift+Tab. Accept physical Control as well.
-    const bool control=io.ConfigMacOSXBehaviors ? io.KeySuper : io.KeyCtrl;
-    const bool command=io.ConfigMacOSXBehaviors ? io.KeyCtrl : io.KeySuper;
     if (io.AppFocusLost || io.WantTextInput || io.WantCaptureKeyboard ||
-        io.KeyAlt || command || ImGui::IsAnyItemActive() ||
+        io.KeyShift || io.KeyCtrl || io.KeySuper || io.KeyAlt || ImGui::IsAnyItemActive() ||
         ImGui::IsPopupOpen(nullptr,ImGuiPopupFlags_AnyPopup)) return;
     for (const char* name : {"start screen","esc menu","##macmods","settings"}) {
         auto* w=ImGui::FindWindowByName(name);
         if (w && w->Active) return;
     }
     std::lock_guard<std::mutex> guard(lock);
-    pending.key(io.KeyShift || control ? -1 : 1,now());
+    pending.key(previous ? -1 : 1,now());
 }
 
 template<class T> T read(Address at) {
@@ -52,7 +51,6 @@ void step(Address site) {
         std::lock_guard<std::mutex> guard(lock);
         dir=pending.step(site,current,now());
     }
-    // On foot, the game reserves Tab for tools and grade stick groups.
     if (!dir || ml_is_walker(current)) return;
     size_t count=0;
     auto* roster=ml_machines(site,&count);
@@ -96,7 +94,7 @@ ML_MOD_START(const char*) {
     request=reinterpret_cast<Request>(slide+0x1008cd440);
     ml_on_site_step(step);
     ml_on_frame(frame);
-    ml_log("Prairie switch ready: Tab next, Shift+Tab or Control+Tab previous");
+    ml_log("Prairie switch ready: [ previous, ] next");
 }
 ML_MOD_SWITCHED(int) {
     std::lock_guard<std::mutex> guard(lock);
