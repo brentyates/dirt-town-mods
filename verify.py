@@ -43,7 +43,7 @@ def check_mod(base):
         for body in bodies.values():
             if 'cut' in body or body.get('bears'):
                 assert 'solver' not in body, f"{body['name']}: soil tool solver is fixed"
-        for axle in d['axle']:
+        for axle in d.get('axle',[]):
             body = bodies[axle['body']]
             assert 'cut' not in body and not body.get('bears')
         for j in d['joint']:
@@ -58,6 +58,10 @@ def check_mod(base):
                     assert sorted(xyz)==[0,0,1]
                     order.append((1,2,0).index(xyz.index(1)))
                 assert order and order==sorted(set(order)), f"{j['name']}: expected ram axes in Y, Z, X order"
+        if base.name == 'sc_m800':
+            assert (base/d['scripts']['step']).is_file()
+            assert not d.get('grade_hold') and not d.get('axle')
+            continue
         assert len(d['grade_hold'])==1
         hold = d['grade_hold'][0]
         assert hold['body'] in bodies
@@ -86,7 +90,7 @@ def main():
     def test(file,*arguments):
         subprocess.run([lua, TESTS/file, *arguments],check=True)
     vehicles = build()
-    assert len(vehicles) == 2
+    assert len(vehicles) == 3
     seen = set()
     for path in vehicles:
         with tempfile.TemporaryDirectory() as temp, ZipFile(path) as z:
@@ -96,7 +100,10 @@ def main():
             check_mod(folder)
             assert folder.name not in seen, f'Duplicate vehicle package for {folder.name}'
             seen.add(folder.name)
-            if folder.name=='sc_g14':
+            if folder.name=='sc_m800':
+                subprocess.run([sys.executable, TESTS/'mulcher.py', folder],check=True)
+                test('mulcher.lua',folder/'mulcher.luau')
+            elif folder.name=='sc_g14':
                 subprocess.run([sys.executable, TESTS/'grader_spawn.py', folder],check=True)
                 controller = folder/'grader.luau'
                 test('both.lua','G14',TESTS/'baseline/g14_v2.luau',controller)
@@ -120,8 +127,8 @@ def main():
                 test('knife.lua', controller, boxes)
                 test('cut_load.lua', controller, str(sum(b['mass'] for b in ps['body'])),
                      str(ps['engine'][0]['power']), str(ps['wheel_drive'][0]['rimpull']))
-    assert seen == {'sc_prairie', 'sc_g14'}
-    print('Both vehicle archives passed offline checks.')
+    assert seen == {'sc_prairie', 'sc_g14', 'sc_m800'}
+    print('All three vehicle archives passed offline checks.')
 
 
 if __name__=='__main__':

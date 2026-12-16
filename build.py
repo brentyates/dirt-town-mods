@@ -1,4 +1,4 @@
-"""Package the grader and scraper for Dirt Town. Python 3.11+."""
+"""Package the grader, scraper and forestry mulcher for Dirt Town. Python 3.11+."""
 from pathlib import Path
 import tomllib
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
@@ -23,6 +23,11 @@ def package(name, contents):
 def vehicle(folder):
     base = SRC / folder
     version = tomllib.loads((base / 'mod.toml').read_text())['version']
+    if folder == 'sc_m800':
+        files = {f.name: f.read_bytes() for f in base.iterdir()
+                 if f.suffix in {'.toml','.mesh','.jpg','.luau'}}
+        return package(f'Prairie-Breaker-M800-v{version}-Mac',
+                       {folder + '/' + k:v for k,v in files.items()})
     source = (SRC / 'grade_core.luau').read_text() + '\n'
     if folder == 'sc_g14':
         stem = f'Prairie-Line-G14-v{version}'
@@ -39,7 +44,7 @@ def vehicle(folder):
 
 
 def build():
-    return [vehicle('sc_g14'), vehicle('sc_prairie')]
+    return [vehicle('sc_g14'), vehicle('sc_prairie'), vehicle('sc_m800')]
 
 
 if __name__ == '__main__':

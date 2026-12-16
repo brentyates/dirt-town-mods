@@ -1,6 +1,6 @@
-# Prairie Cut PS14 and Prairie Line G14
+# Prairie fleet
 
-Review every new technique or defect for **both** machines. Put shared grade-control logic in `src/grade_core.luau`. The build inserts the same source into each standalone vehicle. There is no shared runtime dependency. Both can operate independently.
+Review every grading technique or defect for both the Prairie Cut PS14 and Prairie Line G14. Put shared grade-control logic in `src/grade_core.luau`. The build inserts the same source into each standalone vehicle. There is no shared runtime dependency. Both can operate independently.
 
 ## Review checklist
 
@@ -23,6 +23,18 @@ Apply these conventions to the G14, PS14 and future implements. Keep personal bi
 From the repository root run `python3 verify.py`. Python 3.11+ and a Lua interpreter are sufficient for routine tests. The script also checks DIGM headers, rig references, axle ownership and the grade edge. The original cloud workspace ran additional mesh and mod checks using external tools. These tools are excluded from this repository. The game remains the final check for compatibility.
 
 The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical references. The v9 scraper used the v8 height controller. Keep the comparison stable as new controllers evolve.
+
+## M800 v1 forestry mulcher
+
+The original model follows the [Prinoth Raptor 800 and Grizzly M900m data sheet](https://www.prinoth-vegetationmanagement.com/04_vegetation-management/products/raptor/raptor%20800/Update2026/RAPTOR800_Datenblatt_EN_web.pdf). The carrier and head total 26 t, including the 5,250 kg head. The engine is rated at 470 kW. The hydrostatic drive has three ranges up to 7.5 km/h on 600 mm shoes. The 900 mm drum carries 52 visible teeth over a 2.3 m working width. The push frame, hood and curtain move together with the head.
+
+Four rotating collision bars approximate the swept teeth. The commanded shaft speed is capped at 160 rpm and 24 degrees per simulation step to limit contact jumps. A compliant coupling lets the drum lag under load. Sustained forward demand at low speed with high load or shaft twist requests lift. The drum slows as twist increases. These are simulation choices. Previous Mac logs showed native pine and log breakage under contact forces of roughly 31 to 100 kN, but those observations do not establish a break threshold for this machine. There is no scripted wood removal or chip production.
+
+The head follows local ground clearance independently of the G14 and PS14 grade controller. It has no soil blade and never uses grade sticks. If the head reading is unavailable or appears to come from the carrier, the controller estimates clearance from boom angle on level tracks. At low settings it lowers to near ground and floats on the skids. Raised settings retain the estimate. Manual lift and leaving the seat disengage AUTO.
+
+**Offline verification.** The packaged geometry checks covered 151 lift positions, at least 18 mm of drum guard clearance, two pinned cylinders, 88 track shoes and 18 rollers. Simulated controller tests at 30, 60 and 120 Hz covered shaft commands, overload relief, manual release and fallback. Peak error on the synthetic terrain trace stayed below 24 mm. The simulation cannot validate the Mac terrain API, traction or wood contact.
+
+**First game test pending.** Check purchase and reload, steering, all three speed keys, shoe motion, lift direction, shaft rotation and manual takeover. On an expendable site try an isolated pine in first range, then a fallen log and a slope. Check the M800 log for twist, clearance source and relief when pinned. Record whether stems break, fall intact or snag, and whether the head recovers without digging into the terrain.
 
 ## G14 v8 and PS14 v20 on rough ground
 

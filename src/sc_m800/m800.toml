@@ -1,0 +1,251 @@
+name = "Prairie Breaker M800 - forestry mulcher"
+[scripts]
+step = "mulcher.luau"
+
+# +X left, +Y up, +Z forward. The static machine frame is at ground level.
+[[body]]
+name = "carrier"
+part = "carrier"
+mass = 20750
+center_of_mass = [0, 1.21, -0.60]
+inertia_box = [1.20, 1.05, 2.28]
+solver = { velocity_steps = 40, position_steps = 8 }
+hull = true
+shape = [
+ { box = [0.665,0.355,1.923], at = [0,0.895,-0.53] },
+ { box = [0.946,0.54,1.27], at = [0,1.77,-1.40] },
+ { box = [0.796,0.86,0.78], at = [0,2.19,0.67] },
+ { box = [0.282,0.32,1.82], at = [1,0.58,0] },
+ { box = [0.282,0.32,1.82], at = [-1,0.58,0] }
+]
+
+# The complete head weighs 5250 kg. The frame carries the high push rail,
+# skid shoes and counter edge. No soil blade is registered on this machine.
+[[body]]
+name = "head"
+part = "head"
+origin = [0,0.64,3.32]
+mass = 3360
+center_of_mass = [0,1.03,3.045]
+inertia_box = [1.34,0.74,0.84]
+solver = { velocity_steps = 40, position_steps = 8 }
+shape = [
+ { box = [1.305,0.103,0.415], at = [0,1.238,3.255] },
+ { box = [1.168,0.346,0.083], at = [0,0.781,2.717] },
+ { box = [0.091,0.43,0.485], at = [1.269,0.711,3.28] },
+ { box = [0.091,0.43,0.485], at = [-1.269,0.711,3.28] },
+ { box = [0.117,0.062,0.507], at = [1.285,0.241,3.27] },
+ { box = [0.117,0.062,0.507], at = [-1.285,0.241,3.27] },
+ { box = [1.135,0.088,0.091], at = [0,2.019,4.055] },
+ { box = [0.069,0.53,0.074], at = [1.044,1.646,3.716], rot_deg = [42,0,0] },
+ { box = [0.069,0.53,0.074], at = [-1.044,1.646,3.716], rot_deg = [42,0,0] }
+]
+
+# Four overlapping diametral bars approximate the rotor and tooth envelope.
+# There are no independent tooth bodies to trap sticks between constraints.
+[[body]]
+name = "drum"
+part = "drum"
+origin = [0,0.64,3.32]
+mass = 1890
+center_of_mass = [0,0.64,3.32]
+inertia_box = [1.15,0.374,0.374]
+friction = 0.85
+solver = { velocity_steps = 40, position_steps = 8 }
+shape = [
+ { box = [1.15,0.437,0.104], at = [0,0.64,3.32] },
+ { box = [1.15,0.437,0.104], at = [0,0.64,3.32], rot_deg = [45,0,0] },
+ { box = [1.15,0.104,0.437], at = [0,0.64,3.32] },
+ { box = [1.15,0.437,0.104], at = [0,0.64,3.32], rot_deg = [-45,0,0] }
+]
+
+[[joint]]
+name = "boom"
+kind = "hinge"
+parent = "carrier"
+child = "head"
+at = [0,1.20,1.48]
+axis = [-1,0,0]
+min_deg = -7.5
+max_deg = 30
+
+# The set axis carries shaft phase. The second axis allows the driven
+# drum to lag under torque. No hinge is driven through its travel stop.
+[[joint]]
+name = "shaft"
+kind = "gimbal"
+parent = "head"
+child = "drum"
+at = [0,0.64,3.32]
+axes = [
+ { name = "drive", axis = [1,0,0], set = true, reads = "boom", rod = "set" },
+ { name = "flex", axis = [1,0,0], min_deg = -35, max_deg = 35 }
+]
+
+[[seat]]
+name = "station"
+body = "carrier"
+eye = [0,2.66,0.75]
+fov_deg = 86
+chase_focus = { body = "carrier", at = [0,0,0.7], up = 1.22 }
+chase_distance_scale = 1.12
+
+[[engine]]
+name = "diesel"
+seat = "station"
+power = 470000
+idle_rpm = 720
+rated_rpm = 1900
+start_s = 1.65
+
+[[control]]
+name = "travel"
+kind = "axis"
+label = "Travel"
+ends = ["reverse","forward"]
+key = "Up / Down"
+pad = "-LS y"
+
+[[control]]
+name = "steering"
+kind = "axis"
+label = "Steer tracks"
+ends = ["right","left"]
+key = "Left / Right"
+pad = "-LS x"
+
+[[control]]
+name = "brake"
+kind = "hold"
+label = "Brake"
+key = "Space"
+pad = "B"
+
+[[control]]
+name = "speed"
+kind = "select"
+positions = [0.24,0.55,1.0]
+start = 1
+
+[[control]]
+name = "mulch"
+kind = "toggle"
+label = "Drum and automatic height"
+key = "/"
+pad = "X"
+
+[[control]]
+name = "lift"
+kind = "axis"
+label = "Manual head height"
+ends = ["lower","raise"]
+key = "W / S"
+pad = "-RS y"
+
+[[control]]
+name = "higher"
+kind = "press"
+label = "Raise working height"
+key = "."
+
+[[control]]
+name = "lower"
+kind = "press"
+label = "Lower working height"
+key = ","
+
+[[filter]]
+name = "mixer"
+throttle = "travel.value"
+steer = "steering.value"
+
+[[track_pair]]
+name = "belts"
+x = 1.0
+axle_y = 0.50
+stations = 7
+spacing = 0.52
+radius = 0.50
+width = 0.60
+rolling_resistance = 0.04
+
+[[hydrostatic_drive]]
+name = "transmission"
+engine = "diesel"
+tracks = "belts"
+left = "mixer.left"
+right = "mixer.right"
+brake = "brake.value"
+range = { share = "speed.value" }
+top_speed = 2.08333
+rimpull = 212000
+stroke_s = 0.62
+brake_rise_s = 0.17
+pivot_speed = 0.56
+turn_speed = 0.68
+
+[[pump]]
+name = "pump"
+engine = "diesel"
+
+[[ram]]
+name = "hoist"
+joint = "boom"
+pump = "pump"
+ask = "lift.value"
+rate_deg = 15
+relief = 255000
+# Support most of the head's 86 kN m static moment in skid float.
+float_carry = 66000
+float_damping = 108000
+
+# Closed coupling. The shaft drive, rather than the lift lever, turns it.
+[[ram]]
+name = "coupling"
+joint = "shaft.flex"
+rate_deg = 1.0
+relief = 22500
+
+[[recovery]]
+body = "carrier"
+side = "rear"
+at = [0,0.82,-2.69]
+
+[[lamp]]
+part = "carrier"
+at = [-0.695,3.069,1.543]
+aim = [-0.08,-0.42,1]
+
+[[lamp]]
+part = "carrier"
+at = [0.695,3.069,1.543]
+aim = [0.08,-0.42,1]
+
+[[lamp]]
+part = "carrier"
+kind = "tail"
+at = [0.745,1.39,-2.721]
+
+[[lamp]]
+part = "carrier"
+kind = "tail"
+at = [-0.745,1.39,-2.721]
+
+[warning_light]
+part = "carrier"
+at = [0.61,3.322,0.09]
+
+[[engine_voice]]
+name = "sound"
+engine = "diesel"
+gain = 0.23
+cylinders = 6
+pipe_m = 1.7
+muffler_m = 0.86
+stack_m = 1.4
+turbo = 0.76
+
+[model]
+file = "breaker.mesh"
+rig = "track_rig.toml"
+frames = [{body = "carrier", at = [0,0,0]}, {body = "head", at = [0,0.64,3.32]}, {body = "drum", at = [0,0.64,3.32]}]
