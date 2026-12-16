@@ -17,6 +17,8 @@ python3 build.py
 python3 verify.py
 ```
 
+With a C++17 compiler available as `c++`, verification also tests the [offline M800 fracture prototype](docs/mac-scripting.md#offline-prototype). It is excluded from the vehicle ZIP.
+
 The verification command rebuilds the releases, unpacks each ZIP into a temporary directory, checks the models and configuration, and runs offline controller simulations. Set `LUA` to a specific interpreter if needed. The [earlier Flower Hill test](docs/engineering.md#flower-hill-drive-on-mac) covered PS14 driving, grade control, loading and discharge. G14 v8 and PS14 v21 still need live grade checks.
 
 ## What to install

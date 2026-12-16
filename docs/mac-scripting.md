@@ -24,7 +24,7 @@ Static observations from the installed arm64 executable on December 16, Steam bu
 
 **Machine script.** The v3 `body:touching()` path selects a single surface, with branches for a terrain material or rock. I found no tree or wood classification on that path. `body:contacts()` filters by body and builds a list with up to 256 rows. The contact collector at `0xA698D8` emits `against = "tree"` for kinds 3 and 4 and `"wood"` for kind 1. The Luau binding at `0x2CDD00` includes fields such as `body`, `at`, `normal`, `force` and `against`. The optional `machine` and `other_body` strings describe machine contacts. No stable log identifier or fracture operation appears in this interface. A wood label alone cannot establish that a particular stem is eligible to split.
 
-**Simulation sequence.** Standing trees have a separate felling and crown loss sequence. The log pass groups loads by physics body, resolves that body against the current wood records and checks eligibility. It compares force to the local bearing limit and accumulates damage over time. At low speed a pinch can contribute. The game projects the load point onto the stem axis and clamps it to the current piece. Its two outcomes are whole-piece removal for a short log and a cut extending up to 0.75 m either side of the hit for a longer one. The latter can produce new pieces and retire a record. No chip output was established.
+**Simulation sequence.** Standing trees have a separate felling and crown loss sequence. The log pass groups loads by physics body, resolves that body against the current wood records and checks eligibility. It compares force to the local bearing limit and accumulates damage over time. At low speed a pinch can contribute. The game projects the load point onto the stem axis and clamps it to the current piece. Its two outcomes are whole-piece removal for a short log and a cut extending up to 0.75 m either side of the hit for a longer one. The latter can produce new pieces and retire a record. The removal path can also enqueue native splinters. Their appearance and lifetime still need observation.
 
 | Image offset | Observed role and inputs |
 | --- | --- |
@@ -34,9 +34,34 @@ Static observations from the installed arm64 executable on December 16, Steam bu
 | `0xBECDC4` | Split helper. The caller passes site and live record index in x0 and x1, then the clipped lower and upper stem coordinates in s0 and s1 as floats. |
 | `0xBECC60` | Retire a whole piece by site and current index. The split helper also calls this after handling remnants. |
 
-**Native integration still needs live validation.** The [Apple Silicon loader](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-) lists the matching build. Its [public interface](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-/blob/main/include/macloader.h) exposes a controlled machine and a [post-step callback](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-/blob/main/src/site.c). It has no wood API. That callback runs after the load lists above were cleared. The separate body-pair records used for contact reporting may still exist. Their lifetime and freshness at that point need a read-only check.
+### Callback timing on this build
 
-For a native trial, first confirm a single-player simulation, the controlled M800, powered drum motion, exact drum body ID and opposite body ID in the same tick. Match the latter to one eligible log. Verify the point in the log's local frame against the engine's own result before attempting a cut. Skip standing trees, protected trees, ambiguous IDs, stale pairs and records already changed by the game. Re-resolve after every split. Never choose the closest tree or retain a vector index across steps. The current vehicle has no loader dependency.
+The [Apple Silicon loader](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-) lists the matching build. Its [public interface](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-/blob/main/include/macloader.h) exposes a controlled machine and a [site callback](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-/blob/main/src/site.c). It has no wood API. I previously assumed the callback ran after the whole simulation tick. Tracing the outer function at `0xB7F830` changes that conclusion. The observed order on the normal path is
+
+1. At `0xB7F904` the simulation calls `0xA44264`. The loader runs callbacks as that function returns, early in the outer tick.
+2. At `0xB84E18` the simulation processes wood loads. It then clears each machine's supplemental list. That list is separate from the two physics buffers below.
+3. At `0xB85260` the simulation calls `0x37E55C` on the contact collector. It resets the ends of both physics buffers.
+4. At `0xB853A4` the simulation advances physics. When a collector is present, `0x31ED60` calls `0x37E6BC` to merge the worker buffers. This prepares contacts for the next tick.
+
+The callback is a candidate for observing the previous completed solve. It does not establish a safe point for a world change. Other code can still consume these contacts before the reset. A read-only observation must establish solve identity, loaded-site transitions, pauses and duplicate callbacks. Never fake freshness by assigning the current tick to an unverified sample.
+
+### Target and cut
+
+The following offsets describe local observations for the UUID above. No live memory adapter ships in the mod.
+
+- Match the controlled M800 and the part named `drum`. The script body-name lookup at `0x161E78` indexes the definition list. The corresponding runtime body list begins at machine + `0x12F8`, stride `0xE0`, with a 32-bit physics ID first. Resolve the name instead of assuming the third body always wins.
+- The wood pass reads ordered 128-byte loads at site + `0x5668`. Offsets 0 and 4 hold the source and target body IDs. The point is three doubles at `0x20`, normal Y is a float at `0x44` and impulse is a float at `0x50`. The separate 160-byte script contacts at site + `0x5710` provide labels. Keep the record types separate. The prototype covers ordinary downward bearing, excluding the slower pinch branch.
+- Match the full target ID to the body at `0x2C4` in a current wood record. The table begins at site + `0xFAC0`, stride `0x2E0`. The load pass skips a record with byte `0xE0` equal to one. This check alone cannot prove protection status or eligibility. Preserve native slot numbering and resolve exactly one eligible piece.
+- The caller uses the piece bounds from `0x93F570` and the transform from `0x30EFE0`. Project the world hit onto the body's local Y axis relative to its origin. Clamp to the current bounds, then clip the two cut limits. The whole-piece threshold is read from site + `0xF9CC`. The tests use a synthetic threshold.
+- The split helper checks each remaining end against 1 m before creating a remnant. It retires the cut piece internally. Never call both operations for one hit. A call can invalidate the table. The removal path calls `0xBED79C`, which can append through `0xBFA3D8` to the same list counted as splinters by the debug report at `0xB59CB0`. This establishes a debris path, with no evidence of collectible mulch.
+
+### Offline prototype
+
+[The C++ prototype](../native/m800_fracture.hpp) accepts a coherent sample and two typed functions. [Tests](../tests/m800_fracture.cpp) supply recorders that discard the slot array on each call. They cover a packed row, a rotated log, a stronger side contact, the short-piece branch, repeated contacts, index changes, duplicate bodies, ambiguous targets, protection, no drive, bad data and missing callbacks. The 90 degree/s motion gate and one call per continuous contact are prototype choices. It is excluded from the vehicle archive.
+
+On this Mac, local analysis interpreted the arithmetic at `0xBEC310–0xBEC39C` and `0xBEC680–0xBEC6A8` with synthetic registers, stopping before the call. All 5,000 pairs of float32 limits matched the compiled prototype bit for bit. An additional 2,268 synthetic hits used 36 orientations and piece fractions from an older local dump, including 22 partial stems. Full lengths of 6, 12 and 24 m and the hit points were synthetic. The largest boundary deviation from the geometric reference was below 0.000001 m. These one-time comparisons supplement the portable tests. No player data is included.
+
+**Remaining work.** A native reader still needs to verify the specific build, a single-player site, the running M800's engaged drive and relative shaft speed, live IDs, protection status and solve freshness. Compare frame-only contact, disabled drum, standing trees and an isolated loose stem. Confirm that the planned target and limits agree with the game's own fracture pass. Determine a safe phase for mutation, including stale body references, effects, accounting and reloading. The current plugin interface alone cannot establish these guarantees. No game code was executed or patched.
 
 ## Speed ranges
 

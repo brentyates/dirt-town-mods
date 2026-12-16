@@ -54,6 +54,8 @@ The track mixer takes positive steering for a right turn. The keyboard order is 
 
 **V4 offline and pending checks.** At 30, 60 and 120 Hz the packaged controller handled mixed contacts, a brief hit while braking, release on loss of contact, other machines, head-only contact, missing queries and manual takeover. Neither grading controller uses the M800 surface query. In-game testing is pending. Compare a frame-only nudge, drum contact on a standing tree, then a pass over an isolated fallen log. Check the two counters separately from `press` and the game's break messages. Check frame rate and sensor availability under load. No direct engine call is enabled.
 
+**Mac fracture prototype, December 16.** [Callback timing and cut calculation](mac-scripting.md#callback-timing-on-this-build) were checked offline. The Apple Silicon test recorders received the expected split and whole-piece arguments. AddressSanitizer and UndefinedBehaviorSanitizer reported no errors in the standalone tests. The actual game has not received a call. The prototype is separate from the M800 v4 installation and has no effect on the G14 or PS14.
+
 ## PS14 v21 loading gear and earlier relief
 
 **Observed on Mac.** The v20 AUTO trace included near-stops with high cutting resistance. One sample showed 0.17 m/s and 367,492 absolute cut force. There was no simultaneous wheel dump. Earlier v17 snapshots showed substantial tyre sinkage and intermittent loss of rear wheel contact. Those snapshots do not establish the cause of the v20 slowdowns.

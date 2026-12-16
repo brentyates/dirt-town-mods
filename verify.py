@@ -114,6 +114,14 @@ def main():
             if folder.name=='sc_m800':
                 subprocess.run([sys.executable, TESTS/'mulcher.py', folder],check=True)
                 test('mulcher.lua',folder/'mulcher.luau')
+                cxx=shutil.which('c++')
+                if cxx:
+                    probe=Path(temp)/'m800-fracture-test'
+                    subprocess.run([cxx,'-std=c++17','-Wall','-Wextra','-pedantic','-O2',
+                                    TESTS/'m800_fracture.cpp','-o',probe],check=True)
+                    subprocess.run([probe],check=True)
+                else:
+                    print('Skipped offline M800 native prototype tests (no c++ compiler).')
             elif folder.name=='sc_g14':
                 subprocess.run([sys.executable, TESTS/'grader_spawn.py', folder],check=True)
                 controller = folder/'grader.luau'
