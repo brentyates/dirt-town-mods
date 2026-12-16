@@ -2,10 +2,13 @@
 local active, previousGap = false, nil
 local highTime, lowTime, levelTime, feed = 0, 0, 0, 0
 local traceTime = 0
--- No bowl volume sensor. Track estimated material as equivalent metres of
--- ejector travel, using the same 1.25 m layer height as the spread demand.
-local available, lastStroke, returning, idleTime = 0, nil, true, 0
-local minimumLoad = .20  -- about 0.75 m3 at the 3 m mouth
+-- The game exposes no retained volume. Confirm a moving cut, then
+-- keep that evidence until a complete push or manual takeover.
+local swept, cuttingTime, returning, idleTime = 0, 0, true, 0
+local minimumCut = .18
+local function hasLoad()
+    return swept >= minimumCut and cuttingTime >= .45
+end
 
 local function pauseMaterial()
     idleTime = 0
@@ -17,7 +20,8 @@ local function resetPass()
     resetRelief()
     resetClimb()
     forgetGrade()
-    available, lastStroke, returning = 0, nil, true
+    resetSurvey()
+    swept, cuttingTime, returning = 0, 0, true
     active, announced, traceTime = false, false, 0
 end
 
@@ -29,7 +33,7 @@ local function gapAtKnife(err)
     if not number(y) or not number(h) or h == y or not number(up) or up < .70 or up > 1.001 then
         return nil
     end
-    return h + .48 * up + err
+    return h + .48 * up - terrainShift + err
 end
 
 local function speed()
@@ -40,15 +44,8 @@ local function speed()
 end
 
 local function handleMaterial(dt, err, gap, v, force, gate, stroke)
-    -- Spend only measured forward travel. Returning the ram creates
-    -- space, never material. Each new engagement begins with a full return.
-    if lastStroke and stroke > lastStroke then
-        available = math.max(0, available - (stroke - lastStroke))
-    end
-    lastStroke = stroke
-    if stroke >= 2.46 then available = 0 end
-    local ready = available >= minimumLoad or (feed > 0 and available > .001)
-    returning = stroke > .015 and (returning or not ready)
+    if stroke >= 2.46 then swept, cuttingTime = 0, 0 end
+    returning = stroke > .015 and (returning or not hasLoad())
     -- Finish the return across bumps, hollows and a stationary start.
     -- It needs no ground estimate. Brake and reverse still take precedence.
     if returning and v >= 0 then machine.ram("unload"):ask(-1, 1) end
@@ -62,20 +59,22 @@ local function handleMaterial(dt, err, gap, v, force, gate, stroke)
     local high = gap <= -.045
     local low = gap >= (feed > 0 and .035 or .07)
     local clearance = gap - err
-    local cutting = force >= 1000 and clearance < 0 and gap < .035
+    local cutting = force >= 1000 and clearance < .025 and gap < .035
     highTime = high and highTime + dt or 0
     lowTime = low and lowTime + dt or 0
     levelTime = (math.abs(gap) < .035 and force < 1000) and levelTime + dt or 0
 
-    -- Integrate the strip swept by a working knife. Limit depth to the
-    -- cut face height and wait for an open apron and a retracted plate.
-    if cutting and gate >= 20 and stroke <= .015 then
-        local depth = math.min(-clearance, .12)
-        available = math.min(2.46, available + depth * v * dt / 1.25)
+    -- Contact can be intermittent, and the terrain query can see a
+    -- freshly shaved surface. Bound the force-based allowance to 5 cm.
+    if cutting and gate >= 20 and stroke <= .015 and v > .05 then
+        local depth = math.clamp(math.max(-clearance, math.min(.05, force/800000)), 0, .12)
+        cuttingTime = cuttingTime + dt
+        swept = math.min(minimumCut, swept + 3*depth*v*dt)
     end
+    local ready = hasLoad()
     -- The apron is slow. Leave it open across short neutral patches.
     -- A long level stretch closes it for hauling. No lever requests on pause.
-    if available < minimumLoad or cutting or highTime >= .12 or lowTime >= .12 then
+    if not ready or cutting or highTime >= .12 or lowTime >= .12 then
         if gate < 36 then machine.ram("open"):ask(1, 1) end
     elseif levelTime >= 1.25 and gate > 1 then
         machine.ram("open"):ask(-1, 1)
@@ -88,7 +87,7 @@ local function handleMaterial(dt, err, gap, v, force, gate, stroke)
     -- even if the next ridge is too short to get the ram all the way home.
     local blocked = rise > 0 or force >= heavyCut or clearance < -.08
     idleTime = ((not low or blocked) and stroke > .015) and idleTime + dt or 0
-    if idleTime >= .25 then
+    if idleTime >= ((high or blocked or cutting) and .25 or 1.25) then
         returning = true
         machine.ram("unload"):ask(-1, 1)
         return "retract"
@@ -99,12 +98,14 @@ local function handleMaterial(dt, err, gap, v, force, gate, stroke)
         if rise > 0 then return "relief" end
         if force >= heavyCut then return "heavy-cut" end
         if clearance < -.08 then return "buried" end
-        -- Width cancels in the volume ratio. Use up to the standard
-        -- 0.39 m/s ram speed, even when a faster pass needs more flow.
-        local demand = math.min(1, gap * v / (1.25 * .39), available / (.39 * dt))
+        -- Partial loads can sit in the last metre near the mouth.
+        -- Take up the space behind them, then meter the remaining stroke
+        -- by forward speed and deficit, within the stock ram flow.
+        local takeup = stroke < 1.50
+        local demand = takeup and 1 or math.min(1, gap*v/(1.25*.39))
         feed = math.min(demand, lastFeed + 2.5 * dt)
         machine.ram("unload"):ask(feed, 1)
-        return "fill"
+        return takeup and "takeup" or "fill"
     end
     return "hold"
 end
@@ -129,17 +130,18 @@ local function work(dt, err)
         notice("PS14   Auto cut & fill")
     end
     local force = math.abs(cut)
-    relieve(dt, err, travel, v, force)
-    followClimb(dt, err, v)
     local ok, gap = pcall(gapAtKnife, err)
     if not ok then gap = nil end
+    relieve(dt, err, travel, v, force, gap)
+    followClimb(dt, err, v)
     local action = handleMaterial(dt, err, gap, v, force, gate, stroke)
 
     traceTime = traceTime - dt
     if traceTime <= 0 and (v > 0 or travel >= .70 or returning) and type(print) == "function" then
         traceTime = 1
-        print(string.format("PS14-auto gap=%s v=%.2f cut=%.0f rise=%.3f err=%.3f gate=%.1f stroke=%.3f feed=%.2f lead=%.3f est_m3=%.2f action=%s",
-            gap and string.format("%.3f", gap) or "?", v, cut, rise, err, gate, stroke, feed, lead, available * 3.75, action))
+        print(string.format("PS14-auto gap=%s v=%.2f cut=%.0f rise=%.3f err=%.3f gate=%.1f stroke=%.3f feed=%.2f lead=%.3f native=%.3f slope=%s loaded=%s action=%s",
+            gap and string.format("%.3f", gap) or "?", v, cut, rise, err, gate, stroke, feed, lead, nativeError, slope and string.format("%.3f", slope) or "?",
+            tostring(hasLoad()), action))
     end
     return true
 end
@@ -151,6 +153,14 @@ function step(dt)
         resetPass()
         grade:let_go()
         return
+    end
+    nativeError = err
+    local measured, centre, bankLift = pcall(knifeError, err)
+    if measured and usable(centre) and usable(bankLift) then
+        err, endLift = centre, math.min(.60, bankLift)
+    else
+        resetSurvey()
+        endLift = 0
     end
     -- A failed optional sensor or a brake pauses work, leaving grade usable.
     local valid, status = pcall(work, dt, err)

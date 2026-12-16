@@ -23,13 +23,13 @@ The verification command rebuilds the releases, unpacks each ZIP into a temporar
 | ZIP in `dist/` | Contents |
 | --- | --- |
 | Prairie-Line-G14-v3-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
-| Prairie-PS14-v17-Mac | Scraper with [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
+| Prairie-PS14-v18-Mac | Scraper with [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
 
 Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
 
-### PS14 v17
+### PS14 v18
 
-**Choose your grade, press `/` and drive forward.** [Automatic cut and fill](docs/PS14-loading.md) pulls the ejector all the way back first. Once the scraper has cut an estimated 0.75 m³, it can [spread over hollows](docs/PS14-auto-eject.md) at any forward speed. It lifts the knife when the scraper bogs down. On climbs it uses the bowl hinge angle to help the knife keep up with a rising target. Braking or reversing pauses material handling. Manual bowl, apron or ejector input releases AUTO. The controller uses the game's existing bindings. The [Valley drive](docs/engineering.md#valley-road-drive-with-ps14-v17) exposed uphill overcutting and missed fills in v17.
+**Choose your grade, press `/` and drive forward.** [Automatic cut and fill](docs/PS14-loading.md) retracts the ejector first, estimates the stick height at the knife and lifts the bowl if you get stuck. After a moving cut, it can [spread over low spots](docs/PS14-auto-eject.md) at any forward speed. Keep AUTO on between the cut and the fill. Braking or reversing pauses material handling. Manual bowl, apron or ejector input releases AUTO. [PS14 v18 was tested offline](docs/engineering.md#ps14-v18-knife-reference-and-discharge) using the previous Valley drive.
 
 The bail starts raised. With default bindings, use **J** to lower the bail and **K** to raise it. Open the [scraper viewer](docs/PS14-Viewer.html) locally and choose **Push-pull** to see the two machines meet. [Pairing and upgrade notes](docs/PS14-push-pull.md) cover the rear catch and chain alternative. Back up before testing a save from an earlier version.
 

@@ -93,13 +93,34 @@ for _,hz in ipairs({30,60,120})do
   for i=1,hz do tick(dt) end
   assert(ask<0)
   reset();tick(dt);s.v=0
-  for i=1,2*hz do tick(dt) end
+  for i=1,3*hz do tick(dt) end
   assert(ask<0)
-  s.err=-.15;assert(tick(dt)==0,'sustained stall relief must saturate at 150 mm')
-  s.err=-.16;assert(tick(dt)>0,'must lower when above eased grade')
+  s.err=-.52;assert(tick(dt)==0,'sustained stall relief must saturate at 520 mm')
+  s.err=-.53;assert(tick(dt)>0,'must lower when above eased grade')
   s.err=0;s.travel=0
-  for i=1,4*hz do tick(dt) end
+  for i=1,7*hz do tick(dt) end
   assert(ask==0)
+
+  -- Valley. Full pedal and wheelspin, but intermittent resistance well
+  -- below the fast heavy-cut trigger. Follow the physical valve rate.
+  reset();s.v=0
+  for i=1,hz do s.force=0;assert(tick(dt)==0) end
+  local y=0
+  for i=1,3*hz do
+    s.force=({10000,45000,0,0,170000,0})[i%6+1]
+    if i>hz then s.force=0 end
+    s.v=i%2==0 and -.03 or .04
+    s.err=-y
+    tick(dt)
+    y=y-ask*.32*dt
+    if i<.45*hz then assert(y==0) end
+  end
+  assert(y>.46 and y<=.521,'failed to break out under pulsed load')
+  s.force,s.v=0,1
+  for i=1,8*hz do
+    s.err=-y;tick(dt);y=y-ask*.32*dt
+  end
+  assert(math.abs(y)<=.0031,'failed to settle after wheelspin')
 
   -- Flower Hill. The edge is 253 mm above a buried target. Pump load
   -- reaches 100% and the chassis rocks across zero at full travel.

@@ -9,46 +9,138 @@ local function notice(s)
     if type(machine.toast) == "function" then pcall(machine.toast, s) end
 end
 
+-- Mac grade hold samples the lowest point on the bowl. These are the
+-- lower corners in the centre plane of each box relative to the knife.
+-- Higher boxes cannot win with the bowl upright.
+local corners = {
+    {0, 0, -.45}, {0, .020, -2.950},
+    {1.476, .075, -2.943}, {-1.476, .075, -2.943},
+    {1.476, .075, -.051}, {-1.476, .075, -.051}
+}
+local sample, baseX, baseY, baseZ, slope
+local lastX, lastY, lastZ
+local terrainShift, switchFrames = 0, 0
+local function resetSurvey()
+    terrainShift, switchFrames = 0, 0
+    sample, baseX, slope, lastX = nil, nil, nil, nil
+end
+
+local function vectorOK(v)
+    return number(v.x) and number(v.y) and number(v.z)
+end
+
+local function knifeError(native)
+    local bowl = machine.body("bowl")
+    local p, u, f = bowl:position(), bowl:up(), bowl:forward()
+    if not vectorOK(p) or not vectorOK(u) or not vectorOK(f) or u.y < .70 or u.y > 1.001 then
+        return nil
+    end
+    local rx, ry, rz = u.y*f.z-u.z*f.y, u.z*f.x-u.x*f.z, u.x*f.y-u.y*f.x
+    local span = math.sqrt(rx*rx + rz*rz)
+    if span < .65 or span > 1.001 then return nil end
+    local index, dx, dy, dz = 0, 0, 0, 0
+    for i, c in ipairs(corners) do
+        local y = c[1]*ry + c[2]*u.y + c[3]*f.y
+        if y < dy then
+            index, dy = i, y
+            dx = c[1]*rx + c[2]*u.x + c[3]*f.x
+            dz = c[1]*rz + c[2]*u.z + c[3]*f.z
+        end
+    end
+    local x, y, z = p.x+.48*u.x, p.y+.48*u.y, p.z+.48*u.z
+    local sx, sy, sz = x+dx, y+dy+native, z+dz
+    rx, rz = rx/span, rz/span
+    -- Native cross error is the difference in end heights over 3 m.
+    local ok, cross = pcall(grade.cross_error, grade)
+    if not ok or not usable(cross) then cross = -3*ry end
+    local bank = math.clamp(ry + cross/3, -.6, .6)
+    local across = bank / math.sqrt(1-bank*bank)
+
+    -- Measure the change in surveyed elevation, not chassis pitch or
+    -- terrain. A change of contact can move the sample nearly 3 m in a
+    -- single frame. Allow up to three physics updates for the held
+    -- target to catch up before using it as a fresh baseline.
+    if lastX and (math.abs(x-lastX) + math.abs(z-lastZ) > 2) then resetSurvey() end
+    if sample ~= index then
+        sample, baseX = index, nil
+        switchFrames = slope and 3 or 0
+    elseif baseX then
+        local mx, mz = sx-baseX, sz-baseZ
+        local run = rx*mz-rz*mx
+        local rise = sy-baseY - across*(rx*mx+rz*mz)
+        if math.abs(rise) > .5*math.abs(run)+.035 then
+            baseX = nil -- offset change or discontinuity
+        elseif math.abs(run) >= .55 then
+            local measured = math.clamp(rise/run, -.5, .5)
+            slope = slope and slope + .65*(measured-slope) or measured
+            baseX = nil
+        end
+    end
+    if not baseX and switchFrames == 0 then baseX, baseY, baseZ = sx, sy, sz end
+    if not slope then return native, 0 end
+    local gx, gz = across*rx-slope*rz, across*rz+slope*rx
+    -- Approximate the small horizontal shift of the terrain query on
+    -- a finished grade. The actual soil slope is unavailable.
+    terrainShift = .48*(gx*u.x+gz*u.z)
+    local target = sy - gx*dx - gz*dz
+    if switchFrames > 0 then
+        local predicted = lastY + gx*(x-lastX) + gz*(z-lastZ)
+        if math.abs(target-predicted) > .06 then target = predicted end
+        switchFrames = switchFrames - 1
+    end
+    lastX, lastY, lastZ = x, target, z
+    -- The trunnion cannot bank. Protect the low end without counting
+    -- that lift as missing material in the centre of the road.
+    return lastY-y, math.abs(cross)*.5
+end
+
 -- The native target and sticks stay read-only. Relief uses the actual
 -- knife error, never the temporary offset used to lift out of a stall.
 local rise, slow, anchor, recovery = 0, 0, nil, 0
 local rollback, announced = 0, false
+local pinned, contact = 0, 0
 local heavyCut = 143500
 
 local function resetRelief()
+    pinned, contact = 0, 0
     if rise > 0 then forgetGrade() end
     rise, slow, anchor, recovery, rollback = 0, 0, nil, 0, 0
 end
 
-local function relieve(dt, err, travel, v, force)
+local function relieve(dt, err, travel, v, force, gap)
     -- A pinned knife can unload the drive and rock the chassis through zero.
     rollback = v < -.08 and rollback + dt or 0
     if v <= -.20 or rollback >= .15 or (v < -.08 and travel < .70) then
         resetRelief()
         return
     end
-    if travel >= .70 and force > heavyCut and v < .70 then
-        slow = slow + dt
-        if slow >= .20 then
-            if not anchor then
-                anchor = math.clamp(-err, 0, .55)
-                rise = math.max(rise, anchor)
-            end
-            local limit = anchor + .060
-            if slow > .80 and v < .20 then limit = anchor + .15 end
-            if rise < limit then rise = math.min(limit, rise + .14 * dt) end
-            recovery = .35
-            if not announced then
-                notice("PS14   Easing cut")
-                announced = true
-            end
+    -- A spinning wheel can lose contact and briefly unload the knife.
+    -- Require a sustained loss of progress for the larger rescue lift.
+    local driving = travel >= .70
+    local clear = gap and gap >= .07 and gap-err > .025 and rise == 0
+    contact = force >= 5000 and not clear and .35 or math.max(0, contact-dt)
+    -- Once pinned, unloading the knife alone is not recovery. Wait for
+    -- ground speed or release of forward power, within the lift limit.
+    pinned = driving and v < .20 and (contact > 0 or pinned >= .50) and pinned+dt or 0
+    slow = driving and force > heavyCut and v < .70 and slow+dt or 0
+    local stuck = pinned >= .50
+    if slow >= .20 or stuck then
+        if not anchor then
+            anchor = math.clamp(-err, 0, .55)
+            rise = math.max(rise, anchor)
+        end
+        local limit = anchor + (stuck and .52 or .060)
+        if rise < limit then rise = math.min(limit, rise + (stuck and .27 or .14)*dt) end
+        recovery = .35
+        if not announced then
+            notice("PS14   Easing cut")
+            announced = true
         end
     else
-        slow = 0
         recovery = math.max(0, recovery - dt)
         if recovery == 0 then
-            anchor = nil
-            rise = math.max(0, rise - .055 * dt)
+            if rise <= .060 then anchor = nil end
+            rise = math.max(0, rise - (rise > .060 and .10 or .055)*dt)
         end
     end
 end
@@ -81,8 +173,8 @@ local function followClimb(dt, err, v)
 end
 
 -- Both paths share gradeDemand. Only this machine has an inverted trunnion.
-local rawError
+local rawError, endLift, nativeError
 local easedGrade = {
-    error = function() return rawError + rise + lead end,
+    error = function() return rawError + math.max(endLift, rise) + lead end,
     let_go = function() grade:let_go() end
 }

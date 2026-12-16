@@ -118,10 +118,10 @@ for _,hz in ipairs({30,60,120}) do
   loaded(hz);s.ground=6.88
   for _,v in ipairs({0,.08,.42}) do
     s.speed=v;s.cut=210000
-    run(.8);assert(s.push<=.015)
+    run(.8);assert(s.push<=.015 or asks.unload==-1)
     assert(s.y>7.035 and s.on,'stuck knife failed to lift')
     s.speed=1.2;s.cut=0
-    run(.6,true)
+    for i=1,.6*hz do tick();assert((asks.unload or 0)<=0) end
     assert(s.y>7.03,'dropped back into the cut too soon')
     run(2);assert(asks.unload>0 and math.abs(s.y-7)<.004 and s.on)
   end
@@ -137,7 +137,10 @@ for _,hz in ipairs({30,60,120}) do
     loaded(hz)
     s.ground=s.target-gap;s.y=s.target-err;s.speed=v;s.cut=cut
     run(.6)
-    assert(s.push>0 and math.abs(asks.unload-math.min(1,gap*v/(1.25*.39)))<1e-6)
+    assert(s.push>0 and asks.unload==1,'take up space behind load')
+    s.push=1.55
+    tick()
+    assert(asks.unload>0 and math.abs(asks.unload-math.min(1,gap*v/(1.25*.39)))<1e-6)
   end
   hollow(hz);run(.8);s.cut=180000;run(.19,true)
   run(.12);assert(asks.unload<0,'sustained resistance should make room for a cut')
@@ -167,17 +170,23 @@ for _,hz in ipairs({30,60,120}) do
   s.speed=4;s.gate=0;s.jammed=true;run(5)
   s.gate=37;s.jammed=false;s.cut=0;run(6)
   s.ground=6.8;run(4,true)
-  -- A modest cut permits a limited spread. Hold the ram jammed first
+  -- A modest cut still needs to reach the mouth. Hold the ram jammed first
   -- to distinguish measured stroke from a timer or commanded travel.
-  s.ground=7.1;s.speed=2;s.cut=30000;run(2)
-  s.ground=6.8;s.cut=0;s.stuckRam=true;run(4)
+  start(hz);moving();s.gate=37
+  -- The Valley dip had only 0.19 m3 on the old counter. A 3 cm cut
+  -- across 2.1 m sweeps 0.189 m3 at full width.
+  s.ground=7.03;s.speed=2;s.cut=20000;run(1.05)
+  -- Stroke noise during a stop must not subtract any material.
+  s.speed=0;s.cut=0
+  for i=1,10*hz do s.push=i%2==0 and .007 or .014;tick() end
+  s.speed=2;s.ground=6.8;s.stuckRam=true;run(4)
   assert(asks.unload>0)
   s.stuckRam=false
   local peakStroke=0
-  for i=1,6*hz do tick();peakStroke=math.max(peakStroke,s.push) end
-  assert(peakStroke>.28 and peakStroke<.4 and s.push<=.015 and s.on)
+  for i=1,15*hz do tick();peakStroke=math.max(peakStroke,s.push) end
+  assert(peakStroke>=2.46 and peakStroke<2.48 and s.push<=.015 and s.on)
   run(3,true)
-  write('PS14 downhill return, empty pass and limited fill',hz,'Hz, peak stroke (m)',peakStroke)
+  write('PS14 downhill return, empty pass and full stroke',hz,'Hz, peak stroke (m)',peakStroke)
 
   -- Start at rest, respect the brake, then keep retracting across a
   -- moving start. Complete another cut/fill cycle without resetting AUTO.
@@ -194,12 +203,12 @@ for _,hz in ipairs({30,60,120}) do
   s.ground=6.9;s.up=.99
   run(2)
   local spread=s.push-back
-  assert(spread>.12 and spread<.145)
+  assert(spread>.60 and spread<.72)
   s.ground=6.95;run(.2)
   assert(asks.unload>0,'feed should continue through a shallow tail')
   s.ground=6.98;run(.2,true)
-  s.ground=6.95;run(.2);assert(asks.unload<0)
-  s.ground=7.07;run(.8)
+  s.ground=6.95;run(.2,true);assert(s.push>=spread)
+  s.ground=7.07;run(2.5)
   assert(s.push<=.015 and s.on)
   s.ground=7;run(3.6)
   assert(s.gate<=1,'close on a long finished patch')
@@ -241,7 +250,7 @@ for _,hz in ipairs({30,60,120}) do
     if asks.unload then
       local sign=asks.unload>0 and 1 or -1
       if sign~=last then changes=changes+1;last=sign end
-      assert(sign==1 and x>40 and x<80 or sign==-1 and x>76)
+      assert(sign==1 and x>40 and x<80 or sign==-1 and x>72)
     end
     peak=math.max(peak,s.push)
     assert(s.on)

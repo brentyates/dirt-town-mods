@@ -92,6 +92,16 @@ def main():
                 test('scraper.lua',controller)
                 test('fill.lua',controller)
                 ps = tomllib.loads((folder/'ps14.toml').read_text())
+                bowl = next(b for b in ps['body'] if b['name']=='bowl')
+                assert bowl['origin']==[0,.48,0] and bowl['cut']['face']['width']==3
+                boxes = Path(temp)/'bowl.lua'
+                rows = []
+                for shape in bowl['shape']:
+                    x,y,z = (a-o for a,o in zip(shape['at'],bowl['origin']))
+                    _,h,d = shape['box']
+                    rows.append(f'{{{x},{y},{z},{h},{d}}}')
+                boxes.write_text('return {' + ','.join(rows) + '}')
+                test('knife.lua', controller, boxes)
                 test('cut_load.lua', controller, str(sum(b['mass'] for b in ps['body'])),
                      str(ps['engine'][0]['power']), str(ps['wheel_drive'][0]['rimpull']))
     assert seen == {'sc_prairie', 'sc_g14'}
