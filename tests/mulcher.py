@@ -91,8 +91,13 @@ assert drive['tracks']==track['name'] and drive['range']=={'share':'speed.value'
 assert item['engine'][0]['power']==470000 and drive['rimpull']==212000
 selector,=[c for c in item['control'] if c['kind']=='select']
 assert set(selector)=={'name','kind','positions','start'}
-assert [round(3.6*drive['top_speed']*k,1) for k in selector['positions']]==[1.8,4.1,7.5]
+assert selector['start']==1
+assert [round(3.6*drive['top_speed']*k,1) for k in selector['positions']]==[2.7,5.6,7.5]
 assert len({c['key'] for c in item['control'] if 'key' in c})==7
+steer,=[c for c in item['control'] if c['name']=='steering']
+assert (steer['key'],steer['ends'],steer['pad'])==('Right / Left',['left','right'],'LS x')
+assert item['filter'][0]['steer']=='steering.value'
+assert (drive['left'],drive['right'])==('mixer.left','mixer.right')
 path=rig['path']['points']
 length=sum(dist(a,b) for a,b in zip(path,path[1:]+path[:1]))
 nodes=[row['node'] for row in rig['track']+rig['wheel']]

@@ -110,9 +110,9 @@ pad = "-LS y"
 name = "steering"
 kind = "axis"
 label = "Steer tracks"
-ends = ["right","left"]
-key = "Left / Right"
-pad = "-LS x"
+ends = ["left","right"]
+key = "Right / Left"
+pad = "LS x"
 
 [[control]]
 name = "brake"
@@ -124,7 +124,7 @@ pad = "B"
 [[control]]
 name = "speed"
 kind = "select"
-positions = [0.24,0.55,1.0]
+positions = [0.36,0.75,1.0]
 start = 1
 
 [[control]]

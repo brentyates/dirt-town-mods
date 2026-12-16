@@ -20,6 +20,8 @@ The scraper sets the bowl origin and the cut face reference to [0, 0.48, 0]. The
 
 ## Speed ranges
 
+The M800 connects `speed.value` to the tracked transmission's `range.share`. The native number keys select nominal limits of 2.7, 5.6 and 7.5 km/h in v2. The player's v1 run confirmed that the tracked package loaded. Keep Speed was on. Actual travel speed by range was not logged in v1.
+
 A native `select` control exposes a share of top speed and a position. The tracked `hydrostatic_drive` accepts a range signal. The PS14 `wheel_drive` and G14 `road_drive` accept throttle and brake signals but have no corresponding range input in this build. Their automatic gear ratios are static. The step API reads throttle and speed and cannot command a drive speed. The available filter mixes throttle and steering into left and right track commands. Connecting the selector directly to throttle would replace the operator’s signed travel input. Neither vehicle binds speed presets. Keep Speed is a separate game setting and its behaviour on these machines needs a field check.
 
 **G14 v8 and PS14 v20 review.** The Mac loader rejects an engine governor on either wheeled drive. The selector supplies a positive fraction and a position. The track mixer produces two signed belt demands and has no ground-speed feedback. The script can observe braking and travel but cannot apply a brake or hold a transmission gear. A speed display or warning alone would still leave speed control to the driver.
