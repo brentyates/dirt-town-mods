@@ -1,4 +1,5 @@
-"""Rebuild, inspect the actual ZIPs, and simulate both vehicles with Lua."""
+"""Rebuild, inspect the actual ZIPs, and simulate the vehicles with Lua."""
+import math
 import os
 from pathlib import Path
 import shutil
@@ -38,6 +39,16 @@ def check_mod(base):
         parts = check_mesh(base/d['model']['file'])
         bodies = {b['name']: b for b in d['body']}
         assert all(parts[b['part']]==-1 for b in bodies.values())
+        # Dirt Town requires a direction even for tail lamps.
+        for index, lamp in enumerate(d.get('lamp', []), 1):
+            label = f"{item['file']}: [[lamp]] {index}"
+            assert lamp.get('part') in parts, f'{label} has an unknown part'
+            for key in ('at', 'aim'):
+                vector = lamp.get(key)
+                assert (isinstance(vector, list) and len(vector) == 3 and
+                        all(type(v) in (int, float) and math.isfinite(v) for v in vector)), \
+                    f'{label} {key} must be a finite 3-vector'
+            assert any(lamp['aim']), f'{label} aim must be nonzero'
         # Mac loader rules are stricter than the Lua stubs. A soil tool
         # gets native solver settings. A gimbal reads its ram axes in YZX.
         for body in bodies.values():

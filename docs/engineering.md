@@ -34,7 +34,9 @@ The head follows local ground clearance independently of the G14 and PS14 grade 
 
 **Offline verification.** The packaged geometry checks covered 151 lift positions, at least 18 mm of drum guard clearance, two pinned cylinders, 88 track shoes and 18 rollers. Simulated controller tests at 30, 60 and 120 Hz covered shaft commands, overload relief, manual release and fallback. Peak error on the synthetic terrain trace stayed below 24 mm. The simulation cannot validate the Mac terrain API, traction or wood contact.
 
-**First game test pending.** Check purchase and reload, steering, all three speed keys, shoe motion, lift direction, shaft rotation and manual takeover. On an expendable site try an isolated pine in first range, then a fallen log and a slope. Check the M800 log for twist, clearance source and relief when pinned. Record whether stems break, fall intact or snag, and whether the head recovers without digging into the terrain.
+**Mac loader check, December 16.** Dirt Town refused the original v1 at lamp 3. Both tail lamps lacked `aim`. They now point rearward like the G14 pair. The archive check reproduced the original error and now verifies each lamp's mesh part, position and nonzero direction across the fleet. The separate warning beacon does not use this field.
+
+**In-game retest pending.** Confirm the fixed M800 loads in Mods. Check purchase and reload, steering, all three speed keys, shoe motion, lift direction, shaft rotation and manual takeover. On an expendable site try an isolated pine in first range, then a fallen log and a slope. Check the M800 log for twist, clearance source and relief when pinned. Record whether stems break, fall intact or snag, and whether the head recovers without digging into the terrain.
 
 ## G14 v8 and PS14 v20 on rough ground
 

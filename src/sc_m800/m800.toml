@@ -225,11 +225,13 @@ aim = [0.08,-0.42,1]
 part = "carrier"
 kind = "tail"
 at = [0.745,1.39,-2.721]
+aim = [0,0,-1]
 
 [[lamp]]
 part = "carrier"
 kind = "tail"
 at = [-0.745,1.39,-2.721]
+aim = [0,0,-1]
 
 [warning_light]
 part = "carrier"
