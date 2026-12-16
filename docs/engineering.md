@@ -12,6 +12,12 @@ Review every new technique or defect for **both** machines. Put shared grade-con
 - Compare previous and new ZIP contents and preserve vehicle IDs. Build one archive per vehicle on main. Run the manual controls, bail and auto-eject checks against the same PS14 ZIP. Use commits for rollback.
 - Verify on an expendable site in the game when available. Check raised and lowered targets, grade changes on actual slopes, changing load, manual takeover, cab controls and saving/reloading. Report simulator-only results as such.
 
+## Keyboard conventions for the fleet
+
+Keep grade adjustments together by the arrow keys. Preserve the native comma and period offset controls and slash for grade hold. For finer steps, prefer Left Shift with comma and period if the game can distinguish them from the normal steps. Keep the normal adjustment direction. Check for simultaneous activation and conflicts with the active machine, camera and player controls before assigning anything. Leave 1, 2 and 3 available for speed ranges.
+
+Apply these conventions to the G14, PS14 and future implements. Keep personal bindings local. No fine-step commands are implemented in the current vehicles. The [Mac drive and grade notes](mac-scripting.md#speed-ranges) cover the current speed-control limits.
+
 ## Build and verify
 
 From the repository root run `python3 verify.py`. Python 3.11+ and a Lua interpreter are sufficient for routine tests. The script also checks DIGM headers, rig references, axle ownership and the grade edge. The original cloud workspace ran additional mesh and mod checks using external tools. These tools are excluded from this repository. The game remains the final check for compatibility.
