@@ -116,10 +116,16 @@ def main():
                 test('mulcher.lua',folder/'mulcher.luau')
                 cxx=shutil.which('c++')
                 if cxx:
-                    probe=Path(temp)/'m800-fracture-test'
-                    subprocess.run([cxx,'-std=c++17','-Wall','-Wextra','-pedantic','-O2',
-                                    TESTS/'m800_fracture.cpp','-o',probe],check=True)
-                    subprocess.run([probe],check=True)
+                    for name in ('m800_fracture','m800_site'):
+                        probe=Path(temp)/name
+                        subprocess.run([cxx,'-std=c++17','-Wall','-Wextra','-pedantic','-O2',
+                                        TESTS/(name+'.cpp'),'-o',probe],check=True)
+                        subprocess.run([probe],check=True)
+                    if sys.platform=='darwin' and os.uname().machine=='arm64':
+                        subprocess.run([cxx,'-std=c++17','-O2','-Wall','-Wextra','-Werror',
+                                        '-fvisibility=hidden','-dynamiclib','-undefined','dynamic_lookup',
+                                        ROOT/'native/m800_monitor.cpp','-o',Path(temp)/'m800_monitor.dylib'],
+                                       check=True)
                 else:
                     print('Skipped offline M800 native prototype tests (no c++ compiler).')
             elif folder.name=='sc_g14':

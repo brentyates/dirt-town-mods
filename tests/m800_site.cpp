@@ -1,0 +1,205 @@
+// Synthetic memory layout only. On Apple Silicon also run the loader entry
+// points against this process and a stub loader, without opening Dirt Town.
+#include "../native/m800_site.hpp"
+#include <cassert>
+#include <cstdio>
+#include <iostream>
+#include <string>
+#include <vector>
+#if defined(__APPLE__) && defined(__arm64__)
+#include "../native/m800_monitor.cpp"
+#include <cstdarg>
+static void (*callback)(uintptr_t);
+static uintptr_t current;
+static std::vector<std::string> messages;
+extern "C" void ml_log(const char* format, ...) {
+    char line[1024];
+    va_list args;
+    va_start(args,format);
+    vsnprintf(line,sizeof line,format,args);
+    va_end(args);
+    messages.emplace_back(line);
+}
+extern "C" uintptr_t ml_controlled(uintptr_t) { return current; }
+extern "C" void ml_on_site_step(void (*fn)(uintptr_t)) { callback=fn; }
+#endif
+
+using namespace m800;
+using namespace m800::site;
+struct Buffer {
+    std::vector<unsigned char> bytes;
+    explicit Buffer(size_t n):bytes(n) {}
+    Address addr() const { return reinterpret_cast<Address>(bytes.data()); }
+    template<class T> void put(size_t i,T v) {
+        assert(i+sizeof v<=bytes.size());
+        std::memcpy(bytes.data()+i,&v,sizeof v);
+    }
+    void rows(size_t i,const Buffer& b) {
+        put(i,b.addr());
+        put(i+8,b.addr()+b.bytes.size());
+    }
+    void name(size_t i,const char* s) {
+        const auto len=std::strlen(s);
+        if (len<=22) {
+            std::memcpy(bytes.data()+i,s,len);
+            bytes.at(i+23)=len;
+        } else {
+            put(i,s);
+            put(i+8,len);
+            bytes.at(i+23)=0x80;
+        }
+    }
+};
+
+int main() {
+    Buffer world(0x16000), machine(0x1e00), def(0x800), bodies(0x300), ids(0x1c0);
+    Buffer joints(0x1a0), rates(16), controls(0x140), levers(128), loads(3*128), wood(2*0x2e0);
+    constexpr Body drum=0x81000017, trunk=0x2200000a;
+    machine.name(8,"delivered_sc_breaker800");
+    machine.put(0x12e8,def.addr());
+    machine.bytes[0xca4]=2;
+    def.rows(0x18,bodies);
+    def.rows(0x30,joints);
+    def.rows(0x7c0,controls);
+    bodies.name(0,"drum");
+    bodies.name(0x180,"carrier");
+    joints.name(0,"lift");
+    joints.name(0xd0,"shaft.flex");
+    controls.name(0,"mulch");
+    controls.name(0xa0,"lift");
+    controls.put(0x98,7);
+    machine.rows(0x12f8,ids);
+    ids.put(0,drum);
+    machine.rows(0x1ce0,rates);
+    rates.put(8,-330.);
+    machine.put(0x13a8,levers.addr());
+    levers.put(28,1.f);
+    world.put(0x15bd4,17u);
+    world.rows(0x5668,loads);
+    world.rows(0xfac0,wood);
+    wood.put(0x2c4,trunk+1);
+    wood.put(0x2e0+0x2c4,trunk);
+    wood.bytes[0x2e0+0xe0]=1;
+    wood.put(0x2e0+0xf4,.625f);
+    Load row{};
+    row.source=drum+1;
+    row.target=trunk;
+    row.at={2.,3.,4.};
+    row.impulse=900;
+    row.normal_y=1;
+    loads.put(0,row); // frame
+    row.source=drum;
+    row.target=trunk-0x1000000; // old generation
+    loads.put(128,row);
+    row.target=trunk;
+    row.impulse=12;
+    row.normal_y=.2f;
+    loads.put(256,row);
+    unsigned reads=0;
+    bool rollover=false;
+    View view([&](Address a,void* out,size_t n) {
+        std::memcpy(out,reinterpret_cast<void*>(a),n);
+        if (rollover && a==world.addr()+0x15bd4 && ++reads==1) world.put(0x15bd4,18u);
+        return true;
+    });
+    auto sample=[&] { return view.observe(world.addr(),machine.addr()); };
+    auto s=sample();
+    assert(s.stage==Stage::standing && s.index==1 && s.target==trunk && s.torn==.625f);
+    assert(s.powered() && s.speed==-330 && s.drum==drum && !bearing(s.hit));
+    assert(view.observe(world.addr(),0).stage==Stage::idle);
+    machine.name(8,"delivered_sc_g14");
+    assert(sample().stage==Stage::idle);
+    machine.name(8,"delivered_sc_breaker800");
+    rates.put(8,90.);
+    assert(!sample().powered());
+    rates.put(8,330.);
+    levers.put(28,0.f);
+    assert(!sample().powered());
+    levers.put(28,1.f);
+    machine.bytes[0xca4]=0;
+    assert(!sample().powered());
+    machine.bytes[0xca4]=2;
+    controls.put(0x98,-1);
+    assert(sample().stage==Stage::unavailable);
+    controls.put(0x98,7);
+    joints.name(0,"shaft.flex");
+    assert(sample().stage==Stage::unavailable);
+    joints.name(0,"lift");
+    wood.bytes[0x2e0+0xe0]=0;
+    assert(sample().stage==Stage::felled);
+    wood.bytes[0x2e0+0xe1]=1;
+    assert(sample().stage==Stage::log);
+    row.impulse=0;
+    loads.put(256,row);
+    assert(sample().stage==Stage::clear);
+    row.impulse=10;
+    row.normal_y=.75f;
+    loads.put(256,row);
+    row.normal_y=.1f;
+    row.impulse=500;
+    loads.put(128,row);
+    assert(bearing(sample().hit)==7.5f);
+    // Carry the resolved load through the fracture calculation. Only this
+    // fixture supplies authority, a known solve, permission and piece pose.
+    const auto observed=sample();
+    Stem slots[2]{};
+    slots[observed.index]={observed.target,observed.stage==Stage::log,true,
+                           {2,0,4},{0,1,0},0,8};
+    bool split=false;
+    Sample solved{&split,17,17,true,observed.powered(),"delivered_sc_breaker800","drum",
+                  observed.drum,float(observed.speed),1.f,&observed.hit,1,slots,2};
+    Cutter cutter;
+    assert(cutter.step(solved,[](void* context,size_t index,float lo,float hi) {
+        assert(index==1 && lo==2.25f && hi==3.75f);
+        *static_cast<bool*>(context)=true;
+    },nullptr));
+    assert(split);
+    row.target=trunk+1;
+    loads.put(128,row);
+    assert(sample().stage==Stage::ambiguous);
+    row.target=invalid;
+    loads.put(128,row);
+    world.put(0x5670,loads.addr()+1);
+    assert(sample().stage==Stage::unavailable);
+    world.rows(0x5668,loads);
+    rollover=true;
+    assert(sample().stage==Stage::unavailable);
+    rollover=false;
+    assert(sample().stage==Stage::log);
+#if defined(__APPLE__) && defined(__arm64__)
+    ml_mod_start(nullptr);
+    assert(!callback); // the test executable has a different UUID
+    struct { mach_header_64 h; uuid_command u; } image{};
+    image.h.magic=MH_MAGIC_64;
+    image.h.cputype=CPU_TYPE_ARM64;
+    image.h.filetype=MH_EXECUTE;
+    image.h.ncmds=1;
+    image.h.sizeofcmds=sizeof image.u;
+    image.u={LC_UUID,sizeof image.u,{0xd2,0xc6,0x61,0x19,0x98,0x35,0x38,0x51,
+                                   0x8e,0xde,0x4b,0xca,0x93,0x54,0xc1,0xc6}};
+    start(reinterpret_cast<const mach_header*>(&image.h));
+    assert(callback);
+    current=machine.addr();
+    callback(world.addr());
+    assert(messages.back().find("stage=log")!=std::string::npos);
+    assert(messages.back().find("bearing=7.500")!=std::string::npos);
+    auto count=messages.size();
+    callback(world.addr());
+    ml_mod_switched(0);
+    wood.bytes[0x2e0+0xe1]=0;
+    callback(world.addr());
+    assert(messages.size()==count);
+    ml_mod_switched(1);
+    callback(world.addr());
+    assert(messages.back().find("fallen-with-crown")!=std::string::npos);
+    wood.bytes[0x2e0+0xe0]=1;
+    callback(world.addr());
+    assert(messages.back().find("stage=standing")!=std::string::npos);
+    assert(messages.back().find("torn=0.625")!=std::string::npos);
+    current=1;
+    callback(world.addr()); // inaccessible data must not crash or reuse a target
+    assert(messages.back().find("unavailable")!=std::string::npos);
+    std::cout<<"Mac observer registration, local reads and switch checks passed\n";
+#endif
+    std::cout<<"M800 drum, drive, tree stage and target checks passed\n";
+}

@@ -26,6 +26,9 @@ carrier, head, drum = item['body']
 assert sum(b['mass'] for b in item['body'])==26000
 assert head['mass']+drum['mass']==5250
 boom, shaft = item['joint']
+assert drum['name']=='drum' and shaft['name']=='shaft' and shaft['child']=='drum'
+mulch, = (c for c in item['control'] if c['name']=='mulch')
+assert mulch['kind']=='toggle'
 assert boom['axis']==[-1,0,0] and boom['child']==shaft['parent']=='head'
 assert shaft['at']==head['origin']==drum['origin']==drum['center_of_mass']
 axis, = shaft['axes']

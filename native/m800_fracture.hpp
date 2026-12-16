@@ -1,7 +1,6 @@
 #pragma once
 
-// Offline prototype. The caller supplies one coherent physics sample and
-// typed callbacks. No game addresses, loader or process access here.
+// Shared arithmetic for the Mac observer and the offline dispatch tests.
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -59,6 +58,27 @@ inline bool finite(Point p) {
     return std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z);
 }
 
+// Input pose must refer to the current piece and the same solve as the hit.
+inline bool cut_limits(const Stem& stem, Point at, float& lo, float& hi) {
+    const auto a=stem.local_y;
+    const auto p=at, o=stem.origin;
+    const float norm2=a.x*a.x+a.y*a.y+a.z*a.z;
+    if (!finite(o) || !std::isfinite(norm2) || std::abs(norm2-1)>.003f ||
+        !std::isfinite(stem.lower) || !std::isfinite(stem.upper) ||
+        !(stem.lower<stem.upper)) return false;
+    const double base=(o.x*a.x+o.y*a.y)+o.z*a.z;
+    const float along=static_cast<float>(((p.x*a.x-base)+p.y*a.y)+p.z*a.z);
+    if (!std::isfinite(along)) return false;
+    const float center=std::clamp(along,stem.lower,stem.upper);
+    lo=std::max(stem.lower,center-.75f);
+    hi=std::min(stem.upper,center+.75f);
+    return lo<hi;
+}
+
+inline float bearing(const Load& row) {
+    return row.normal_y>=.5f && row.impulse>0 ? row.impulse*row.normal_y : 0;
+}
+
 class Cutter {
     // One instance per site session. Never hold a pointer or index to a piece
     // across a callback. A new contact requires an observed gap.
@@ -86,7 +106,7 @@ public:
                     std::abs(row.normal_y)>1.001f) return false;
                 // A strong sideways or separating contact must not mask
                 // another tooth bearing down on this same piece.
-                float score=row.normal_y>=.5f && row.impulse>0 ? row.impulse*row.normal_y : 0;
+                float score=bearing(row);
                 if (!hit || score>strongest) {
                     index=j;
                     hit=&row;
@@ -101,20 +121,10 @@ public:
             std::abs(s.shaft_deg_per_sec)<=90 || strongest<=0 || !std::isfinite(strongest) ||
             !std::isfinite(s.whole_below_m) || s.whole_below_m<=0) return false;
         const auto& stem=s.slots[index];
-        const auto a=stem.local_y;
-        const auto p=hit->at, o=stem.origin;
-        const float norm2=a.x*a.x+a.y*a.y+a.z*a.z;
-        if (!finite(o) || !std::isfinite(norm2) || std::abs(norm2-1)>.003f ||
-            !std::isfinite(stem.lower) || !std::isfinite(stem.upper) ||
-            !(stem.lower<stem.upper)) return false;
-        const double base=(o.x*a.x+o.y*a.y)+o.z*a.z;
-        const float along=static_cast<float>(((p.x*a.x-base)+p.y*a.y)+p.z*a.z);
-        if (!std::isfinite(along)) return false;
-        const float center=std::clamp(along,stem.lower,stem.upper);
-        const float lo=std::max(stem.lower,center-.75f);
-        const float hi=std::min(stem.upper,center+.75f);
+        float lo,hi;
+        if (!cut_limits(stem,hit->at,lo,hi)) return false;
         const bool short_log=stem.upper-stem.lower<s.whole_below_m;
-        if (lo>=hi || (short_log ? !whole : !split)) return false;
+        if (short_log ? !whole : !split) return false;
         latched=true;
         // Either operation may reorder or invalidate every slot.
         if (short_log) whole(s.site,index);

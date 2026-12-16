@@ -1,0 +1,169 @@
+#pragma once
+
+#include "m800_fracture.hpp"
+#include <cstring>
+
+// Read-only view of the D2C66119 arm64 build. Only use inside the loader's
+// current callback. Do not keep game object addresses between observations.
+namespace m800::site {
+using Address = std::uintptr_t;
+static_assert(sizeof(Address)==8);
+
+enum class Stage { idle, clear, standing, felled, log, ambiguous, unavailable };
+struct Observation {
+    Stage stage=Stage::unavailable;
+    std::uint32_t tick=0;
+    Body drum=invalid, target=invalid;
+    std::size_t index=0;
+    bool running=false, engaged=false;
+    double speed=0;
+    float torn=0;
+    Load hit{};
+    bool powered() const { return running && engaged && std::abs(speed)>90; }
+};
+
+struct Rows {
+    Address first=0;
+    std::size_t count=0;
+};
+
+template<class Read> class View {
+    Read read;
+
+    template<class T> bool get(Address object, std::size_t off, T& value) const {
+        return object && off<=UINTPTR_MAX-object && read(object+off,&value,sizeof value);
+    }
+
+    bool vector_at(Address base, std::size_t off, std::size_t stride,
+                   std::size_t limit, Rows& result) const {
+        Address pair[2];
+        if (!get(base,off,pair) || pair[1]<pair[0] || (!pair[0] && pair[1])) return false;
+        const auto size=pair[1]-pair[0];
+        if (size%stride || size/stride>limit) return false;
+        result={pair[0],size/stride};
+        return true;
+    }
+
+    // 24-byte Apple libc++ strings. The delivered name is long, part names short.
+    bool matches(Address base, std::size_t off, std::string_view wanted, bool& same) const {
+        unsigned char name[24];
+        if (!get(base,off,name)) return false;
+        if (!(name[23]&0x80)) {
+            same=name[23]==wanted.size() && !std::memcmp(name,wanted.data(),wanted.size());
+            return name[23]<=22;
+        }
+        Address data,length;
+        std::memcpy(&data,name,8);
+        std::memcpy(&length,name+8,8);
+        same=false;
+        if (length!=wanted.size()) return true;
+        char text[32];
+        if (!data || length>sizeof text || !read(data,text,length)) return false;
+        same=!std::memcmp(text,wanted.data(),length);
+        return true;
+    }
+
+    bool lookup(Rows rows, std::size_t stride, std::string_view name, std::size_t& slot) const {
+        bool found=false;
+        for (std::size_t i=0; i<rows.count; ++i) {
+            bool same=false;
+            if (!matches(rows.first,i*stride,name,same)) return false;
+            if (same) {
+                if (found) return false;
+                found=true;
+                slot=i;
+            }
+        }
+        return found;
+    }
+
+    bool drive(Address m, Observation& o) const {
+        Address def,values;
+        Rows bodies,ids,joints,rates,controls;
+        std::size_t body=0,joint=0,control=0;
+        if (!get(m,0x12e8,def) ||
+            !vector_at(def,0x18,0x180,64,bodies) || !vector_at(m,0x12f8,0xe0,64,ids) ||
+            bodies.count!=ids.count || !lookup(bodies,0x180,"drum",body) ||
+            !get(ids.first,body*0xe0,o.drum) || o.drum==invalid ||
+            !vector_at(def,0x30,0xd0,64,joints) || !vector_at(m,0x1ce0,8,64,rates) ||
+            joints.count!=rates.count || !lookup(joints,0xd0,"shaft.flex",joint) ||
+            !get(rates.first,joint*8,o.speed) || !std::isfinite(o.speed) ||
+            !vector_at(def,0x7c0,0xa0,64,controls) || !lookup(controls,0xa0,"mulch",control))
+            return false;
+        std::uint8_t engine,angular;
+        std::int32_t channel;
+        float toggle;
+        if (!get(joints.first,joint*0xd0+0x18,angular) || angular!=0 ||
+            !get(m,0xca4,engine) || !get(controls.first,control*0xa0+0x98,channel) ||
+            channel<0 || channel>=32 || !get(m,0x13a8,values) ||
+            !get(values,4*channel,toggle) || !std::isfinite(toggle)) return false;
+        o.running=engine==2;
+        o.engaged=toggle>.5f;
+        return true;
+    }
+
+public:
+    explicit View(Read copy):read(copy) {}
+
+    Observation observe(Address world, Address controlled) const {
+        Observation o;
+        bool match=false;
+        if (controlled && !matches(controlled,8,"delivered_sc_breaker800",match)) return o;
+        if (!world || !controlled || !match) {
+            o.stage=Stage::idle;
+            return o;
+        }
+        if (!get(world,0x15bd4,o.tick) || !drive(controlled,o)) return o;
+        Rows loads,wood;
+        if (!vector_at(world,0x5668,sizeof(Load),65536,loads) ||
+            !vector_at(world,0xfac0,0x2e0,500000,wood)) return o;
+
+        // Collect just the drum's targets before scanning the tree list.
+        // Multiple teeth on one target count once. Keep the strongest load.
+        Load hits[16]{};
+        std::size_t count=0;
+        for (std::size_t i=0; i<loads.count; ++i) {
+            Load r;
+            if (!get(loads.first,i*sizeof r,r)) return o;
+            if (r.source!=o.drum || r.target==invalid || r.target==o.drum) continue;
+            if (!finite(r.at) || !std::isfinite(r.normal_y) || std::abs(r.normal_y)>1.001f ||
+                !std::isfinite(r.impulse)) return o;
+            if (r.impulse<=0) continue;
+            std::size_t k=0;
+            while (k<count && hits[k].target!=r.target) ++k;
+            if (k==count) {
+                if (count==16) return o;
+                hits[count++]=r;
+            } else if (bearing(r)>bearing(hits[k]) ||
+                       (bearing(r)==bearing(hits[k]) && r.impulse>hits[k].impulse)) hits[k]=r;
+        }
+        Stage result=Stage::clear;
+        for (std::size_t j=0; count && j<wood.count; ++j) {
+            Body id;
+            if (!get(wood.first,j*0x2e0+0x2c4,id)) return o;
+            for (std::size_t k=0; k<count; ++k) {
+                if (id!=hits[k].target) continue;
+                if (result!=Stage::clear) {
+                    o.target=invalid;
+                    o.stage=Stage::ambiguous;
+                    return o;
+                }
+                std::uint8_t flags[2];
+                if (!get(wood.first,j*0x2e0+0xe0,flags) || flags[0]>1 || flags[1]>1 ||
+                    (flags[0] && flags[1])) return o;
+                result=flags[0] ? Stage::standing : flags[1] ? Stage::log : Stage::felled;
+                if (result==Stage::standing &&
+                    (!get(wood.first,j*0x2e0+0xf4,o.torn) || !std::isfinite(o.torn) ||
+                     o.torn<0 || o.torn>1)) return Observation{};
+                o.index=j;
+                o.target=id;
+                o.hit=hits[k];
+            }
+        }
+        std::uint32_t end;
+        if (!get(world,0x15bd4,end) || end!=o.tick) return Observation{};
+        o.stage=result;
+        return o;
+    }
+};
+} // namespace m800::site

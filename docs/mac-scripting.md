@@ -61,7 +61,33 @@ The following offsets describe local observations for the UUID above. No live me
 
 On this Mac, local analysis interpreted the arithmetic at `0xBEC310–0xBEC39C` and `0xBEC680–0xBEC6A8` with synthetic registers, stopping before the call. All 5,000 pairs of float32 limits matched the compiled prototype bit for bit. An additional 2,268 synthetic hits used 36 orientations and piece fractions from an older local dump, including 22 partial stems. Full lengths of 6, 12 and 24 m and the hit points were synthetic. The largest boundary deviation from the geometric reference was below 0.000001 m. These one-time comparisons supplement the portable tests. No player data is included.
 
-**Remaining work.** A native reader still needs to verify the specific build, a single-player site, the running M800's engaged drive and relative shaft speed, live IDs, protection status and solve freshness. Compare frame-only contact, disabled drum, standing trees and an isolated loose stem. Confirm that the planned target and limits agree with the game's own fracture pass. Determine a safe phase for mutation, including stale body references, effects, accounting and reloading. The current plugin interface alone cannot establish these guarantees. No game code was executed or patched.
+### M800 drum observer and standing trees
+
+[The Mac observer](../native/m800_monitor.cpp) is a separate read-only diagnostic. It checks the main executable’s arm64 UUID before registering the site callback. It uses only the loader’s logging, controlled machine and site callback interfaces. It copies fields within the host process with a bounded read budget and discards the page cache after each callback. It reports changes and periodic samples to the local loader log. No loader or observer is installed by the build.
+
+[The reader](../native/m800_site.hpp) resolves the controlled machine named `delivered_sc_breaker800`. It looks up `drum`, `shaft.flex` and `mulch` by name each time. The lever path at `0x162F70` uses the definition at machine + `0x12E8`, control list at definition + `0x7C0`, channel at control + `0x98` and values at machine + `0x13A8`. The joint speed path at `0x1621F4` uses definition + `0x30` and cached rates at machine + `0x1CE0`. The motion flag requires engine state 2, toggle above 0.5 and absolute shaft speed over 90 degrees/s in either direction. Instantaneous speed alone could include recoil. Check the signed speed trace against the actual reversing strokes.
+
+The load reader keeps positive impulses sourced by the drum. A side hit can matter to standing timber even when it contributes zero downward bearing to a log. A second timber target, a duplicate ID, bad data or an inconsistent tick prevents reporting a unique actionable hit. The tick comparison only checks for a change during the read. It cannot date the physics solve.
+
+| State | Evidence from the Mac build | Interpretation |
+| --- | --- | --- |
+| Standing | Wood byte `0xE0` set, `0xE1` clear | Report the apparent torn-root fraction at `0xF4` and the hit. |
+| Fallen with crown | Both bytes clear | Wait for crown loss and look up the body again. |
+| Bare log | `0xE0` clear, `0xE1` set | Report the bearing component for comparison with the log pass. |
+
+The debug formatter at `0xB56770` distinguishes the three states. The root pass around `0xBE7F40` compares gravity and remaining root resistance. The forced path near `0xBEA0B8` queues a tree and sets the torn fraction to one. The fall transition at `0xBEB31C` receives a site, a current index and a horizontal direction, normalizes the direction, changes the standing state and reports the event. The world hit position cannot substitute for that direction. Crown loss sets the log flag at `0xBED67C`. A standing hit must never be passed directly to the log splitter.
+
+**Offline evidence.** [Synthetic snapshots](../tests/m800_site.cpp) exercise drum identification, engine and lever gating, a stopped shaft, frame contact, stale body generations, conflicting targets, slot selection and stage changes. One resolved log hit goes through the split calculation with a synthetic pose, permission and known solve. On Apple Silicon the test also runs the observer against a stub loader, rejects a mismatched UUID and checks callback registration, invalid reads, logging and switching. The tests cannot confirm the live layout, performance or callback timing.
+
+**Outstanding.** Match a real M800 trace to the game’s own root, crown and break events. Verify single-player authority, protection, solve identity, piece bounds and pose, and a safe point after other consumers finish with each body. Accounting, effects, site changes and reloading also need checks. No private engine routine is invoked by the observer.
+
+### Possible improvements for wheeled vehicles
+
+The [Mac loader interface](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-/blob/main/include/macloader.h) exposes `ml_ground(site,x,z)`. This supplies a way to sample current soil independently of the surveyed design. It still requires a verified world pose for each implement. A chassis position and yaw alone miss bank, pitch, articulation, blade slide and rotation. Neither vehicle currently consumes loader data.
+
+- **PS14.** Compare soil at both knife ends, the centre and a short distance ahead against the grade target and existing bowl-origin estimate. A hollow extending across the knife is stronger evidence for spreading than a single rut. Measure the ground behind the pass to check actual delivery. Retain the load check and early stall relief. Terrain height cannot measure retained bowl volume.
+- **G14.** The controller already computes separate end demands. Compare their planned paths with the moving tips and soil under each tip. Identify whether a miss starts with an incorrect grade target, bank error, blocked lift or a tip hitting a ridge. Limit the affected end first and keep following the designed crossfall.
+- **Both.** Correlate speed, wheel contact if available, cut resistance and edge depth before changing relief. Separate wheel spin from a pinned tool. Individual wheel slip, signed drive control and braking authority remain unverified. This evidence alone cannot implement three governed speeds or downhill cruise.
 
 ## Speed ranges
 

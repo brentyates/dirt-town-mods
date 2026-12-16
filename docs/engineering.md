@@ -56,6 +56,8 @@ The track mixer takes positive steering for a right turn. The keyboard order is 
 
 **Mac fracture prototype, December 16.** [Callback timing and cut calculation](mac-scripting.md#callback-timing-on-this-build) were checked offline. The Apple Silicon test recorders received the expected split and whole-piece arguments. AddressSanitizer and UndefinedBehaviorSanitizer reported no errors in the standalone tests. The actual game has not received a call. The prototype is separate from the M800 v4 installation and has no effect on the G14 or PS14.
 
+**Mac observer, December 16.** The [drum and standing-tree investigation](mac-scripting.md#m800-drum-observer-and-standing-trees) separates root failure, crown loss and bare-log bearing. The arm64 monitor compiled and passed standalone callback tests with simulated records under AddressSanitizer and UndefinedBehaviorSanitizer. No game launch, runtime installation, felling or fracture occurred. All three rebuilt packages matched the installed vehicle files. The [fleet review](mac-scripting.md#possible-improvements-for-wheeled-vehicles) proposes independent soil readings at the knife and blade tips before changing either controller.
+
 ## PS14 v21 loading gear and earlier relief
 
 **Observed on Mac.** The v20 AUTO trace included near-stops with high cutting resistance. One sample showed 0.17 m/s and 367,492 absolute cut force. There was no simultaneous wheel dump. Earlier v17 snapshots showed substantial tyre sinkage and intermittent loss of rear wheel contact. Those snapshots do not establish the cause of the v20 slowdowns.
