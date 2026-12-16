@@ -1,6 +1,9 @@
-"""Package the grader, scraper and forestry mulcher for Dirt Town. Python 3.11+."""
+"""Package fleet vehicles for Dirt Town. Python 3.11+."""
 from pathlib import Path
 import tomllib
+import os
+import shutil
+import subprocess
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parent
@@ -20,6 +23,26 @@ def package(name, contents):
     return path
 
 
+PB_FILES = ('pb600.mesh','snowcat_rig.toml','sc_pb600.jpg')
+PB_CACHE = ROOT / 'build/models'
+
+def pb_assets():
+    # The RC simulator's assets are local to their owner. Never fetch or
+    # publish the model. A checkout without those files builds the rest.
+    source=Path(os.getenv('PB600_MODELS',Path.home()/'projects/pistenbully/sim/assets/models'))
+    inputs=[ROOT/'models/pb600.py',ROOT/'models/tracked.py',source/'rig.json',*source.glob('*.glb')]
+    outputs=[PB_CACHE/name for name in PB_FILES]
+    complete=all(f.is_file() for f in outputs)
+    if not (source/'rig.json').is_file():
+        if not complete:
+            print('Skipping private PB600 geometry (set PB600_MODELS to the simulator export).')
+        return complete
+    if not complete or max(f.stat().st_mtime for f in inputs)>min(f.stat().st_mtime for f in outputs):
+        blender=os.getenv('BLENDER') or shutil.which('blender') or '/Applications/Blender.app/Contents/MacOS/Blender'
+        subprocess.run([blender,'-b','-t','6','--python-exit-code','1','-P','models/pb600.py'],
+                       cwd=ROOT,check=True)
+    return True
+
 def vehicle(folder):
     base = SRC / folder
     version = tomllib.loads((base / 'mod.toml').read_text())['version']
@@ -29,7 +52,11 @@ def vehicle(folder):
         return package(f'Prairie-Breaker-M800-v{version}-Mac',
                        {folder + '/' + k:v for k,v in files.items()})
     source = (SRC / 'grade_core.luau').read_text() + '\n'
-    if folder == 'sc_g14':
+    if folder == 'sc_pb600':
+        stem = f'PistenBully-600-Select-v{version}'
+        step = 'groom.luau'
+        source += (SRC / step).read_text()
+    elif folder == 'sc_g14':
         stem = f'Prairie-Line-G14-v{version}'
         step = 'grader.luau'
         source += (SRC / 'grader.luau').read_text()
@@ -39,12 +66,17 @@ def vehicle(folder):
         source += (SRC / 'scraper.luau').read_text() + '\n'
         source += (SRC / 'fill.luau').read_text()
     data = {f.name: f.read_bytes() for f in base.iterdir() if f.suffix in {'.toml','.mesh','.jpg'}}
+    if folder=='sc_pb600':
+        data.update({name:(PB_CACHE/name).read_bytes() for name in PB_FILES})
     data[step] = source.encode()
     return package(stem + '-Mac', {folder + '/' + k: v for k,v in data.items()})
 
 
 def build():
-    return [vehicle('sc_g14'), vehicle('sc_prairie'), vehicle('sc_m800')]
+    archives = [vehicle('sc_g14'), vehicle('sc_prairie'), vehicle('sc_m800')]
+    if pb_assets():
+        archives.append(vehicle('sc_pb600'))
+    return archives
 
 
 if __name__ == '__main__':

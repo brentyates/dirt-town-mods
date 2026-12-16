@@ -24,6 +24,16 @@ From the repository root run `python3 verify.py`. Python 3.11+ and a Lua interpr
 
 The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical references. The v9 scraper used the v8 height controller. Keep the comparison stable as new controllers evolve.
 
+## PistenBully 600 Select v1
+
+The private [simulator conversion](../models/README.md#pistenbully-600-select) scales the rig to full size, reverses X and Z, and measures height from the track ground plane. It retains all 362,341 triangles from the 20 rigid assemblies. With running gear the mesh has 540,669 triangles, 583,211 vertices and 190 parts. Each side has 72 moving track bars, four road wheels, an idler and a sprocket. The rig includes 13 visual hydraulic links. The shared tracked geometry helpers also reproduce the M800 mesh and rig byte for byte.
+
+The [600 Select technical data, pp. 14–15](https://www.pistenbully.com/_Resources/Persistent/8/6/4/a/864a623eb8a60c548e5668ad52f80c5910c1d612/Broschuere_600select_en.pdf#page=14) informed the 295 kW engine, 8,500 kg carrier and 23 km/h travel speed. The open blade follows the simulator's 5.54 m span. Attachment mass (2,037 kg total) and 92 kN tractive effort are modelling assumptions. Eight bodies and ten rams move the implements. Only the 3.192 m centre blade supplies the native grade reading. Each wing has a separate contact profile. The rear finisher is a passive drag with folding tips. Its visible shafts do not rotate. Snow, corduroy and soil compaction are outside this controller.
+
+The PB600 uses the same grade demand and end calculations as the PS14 and G14. Manual lift or tilt under tilt lock releases grade hold. During a sustained forward push, load above 32 kN at less than 0.43 m/s for 0.18 seconds starts relief, capped at 20 cm. The rear float controller remembers reverse until forward input resumes. Native tracked ranges work independently of the optional wheeled plugin.
+
+Offline verification passed for all four archives. PB600 tests covered geometry, pins, controls, grade, crossfall, overload relief, manual handoff, wing input and reversing at 30, 60 and 120 Hz for the controller. The existing vehicle archives were unchanged. The local six-file installation matched the PB600 archive. The game was kept closed. Check acceptance of the high-detail mesh, frame rate, steering direction, blade wing contact and rear float on uneven dirt before treating the vehicle as playtested.
+
 ## PS14 v24
 
 **16 December 2026, offline only.** The [v23 Flower Hill session](#ps14-v23-and-g14-v10) exposed a loaded plate stranded at 2.066 m. Repeated invalid readings cleared the normal return timer. The [material controller](../src/fill.luau) now times continuous interruption separately and starts retracting after 0.75 s while retaining evidence of a cut. Brakes, reversing, an empty seat or a stopped engine suspend material motion. A confirmed hollow can interrupt a partial return. The nine-point protocol stays at 23. Only the PS14 controller and manifest changed in the vehicle archives.

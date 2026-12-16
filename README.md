@@ -25,11 +25,34 @@ The verification command rebuilds the releases, unpacks each ZIP into a temporar
 
 | ZIP in `dist/` | Contents |
 | --- | --- |
+| PistenBully-600-Select-v1-Mac | [Local build](models/README.md#pistenbully-600-select) from the private simulator model with folding blade wings, grade hold and a passive rear finisher |
 | Prairie-Breaker-M800-v4-Mac | Tracked forestry mulcher with a 2.3 m drum, push frame, automatic head height and three speed ranges |
 | Prairie-Line-G14-v10-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
 | Prairie-PS14-v24-Mac | Scraper with [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
 
 Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
+
+### PistenBully 600 Select
+
+Install the generated `sc_pb600` folder. For a first pass, press **1**, drive with the arrows and lower the blade with **S**. Press **N** to float the rear finisher. It lifts when backing up and stays up until you drive forward again. The speed ranges and grade hold work through the vehicle's own controls.
+
+| Default keys | Action |
+| --- | --- |
+| Arrows, Space | Drive and steer, brake |
+| 1 / 2 / 3 | Crawl, work and travel (nominally 4, 8 and 23 km/h) |
+| W / S | Raise or lower blade and release grade hold |
+| A / D, Q / E | Tilt blade, angle blade |
+| Left Shift + W / S | Change blade pitch |
+| Z / X | Cup or open both blade wings |
+| Left Shift + Q / A | Cup or open left wing |
+| Left Shift + E / D | Cup or open right wing |
+| / | Toggle grade hold on the centre blade after selecting a grade |
+| Comma / period | Lower or raise offset by 2 cm |
+| N | Toggle finisher float and reverse lift |
+| I / K, J / L | Raise or lower finisher (cancels float), swing finisher |
+| Left Shift + I / K | Fold or unfold finisher tips |
+
+The finisher drags over dirt. Its shafts are stationary and it does not generate a snow surface. See [engineering notes and live checks](docs/engineering.md#pistenbully-600-select-v1).
 
 ### Optional Mac terrain sensing and 1/2/3 speeds
 

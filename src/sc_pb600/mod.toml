@@ -1,0 +1,9 @@
+format = 2
+id = "sc_pb600"
+name = "PistenBully 600 Select"
+author = "Shift Change"
+version = 1
+
+[[item]]
+id = "sc_pb600"
+file = "pb600.toml"

@@ -1,0 +1,484 @@
+name = "PistenBully 600 Select - tracked groomer"
+
+[scripts]
+step = "groom.luau"
+
+# The simulator's tub origin sits 414.89 mm above the ground at full scale.
+# Dimensions use +X left, +Y up and +Z forward.
+[[body]]
+name = "carrier"
+part = "carrier"
+mass = 8500
+center_of_mass = [0,1.01,-0.14]
+inertia_box = [1.66,0.94,2.13]
+solver = { velocity_steps = 40, position_steps = 8 }
+hull = true
+shape = [
+ { box = [0.43,0.36,2.14], at = [0,0.745,-0.12] },
+ { box = [0.80,0.27,1.56], at = [1.281,0.461,0] },
+ { box = [0.80,0.27,1.56], at = [-1.281,0.461,0] },
+ { box = [1.15,0.79,0.84], at = [0,1.93,1.16] },
+ { box = [1.12,0.27,0.43], at = [0,1.42,-0.13] },
+ { box = [0.93,0.099,0.96], at = [0,1.125,-1.55] }
+]
+
+[[body]]
+name = "push"
+part = "push"
+origin = [0,0.4753,1.9373]
+mass = 210
+center_of_mass = [0,0.49,2.58]
+inertia_box = [0.51,0.12,0.71]
+solver = { velocity_steps = 40, position_steps = 8 }
+shape = [
+ { box = [0.081,0.074,0.63], at = [0.35,0.49,2.62], ground = false },
+ { box = [0.081,0.074,0.63], at = [-0.35,0.49,2.62], ground = false }
+]
+
+# Only the centre section has a native grade face. Each wing has its own
+# ground contact and follows the real hinge, including when folded in.
+[[body]]
+name = "blade"
+part = "blade"
+origin = [0,0.314,3.8854]
+mass = 485
+center_of_mass = [0,0.79,3.661]
+inertia_box = [1.596,0.55,0.24]
+cut = { sharpness = 0.014, face = { width = 3.192, height = 0.924, thickness = 0.046, at = [0,0.314,3.8854] } }
+shape = [
+ { profile = [[0,0],[0.119,-0.082],[0.327,-0.157],[0.51,-0.178],[0.718,-0.142],[0.924,-0.05]], width = 3.192, thickness = 0.046, at = [0,0.314,3.8854], grains = true }
+]
+
+[[body]]
+name = "left"
+part = "left"
+origin = [1.596,0.6292,3.7153]
+mass = 116
+center_of_mass = [2.157,0.781,3.73]
+inertia_box = [0.59,0.484,0.18]
+cut = { sharpness = 0.014 }
+shape = [
+ { profile = [[0,0],[0.119,-0.082],[0.327,-0.157],[0.51,-0.178],[0.718,-0.142],[0.924,-0.05]], width = 1.158, thickness = 0.046, at = [2.181,0.314,3.8854], grains = true }
+]
+
+[[body]]
+name = "right"
+part = "right"
+origin = [-1.596,0.6292,3.7153]
+mass = 116
+center_of_mass = [-2.157,0.781,3.73]
+inertia_box = [0.59,0.484,0.18]
+cut = { sharpness = 0.014 }
+shape = [
+ { profile = [[0,0],[0.119,-0.082],[0.327,-0.157],[0.51,-0.178],[0.718,-0.142],[0.924,-0.05]], width = 1.158, thickness = 0.046, at = [-2.181,0.314,3.8854], grains = true }
+]
+
+# Passive comb and skids. No second blade face or scripted terrain edits.
+[[body]]
+name = "finisher"
+part = "finisher"
+origin = [0,0.9926,-2.1587]
+mass = 1020
+center_of_mass = [0,0.524,-3.751]
+inertia_box = [2.26,0.48,0.816]
+bears = true
+shape = [
+ { box = [0.14,0.085,0.692], at = [0,0.91,-2.92] },
+ { box = [2.225,0.239,0.322], at = [0,0.385,-3.865], grains = true },
+ { box = [2.742,0.031,0.204], at = [0,0.077,-4.536], grains = true }
+]
+
+[[body]]
+name = "finisher_left"
+part = "finisher_left"
+origin = [2.2645,0.2829,-3.5806]
+mass = 45
+center_of_mass = [2.715,0.255,-3.428]
+inertia_box = [0.45,0.158,0.224]
+bears = true
+shape = [{ box = [0.438,0.048,0.183], at = [2.722,0.15,-3.44], grains = true }]
+
+[[body]]
+name = "finisher_right"
+part = "finisher_right"
+origin = [-2.2645,0.2829,-3.5806]
+mass = 45
+center_of_mass = [-2.715,0.255,-3.428]
+inertia_box = [0.45,0.158,0.224]
+bears = true
+shape = [{ box = [0.438,0.048,0.183], at = [-2.722,0.15,-3.44], grains = true }]
+
+[[joint]]
+name = "lift_pin"
+kind = "hinge"
+parent = "carrier"
+child = "push"
+at = [0,0.4753,1.9373]
+axis = [-1,0,0]
+min_deg = -11.4
+max_deg = 24.25
+
+[[joint]]
+name = "ball"
+kind = "gimbal"
+parent = "push"
+child = "blade"
+at = [0,0.4753,3.3163]
+axes = [
+ { name = "slew", axis = [0,1,0], min_deg = -17, max_deg = 17 },
+ { name = "tilt", axis = [0,0,1], min_deg = -7.5, max_deg = 7.5 },
+ { name = "rake", axis = [1,0,0], min_deg = -12, max_deg = 12 }
+]
+
+[[joint]]
+name = "wing_l"
+kind = "hinge"
+parent = "blade"
+child = "left"
+at = [1.596,0.6292,3.7153]
+axis = [0,-1,0]
+min_deg = -20.75
+max_deg = 27.75
+
+[[joint]]
+name = "wing_r"
+kind = "hinge"
+parent = "blade"
+child = "right"
+at = [-1.596,0.6292,3.7153]
+axis = [0,1,0]
+min_deg = -20.75
+max_deg = 27.75
+
+[[joint]]
+name = "stinger"
+kind = "gimbal"
+parent = "carrier"
+child = "finisher"
+at = [0,0.9926,-2.1587]
+axes = [
+ { name = "swing", axis = [0,1,0], min_deg = -12, max_deg = 12 },
+ { name = "raise", axis = [1,0,0], min_deg = -4, max_deg = 22 }
+]
+
+[[joint]]
+name = "flap_l"
+kind = "hinge"
+parent = "finisher"
+child = "finisher_left"
+at = [2.2645,0.2829,-3.5806]
+axis = [0,0.70710678,0.70710678]
+min_deg = 0
+max_deg = 85
+
+[[joint]]
+name = "flap_r"
+kind = "hinge"
+parent = "finisher"
+child = "finisher_right"
+at = [-2.2645,0.2829,-3.5806]
+axis = [0,-0.70710678,-0.70710678]
+min_deg = 0
+max_deg = 85
+
+[[seat]]
+name = "station"
+body = "carrier"
+eye = [0.368,2.269,1.435]
+fov_deg = 88
+chase_focus = { body = "carrier", at = [0,0,-0.28], up = 1.12 }
+chase_distance_scale = 1.34
+
+[[engine]]
+name = "diesel"
+seat = "station"
+power = 295000
+idle_rpm = 760
+rated_rpm = 2000
+start_s = 1.55
+
+[[control]]
+name = "travel"
+kind = "axis"
+label = "Travel"
+ends = ["reverse","forward"]
+key = "Up / Down"
+pad = "-LS y"
+
+[[control]]
+name = "steering"
+kind = "axis"
+label = "Steer tracks"
+ends = ["left","right"]
+key = "Right / Left"
+pad = "LS x"
+
+[[control]]
+name = "brake"
+kind = "hold"
+label = "Brake"
+key = "Space"
+pad = "B"
+
+[[control]]
+name = "speed"
+kind = "select"
+positions = [0.174,0.348,1.0]
+start = 1
+
+[[control]]
+name = "lift"
+kind = "axis"
+label = "Blade height"
+ends = ["lower","raise"]
+key = "W / S"
+pad = "-RS y"
+
+[[control]]
+name = "bank"
+kind = "axis"
+label = "Blade tilt"
+ends = ["raise right","raise left"]
+key = "A / D"
+pad = "-RS x"
+
+[[control]]
+name = "angle"
+kind = "axis"
+label = "Blade angle"
+ends = ["right end back","left end back"]
+key = "Q / E"
+pad = "d-pad left / d-pad right"
+
+[[control]]
+name = "pitch"
+kind = "axis"
+label = "Blade pitch"
+ends = ["back","forward"]
+key = "Left Shift + W / Left Shift + S"
+pad = "LB + -RS y"
+
+[[control]]
+name = "wings"
+kind = "axis"
+label = "Both blade wings"
+ends = ["open","cup"]
+key = "Z / X"
+
+[[control]]
+name = "left_wing"
+kind = "axis"
+label = "Left wing"
+ends = ["open","cup"]
+key = "Left Shift + Q / Left Shift + A"
+
+[[control]]
+name = "right_wing"
+kind = "axis"
+label = "Right wing"
+ends = ["open","cup"]
+key = "Left Shift + E / Left Shift + D"
+
+[[control]]
+name = "rear"
+kind = "axis"
+label = "Finisher height"
+ends = ["lower","raise"]
+key = "I / K"
+
+[[control]]
+name = "swing"
+kind = "axis"
+label = "Finisher swing"
+ends = ["right","left"]
+key = "J / L"
+
+[[control]]
+name = "flaps"
+kind = "axis"
+label = "Finisher tips"
+ends = ["extend","fold"]
+key = "Left Shift + I / Left Shift + K"
+
+[[control]]
+name = "groom"
+kind = "press"
+label = "Float finisher and lift in reverse"
+key = "N"
+
+[[filter]]
+name = "mixer"
+throttle = "travel.value"
+steer = "steering.value"
+
+[[track_pair]]
+name = "belts"
+x = 1.281
+axle_y = 0.476
+stations = 5
+spacing = 0.749
+radius = 0.476
+width = 1.638
+rolling_resistance = 0.045
+
+[[hydrostatic_drive]]
+name = "transmission"
+engine = "diesel"
+tracks = "belts"
+left = "mixer.left"
+right = "mixer.right"
+brake = "brake.value"
+range = { share = "speed.value" }
+top_speed = 6.389
+rimpull = 92000
+stroke_s = 0.76
+brake_rise_s = 0.18
+pivot_speed = 0.61
+turn_speed = 0.75
+
+[[pump]]
+name = "pump"
+engine = "diesel"
+
+[[ram]]
+name = "hoist"
+joint = "lift_pin"
+pump = "pump"
+ask = "lift.value"
+rate_deg = 14
+relief = 104000
+
+[[ram]]
+name = "rotate"
+joint = "ball.slew"
+pump = "pump"
+ask = "angle.value"
+rate_deg = 12
+relief = 58000
+
+[[ram]]
+name = "roll"
+joint = "ball.tilt"
+pump = "pump"
+ask = "bank.value"
+rate_deg = 8
+relief = 49000
+
+[[ram]]
+name = "rake"
+joint = "ball.rake"
+pump = "pump"
+ask = "pitch.value"
+rate_deg = 11
+relief = 46000
+
+[[ram]]
+name = "cup_l"
+joint = "wing_l"
+pump = "pump"
+rate_deg = 21
+relief = 23800
+
+[[ram]]
+name = "cup_r"
+joint = "wing_r"
+pump = "pump"
+rate_deg = 21
+relief = 23800
+
+[[ram]]
+name = "slew_rear"
+joint = "stinger.swing"
+pump = "pump"
+ask = "swing.value"
+rate_deg = 9
+relief = 47000
+
+[[ram]]
+name = "lift_rear"
+joint = "stinger.raise"
+pump = "pump"
+ask = "rear.value"
+rate_deg = 13
+relief = 63000
+float_relief = 6100
+
+[[ram]]
+name = "tip_l"
+joint = "flap_l"
+pump = "pump"
+ask = "flaps.value"
+rate_deg = 36
+relief = 4900
+
+[[ram]]
+name = "tip_r"
+joint = "flap_r"
+pump = "pump"
+ask = "flaps.value"
+rate_deg = 36
+relief = 4900
+
+[[grade_hold]]
+name = "grade"
+body = "carrier"
+edge = { body = "blade", across = [1,0,0], width = 3.192 }
+engine = "diesel"
+tilt_lock = true
+step = 0.02
+offset_max = 1.0
+
+[[recovery]]
+body = "carrier"
+side = "rear"
+at = [0,0.81,-2.495]
+
+[[lamp]]
+part = "carrier"
+at = [0.592,2.715,1.825]
+aim = [0.09,-0.32,1]
+
+[[lamp]]
+part = "carrier"
+at = [-0.592,2.715,1.825]
+aim = [-0.09,-0.32,1]
+
+[[lamp]]
+part = "carrier"
+kind = "tail"
+at = [1.03,2.334,0.281]
+aim = [0,0,-1]
+
+[[lamp]]
+part = "carrier"
+kind = "tail"
+at = [-1.03,2.334,0.281]
+aim = [0,0,-1]
+
+[warning_light]
+part = "carrier"
+at = [0.831,2.869,1.465]
+
+[[engine_voice]]
+name = "sound"
+engine = "diesel"
+gain = 0.21
+cylinders = 6
+pipe_m = 1.25
+muffler_m = 0.77
+stack_m = 0.9
+turbo = 0.73
+
+[model]
+file = "pb600.mesh"
+rig = "snowcat_rig.toml"
+frames = [
+ { body = "carrier", at = [0,0,0] },
+ { body = "push", at = [0,0.4753,1.9373] },
+ { body = "blade", at = [0,0.314,3.8854] },
+ { body = "left", at = [1.596,0.6292,3.7153] },
+ { body = "right", at = [-1.596,0.6292,3.7153] },
+ { body = "finisher", at = [0,0.9926,-2.1587] },
+ { body = "finisher_left", at = [2.2645,0.2829,-3.5806] },
+ { body = "finisher_right", at = [-2.2645,0.2829,-3.5806] }
+]

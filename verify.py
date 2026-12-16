@@ -76,7 +76,8 @@ def check_mod(base):
             continue
         assert d['control'][0]['name']=='travel' and d['control'][0]['kind']=='axis'
         selector, = (c for c in d['control'] if c['kind']=='select')
-        assert selector==dict(name='speed',kind='select',positions=[.10,.20,1.0],start=1)
+        positions=[.174,.348,1.0] if base.name=='sc_pb600' else [.10,.20,1.0]
+        assert selector==dict(name='speed',kind='select',positions=positions,start=1)
         assert all(k.strip() not in {'1','2','3'} for c in d['control']
                    for k in c.get('key','').split('/'))
         assert len(d['grade_hold'])==1
@@ -90,11 +91,20 @@ def check_mod(base):
         assert edge['width'] == face['width'] and edge['across'] == [1, 0, 0]
         assert sum('face' in b.get('cut', {}) for b in bodies.values()) == 1
         rig = read(d['model']['rig'])
-        for wheel in rig['road_wheel']:
-            assert wheel['part'] in parts
+        if base.name!='sc_pb600':
+            for wheel in rig['road_wheel']:
+                assert wheel['part'] in parts
         for cyl in rig.get('pinned_ram',[]):
             assert parts[cyl['barrel']]>=0 and parts[cyl['rod']]>=0
         assert (base/d['scripts']['step']).is_file()
+
+
+def run_native_test(probe, *args):
+    if sys.platform=='darwin':
+        # Sign locally built test executables before running them on macOS.
+        subprocess.run(['codesign','--force','--sign','-',probe],check=True)
+        subprocess.run(['codesign','--verify','--strict',probe],check=True)
+    subprocess.run([probe,*args],check=True)
 
 
 def main():
@@ -107,7 +117,7 @@ def main():
     def test(file,*arguments):
         subprocess.run([lua, TESTS/file, *arguments],check=True)
     vehicles = build()
-    assert len(vehicles) == 3
+    assert len(vehicles) in (3,4)
     seen = set()
     steps = {}
     for path in vehicles:
@@ -127,7 +137,7 @@ def main():
                         probe=Path(temp)/name
                         subprocess.run([cxx,'-std=c++17','-Wall','-Wextra','-pedantic','-O2',
                                         TESTS/(name+'.cpp'),'-o',probe],check=True)
-                        subprocess.run([probe],check=True)
+                        run_native_test(probe)
                     if sys.platform=='darwin' and os.uname().machine=='arm64':
                         subprocess.run([cxx,'-std=c++17','-O2','-Wall','-Wextra','-Werror',
                                         '-fvisibility=hidden','-dynamiclib','-undefined','dynamic_lookup',
@@ -135,6 +145,9 @@ def main():
                                        check=True)
                 else:
                     print('Skipped offline M800 native prototype tests (no c++ compiler).')
+            elif folder.name=='sc_pb600':
+                subprocess.run([sys.executable, TESTS/'pb600.py', folder],check=True)
+                test('groom.lua',folder/'groom.luau')
             elif folder.name=='sc_g14':
                 subprocess.run([sys.executable, TESTS/'grader_spawn.py', folder],check=True)
                 controller = folder/'grader.luau'
@@ -172,7 +185,12 @@ def main():
                 test('knife.lua', controller, boxes)
                 test('cut_load.lua', controller, str(sum(b['mass'] for b in ps['body'])),
                      str(ps['engine'][0]['power']), str(ps['wheel_drive'][0]['rimpull']))
-    assert seen == {'sc_prairie', 'sc_g14', 'sc_m800'}
+    assert seen-{'sc_pb600'} == {'sc_prairie', 'sc_g14', 'sc_m800'}
+    if 'sc_pb600' not in seen:
+        with tempfile.TemporaryDirectory() as temp:
+            script=Path(temp)/'groom.luau'
+            script.write_text((ROOT/'src/grade_core.luau').read_text()+'\n'+(ROOT/'src/groom.luau').read_text())
+            test('groom.lua',script)
     if sys.platform=='darwin' and os.uname().machine=='arm64' and shutil.which('c++'):
         sdk=os.environ.get('DIRT_TOWN_MAC_SDK')
         if sdk:
@@ -182,7 +200,7 @@ def main():
                 probe=Path(temp)/'switch-check'
                 subprocess.run([*flags,'-DPRAIRIE_SWITCH_SDK',TESTS/'quick_switch.cpp',
                                 '-o',probe],check=True)
-                subprocess.run([probe],check=True)
+                run_native_test(probe)
                 subprocess.run([*flags,'-fvisibility=hidden','-dynamiclib','-undefined','dynamic_lookup',
                                 ROOT/'native/quick_switch.cpp','-o',Path(temp)/'prairie_switch.dylib'],check=True)
         else:
@@ -197,10 +215,10 @@ def main():
                 probe=base/'fleet-link'
                 subprocess.run(['c++','-std=c++17','-O2','-Wall','-Wextra','-Werror',
                                 '-DPRAIRIE_LUA',TESTS/'m800_site.cpp',*flags,'-o',probe],check=True)
-                subprocess.run([probe,base/'PS14',base/'G14',TESTS/'road.lua'],check=True)
+                run_native_test(probe,base/'PS14',base/'G14',TESTS/'road.lua')
         else:
             print('Skipping optional native bridge link test (requires pkg-config and Lua headers).')
-    print('All three vehicle archives passed offline checks.')
+    print(f'All {len(vehicles)} vehicle archives passed offline checks.')
 
 
 if __name__=='__main__':
