@@ -6,6 +6,7 @@ local traceTime = 0
 -- keep that evidence until a complete push or manual takeover.
 local swept, cuttingTime, returning, idleTime = 0, 0, true, 0
 local minimumCut = .18
+local heavyCut = 143500
 local function hasLoad()
     return swept >= minimumCut and cuttingTime >= .45
 end

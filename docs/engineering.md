@@ -44,6 +44,18 @@ The track mixer takes positive steering for a right turn. The keyboard order is 
 
 **V2 in-game retest pending.** On level ground confirm left and right steering, then compare requested and measured rpm before contact and against one pine. Compare the logged km/h at full travel input in each range. Check restart after a jam and how much wood remains. Verify actual clearance on a slope when the trace reports nominal height.
 
+## PS14 v21 loading gear and earlier relief
+
+**Observed on Mac.** The v20 AUTO trace included near-stops with high cutting resistance. One sample showed 0.17 m/s and 367,492 absolute cut force. There was no simultaneous wheel dump. Earlier v17 snapshots showed substantial tyre sinkage and intermittent loss of rear wheel contact. Those snapshots do not establish the cause of the v20 slowdowns.
+
+**Drive.** The PS14 adds an 8.00 first ratio ahead of the five existing forward ratios. At rated RPM, 5.01 km/h is close to the 4.99 km/h where 284 kW divided by speed equals 205 kN. This calculation ignores losses and slip. Both axles remain powered. The engine, rimpull limit, reverse, final drive and road speed are unchanged. Try tyre pressure 285 instead of 320 and friction 1.04 instead of 1.00 for a modest change on loose ground. The G14 already has a lower first gear and uses a different road transmission and blade relief system. No shared grade change was needed.
+
+**AUTO.** With at least 70% forward demand, start the small lift after 0.12 s above 112,750 force below 1.10 m/s. A pin below 0.25 m/s with recent contact qualifies after 0.35 s. One brief light contact expires before it can trigger rescue. Hold the original reference through recovery to avoid stacking repeated 6 cm allowances. The spread interlock stays at 143,500. Hydraulic rates and manual takeover are unchanged.
+
+**Offline comparison.** The 10-second cut at 60 Hz used the same resistance and traction limits for both controllers. At full pull, v20 to v21 travel rose from 8.49 to 9.65 m and stopped time fell from 0.28 to 0 s. Estimated swept volume fell from 2.19 to 2.13 m³. At 75% available pull, travel rose from 8.18 to 9.27 m, stopped time fell from 1.10 to 0.43 s and estimated swept volume rose from 1.66 to 1.94 m³. The v21 simulations passed at 30, 60 and 120 Hz. These tests isolate controller behaviour. They do not simulate automatic shifts, tyre deformation, traction changes or actual bowl fill.
+
+**In-game check pending.** Compare a full-pedal pass on firm ground and in sand, checking first-to-second shifts, any wheelspin and whether the blade returns to grade. Compare sinkage, slip, wheel loads and gear in a dump taken under forward power. Confirm that the lighter cut still leaves enough material to spread.
+
 ## G14 v8 and PS14 v20 on rough ground
 
 **Field evidence from G14 v7 and PS14 v19.** The player still saw occasional grader misses and found the scraper underwhelming on rough ground. Of 613 occupied G14 readings, 41 had elevation at or above 7.45° and at least one end more than 5 cm below the requested line. In one stretch the centre was over 3 m below target at full lift. This measures distance to the reference, not soil removed. No simultaneous dump established why that line was so high. Of 676 PS14 readings, 112 were taking up space behind the load, 38 were metering feed and 112 were retracting. These roughly one-second samples cannot measure actual discharge.

@@ -101,7 +101,9 @@ end
 local rise, slow, anchor, recovery = 0, 0, nil, 0
 local rollback, announced = 0, false
 local pinned, contact = 0, 0
-local heavyCut = 143500
+-- Start easing before a stall. Keep the ejector's independent cut
+-- interlock unchanged so a lighter bite doesn't also change spreading.
+local easeForce, pinnedDelay = 112750, .35
 local biteLift = 0
 
 local function resetRelief()
@@ -133,13 +135,13 @@ local function relieve(dt, err, travel, v, force, gap, previousGap)
     -- A spinning wheel can lose contact and briefly unload the knife.
     -- Require a sustained loss of progress for the larger rescue lift.
     local clear = gap and gap >= .07 and gap-err > .025 and rise == 0
-    contact = force >= 5000 and not clear and .35 or math.max(0, contact-dt)
+    contact = driving and force >= 5000 and not clear and .25 or math.max(0, contact-dt)
     -- Once pinned, unloading the knife alone is not recovery. Wait for
     -- ground speed or release of forward power, within the lift limit.
-    pinned = driving and v < .20 and (contact > 0 or pinned >= .50) and pinned+dt or 0
-    slow = driving and force > heavyCut and v < .70 and slow+dt or 0
-    local stuck = pinned >= .50
-    if slow >= .20 or stuck then
+    pinned = driving and v < .25 and (contact > 0 or pinned >= pinnedDelay) and pinned+dt or 0
+    slow = driving and force > easeForce and v < 1.10 and slow+dt or 0
+    local stuck = pinned >= pinnedDelay
+    if slow >= .12 or stuck then
         if not anchor then
             anchor = math.clamp(-err, 0, .55)
             rise = math.max(rise, anchor)
@@ -154,8 +156,10 @@ local function relieve(dt, err, travel, v, force, gap, previousGap)
     else
         recovery = math.max(0, recovery - dt)
         if recovery == 0 then
-            if rise <= .060 then anchor = nil end
+            -- A renewed cut during recovery belongs to the same lift.
+            -- Re-anchoring on the raised knife stacks successive offsets.
             rise = math.max(0, rise - (rise > .060 and .10 or .055)*dt)
+            if rise == 0 then anchor = nil end
         end
     end
 end

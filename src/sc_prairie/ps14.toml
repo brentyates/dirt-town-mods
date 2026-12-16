@@ -343,10 +343,10 @@ mass = 530
 rim_radius = 0.47
 tyre_freq = 4
 tyre_damping = 0.65
-friction = 1.0
+friction = 1.04
 keyed = 0.36
 rolling_resistance = 0.035
-tyre_pressure = 320
+tyre_pressure = 285
 
 [[axle]]
 name = "front"
@@ -375,7 +375,9 @@ top_speed = 11.1
 rise_s = 1.2
 brake_rise_s = 0.21
 engine_brake = 0.32
-gear_ratios = [5.75,3.54,2.25,1.46,1.0]
+# Lower loading gear near the power/rimpull crossover. Retain the five
+# original forward ratios for the transition from cutting to hauling.
+gear_ratios = [8.0,5.75,3.54,2.25,1.46,1.0]
 reverse_ratios = [-5.75,-3.54]
 differential_ratio = 19
 

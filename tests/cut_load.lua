@@ -38,7 +38,7 @@ local function tick(dt)
   assert(not unexpected,'requested another ram during loading')
   return ask
 end
-local function run(hz,assist)
+local function run(hz,assist,traction)
   local dt=1/hz
   reset()
   s.v=1
@@ -52,7 +52,9 @@ local function run(hz,assist)
     local hard=t>1 and t<=5
     local resistance=pull*(hard and 1.2 or .45)*depth/.10
     local drag=.08*pull
-    local available=math.min(pull,power/math.max(s.v,.01))
+    -- Limit available drawbar pull independently of cut resistance.
+    -- This is a stress test, not a model of tyre pressure or sinkage.
+    local available=math.min(pull*traction,power/math.max(s.v,.01))
     s.drive=math.min(1,(resistance+drag)/available)
     s.force=resistance
     s.err=-y
@@ -64,7 +66,7 @@ local function run(hz,assist)
     if s.v<.05 then stall=stall+dt end
     y=y-ask*.32*dt
     peak=math.max(peak,y)
-    assert(y>=-1e-8 and y<=.06001)
+    assert(y>=-1e-8 and y<=(traction==1 and .06001 or .15))
   end
   assert(math.abs(y)<=.0031,'failed to return to grade')
   assert(#notices==(assist and 2 or 1) and #log<=13)
@@ -73,19 +75,37 @@ end
 
 for _,hz in ipairs({30,60,120})do
   local dt=1/hz
-  local a,b=run(hz,false),run(hz,true)
+  local a,b=run(hz,false,1),run(hz,true,1)
   assert(a.peak==0 and a.stall>b.stall and b.distance>a.distance and b.peak>0)
   out(string.format('PS14 synthetic cut %d Hz: stopped %.2f -> %.2f s, travel %.2f -> %.2f m, peak relief %.1f mm, swept %.2f -> %.2f m3',
       hz,a.stall,b.stall,a.distance,b.distance,1000*b.peak,a.volume,b.volume))
 
-  for k,v in pairs({force=143500,travel=.69,v=.7}) do
+  assert(b.stall<.01 and b.distance>9.5 and b.volume>2.05)
+  local limited=run(hz,true,.75)
+  assert(limited.stall<.60 and limited.distance>9 and limited.volume>1.8)
+  out(string.format('PS14 at 75%% available pull %d Hz: stopped %.2f s, travel %.2f m, swept %.2f m3',
+      hz,limited.stall,limited.distance,limited.volume))
+
+  for k,v in pairs({force=112750,travel=.69,v=1.10}) do
     reset();s[k]=v
     for i=1,hz do assert(tick(dt)==0,k) end
   end
-  reset()
-  for i=1,math.floor(hz*.15) do assert(tick(dt)==0) end
-  s.force=0;assert(tick(dt)==0);s.force=pull
-  for i=1,math.floor(hz*.15) do assert(tick(dt)==0) end
+  -- Ease at a rolling speed and load that previously went untreated.
+  -- Two short pulses separated by a gap must not combine.
+  reset();s.force=125000;s.v=.95
+  for i=1,math.floor(hz*.10) do assert(tick(dt)==0) end
+  s.force=0;assert(tick(dt)==0)
+  s.force=125000
+  for i=1,math.floor(hz*.10) do assert(tick(dt)==0) end
+  for i=1,math.ceil(hz*.09) do tick(dt) end
+  assert(ask<0,'missed early relief on a moving cut')
+  -- One light contact followed by unloaded travel should not arm rescue.
+  reset();s.v=.22;s.force=20000;tick(dt);s.force=0
+  for i=1,hz do assert(tick(dt)==0) end
+  s.force=20000
+  for i=1,math.floor(.32*hz) do assert(tick(dt)==0) end
+  for i=1,math.ceil(.10*hz) do tick(dt) end
+  assert(ask<0,'late low-speed rescue under light contact')
   -- Parked without throttle. Forward demand can recover a pinned start.
   reset();s.v=0;s.travel=0
   for i=1,hz do assert(tick(dt)==0) end
@@ -113,7 +133,7 @@ for _,hz in ipairs({30,60,120})do
     s.err=-y
     tick(dt)
     y=y-ask*.32*dt
-    if i<.45*hz then assert(y==0) end
+    if i<.35*hz then assert(y==0) end
   end
   assert(y>.46 and y<=.521,'failed to break out under pulsed load')
   s.force,s.v=0,1

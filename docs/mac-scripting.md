@@ -16,7 +16,7 @@ The scraper sets the bowl origin and the cut face reference to [0, 0.48, 0]. The
 
 **Grade.** The height error is target height plus selected offset minus the edge height. A positive error calls for lift. The PS14 trunnion uses a negative valve request to lift. The G14 uses a positive one. Both share grade readings and end error calculations and release AUTO on manual lift. The G14 also releases on manual bank, individual end input or float. Its cross error depends on the road gradient projected along the horizontal direction of the rotated blade. A longitudinal climb therefore matters with an angled blade. The Mac calculation returns actual rise minus target rise across the full edge in metres. The two lift errors are centre minus half the cross error and centre plus half the cross error. Confirm the response on a live slope.
 
-**Load.** In the local simulation path, pump and drive loads are each clamped to 0–1. Overall load is their maximum. A pump at 95% and drive at 30% therefore give the same overall reading as the reverse. Use the separate channels. The cut force is a machine-level scalar and can include a pinned tool. Its units, sign, idle noise and timing still need calibration. Valley readings showed cutting force over hollows. The [v20 controller](PS14-loading.md) pauses feed at an absolute reading of 143,500. It uses resistance, time and distance near the ground to infer a cut. No native sensor confirms discharge. Stall relief uses forward input, speed and absolute cut force. A buried knife can unload the drive. Its thresholds are provisional.
+**Load.** In the local simulation path, pump and drive loads are each clamped to 0–1. Overall load is their maximum. A pump at 95% and drive at 30% therefore give the same overall reading as the reverse. Use the separate channels. The cut force is a machine-level scalar and can include a pinned tool. Its units, sign, idle noise and timing still need calibration. Valley readings showed cutting force over hollows. The [v21 controller](PS14-loading.md) pauses feed at an absolute reading of 143,500. It uses resistance, time and distance near the ground to infer a cut. No native sensor confirms discharge. Stall relief uses forward input, speed and absolute cut force. A buried knife can unload the drive. Its thresholds are provisional.
 
 ## Speed ranges
 
@@ -29,7 +29,7 @@ A native `select` control exposes a share of top speed and a position. The track
 | Vehicle | Configured speed | First three forward gears at rated RPM | Highest gear at rated RPM |
 | --- | ---: | ---: | ---: |
 | G14 v8 | 41.04 km/h | 4.15, 5.93, 8.63 km/h | 41.21 km/h |
-| PS14 | 39.96 km/h | 6.97, 11.32, 17.81 km/h | 40.07 km/h |
+| PS14 v21 | 39.96 km/h | 5.01, 6.97, 11.32 km/h | 40.07 km/h |
 
 Calculated from wheel circumference times rated RPM times 0.06, divided by gear ratio and final drive ratio. These estimates assume no slip. They do not predict shift points or downhill speed. The G14 uses a road drive with a service brake and automatic ratios. The PS14 wheel drive has a separate engine brake setting that the road drive does not expose.
 
@@ -72,4 +72,4 @@ Use `machine.name(...)` for a function and `handle:method(...)` for a handle. Re
 1. Verify both items load and check the remapped controls. Confirm manual lift releases AUTO in both directions. Older saves may restore changed joints at rest.
 2. Follow the [PS14 spreading test](PS14-auto-eject.md). Look for false feed on a finished slope, loss of readings or continuous cutting force. Check the physical gate angle at the first extension request.
 3. Set the G14 blade square then turn it both ways on a plane with a known climb and crossfall. Compare the two end heights after settling. Test float, manual takeover and a second hydraulic demand.
-4. Compare the v20 `PS14-auto` trace across a heavy cut, a hollow, braking and another cut. Compare requested feed with actual stroke and check uphill lead against the native edge error. Keep raw logs local.
+4. Compare the v21 `PS14-auto` trace across a heavy cut, a hollow, braking and another cut. Compare requested feed with actual stroke and check uphill lead against the native edge error. Keep raw logs local.

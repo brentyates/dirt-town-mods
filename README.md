@@ -17,7 +17,7 @@ python3 build.py
 python3 verify.py
 ```
 
-The verification command rebuilds the releases, unpacks each ZIP into a temporary directory, checks the models and configuration, and runs offline controller simulations. Set `LUA` to a specific interpreter if needed. The [earlier Flower Hill test](docs/engineering.md#flower-hill-drive-on-mac) covered PS14 driving, grade control, loading and discharge. G14 v8 and PS14 v20 still need live grade checks.
+The verification command rebuilds the releases, unpacks each ZIP into a temporary directory, checks the models and configuration, and runs offline controller simulations. Set `LUA` to a specific interpreter if needed. The [earlier Flower Hill test](docs/engineering.md#flower-hill-drive-on-mac) covered PS14 driving, grade control, loading and discharge. G14 v8 and PS14 v21 still need live grade checks.
 
 ## What to install
 
@@ -25,7 +25,7 @@ The verification command rebuilds the releases, unpacks each ZIP into a temporar
 | --- | --- |
 | Prairie-Breaker-M800-v2-Mac | Tracked forestry mulcher with a 2.3 m drum, push frame, automatic head height and three speed ranges |
 | Prairie-Line-G14-v8-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
-| Prairie-PS14-v20-Mac | Scraper with [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
+| Prairie-PS14-v21-Mac | Scraper with [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
 
 Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
 
@@ -47,9 +47,11 @@ First reverse is geared for 5.9 km/h at rated RPM. The grader retains all-wheel 
 
 [Offline tests and limits](docs/engineering.md#g14-v8-and-ps14-v20-on-rough-ground) cover the new controls. Back up before opening an old v3 grader save because the joint layout changed in v4.
 
-### PS14 v20
+### PS14 v21
 
-**Choose your grade, press `/` and drive forward.** [Automatic cut and fill](docs/PS14-loading.md) retracts the ejector first, estimates the stick height at the knife and lifts the bowl if you get stuck. After a moving cut, it can [spread over low spots](docs/PS14-auto-eject.md) at any forward speed. Keep AUTO on between the cut and the fill. Braking or reversing pauses material handling. Manual bowl, apron or ejector input releases AUTO. Keep forward power on through high ridges so AUTO can ease the cut before stalling. On closely spaced hollows a loaded scraper can resume a partial push while the plate is still returning. See the [offline checks](docs/engineering.md#g14-v8-and-ps14-v20-on-rough-ground).
+First gear now reaches about 5 km/h at rated RPM. The automatic transmission keeps the previous five gears above it. Both axles are powered. The lower gear and tyre changes also apply in manual mode.
+
+**Choose your grade, press `/` and drive forward.** [Automatic cut and fill](docs/PS14-loading.md) retracts the ejector first, estimates the stick height at the knife and lifts the bowl if you get stuck. After a moving cut, it can [spread over low spots](docs/PS14-auto-eject.md) at any forward speed. Keep AUTO on between the cut and the fill. Braking or reversing pauses material handling. Manual bowl, apron or ejector input releases AUTO. Keep forward power on through high ridges so AUTO can ease the cut before stalling. On closely spaced hollows a loaded scraper can resume a partial push while the plate is still returning. See the [offline checks](docs/engineering.md#ps14-v21-loading-gear-and-earlier-relief).
 
 The bail starts raised. With default bindings, use **J** to lower the bail and **K** to raise it. Open the [scraper viewer](docs/PS14-Viewer.html) locally and choose **Push-pull** to see the two machines meet. [Pairing and upgrade notes](docs/PS14-push-pull.md) cover the rear catch and chain alternative. Back up before testing a save from an earlier version.
 

@@ -126,6 +126,15 @@ def main():
                 test('scraper.lua',controller)
                 test('fill.lua',controller)
                 ps = tomllib.loads((folder/'ps14.toml').read_text())
+                drive, = ps['wheel_drive']
+                assert drive['axles'] == [a['name'] for a in ps['axle']] == ['front','back']
+                assert drive['gear_ratios'][1:] == [5.75,3.54,2.25,1.46,1.0]
+                assert drive['reverse_ratios'] == [-5.75,-3.54] and drive['top_speed'] == 11.1
+                assert drive['rimpull'] == 205000 and ps['engine'][0]['power'] == 284000
+                first = (math.tau * ps['wheels']['radius'] * ps['engine'][0]['rated_rpm'] * .06
+                         / (drive['gear_ratios'][0] * drive['differential_ratio']))
+                assert 5.0 <= first <= 5.02
+                assert ps['wheels']['tyre_pressure'] == 285 and ps['wheels']['friction'] == 1.04
                 bowl = next(b for b in ps['body'] if b['name']=='bowl')
                 assert bowl['origin']==[0,.48,0] and bowl['cut']['face']['width']==3
                 boxes = Path(temp)/'bowl.lua'
