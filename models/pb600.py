@@ -52,6 +52,7 @@ paints={'red_body':'D51D16','silver':'BBC4C6','light_grey':'AEB4BB','black':'252
         'glass':t.window,'orange':'FF9915','white':'FCF9E9'}
 # Keep original indices, split normals, fine detail and pivots. Positions are
 # relative to the moving DIGM part. Draw the same geometry at rest for review.
+source_groups=set()
 def add(filename,offset=(0,0,0),sign=scale):
     origin=np.asarray(t.pins[-1])
     basis=np.asarray(struct.unpack_from('<4f',t.parts[-1],48))
@@ -63,6 +64,7 @@ def add(filename,offset=(0,0,0),sign=scale):
         packed=np.empty(len(xyz),dtype=[('v','<f4',3),('n','<f4',3),('c','u1',4)])
         packed['v'],packed['n']=xyz,normals
         packed['c']=[*(round(v*255) for v in t.rgb(col)),255]
+        source_groups.add(len(t.groups))
         t.groups.append(struct.pack('<5I',len(t.parts)-1,5 if paint=='glass' else 10,
                                     len(t.indices),tris.size,len(t.vertices)))
         t.vertices.extend(bytes(v) for v in packed)
@@ -116,9 +118,10 @@ def cylinder(name,parent,child):
         ref=t.X if abs(z.x)<.92 else t.Y
         x=ref.cross(z).normalized()
         y=z.cross(x)
-        t.tube(p,p+length*l*z,r,color,24)
-        t.tube(p+length*(l-.065)*z,p+l*length*z,r*1.13,t.steel,24)
-        t.hub(*p,r*1.18,r*2.3,t.steel)
+        # Only the added hydraulic sleeves and pins use procedural rings.
+        t.tube(p,p+length*l*z,r,color,16)
+        t.tube(p+length*(l-.065)*z,p+l*length*z,r*1.13,t.steel,16)
+        t.tube(p-t.X*r*1.15,p+t.X*r*1.15,r*1.18,t.steel,12)
         t.part(name+suffix,p,roots[base],Matrix([x,y,z]).transposed())
     up='x' if ref==t.X else 'y'
     rig.append(f'[[pinned_ram]]\nframe = {roots[parent]}\nup = "{up}"\nbarrel = "{name}b"\nrod = "{name}r"\n')
@@ -195,20 +198,41 @@ for s,label in ((1,'left'),(-1,'right')):
         add(wheel['file'])
         rig.append(f'[[wheel]]\nnode = "{name}"\nside = {s}\nradius_m = {r:.6f}\n')
 
-# Solid primitives within a node share a draw call. Keep glass separate.
-# Rebase local indices only, preserving every vertex and source triangle.
-batches=[]
-for group in t.groups:
-    node,slot,start,size,base=struct.unpack('<5I',group)
-    if batches and batches[-1][:2]==[node,slot]:
-        dst=batches[-1]
-        assert dst[2]+dst[3]==start
-        t.indices[start:start+size]=[i+base-dst[4] for i in t.indices[start:start+size]]
-        dst[3]+=size
-    else:
-        batches.append([node,slot,start,size,base])
-t.groups[:]=[struct.pack('<5I',*g) for g in batches]
+# Each primitive needs a separate index range. Share part-local vertices
+# across repeated track shoes, wheels and pins to fit the 16 MiB mesh limit.
+# The GLB data use exact keys. Allow for roundoff only when undoing the
+# world transforms of the Blender-generated belt boxes and cylinder faces.
+def pack_mesh():
+    unique={}
+    vertices=[]
+    batches=[]
+    for number,group in enumerate(t.groups):
+        node,slot,start,size,base=struct.unpack('<5I',group)
+        indices=t.indices[start:start+size]
+        remap={}
+        procedural=number not in source_groups
+        for i in sorted(set(indices)):
+            raw=t.vertices[base+i]
+            key=raw
+            if procedural:
+                x,y,z,a,b,c,color=struct.unpack('<6fI',raw)
+                key=(round(x,5),round(y,5),round(z,5),round(a,4),round(b,4),round(c,4),color)
+            if key not in unique:
+                unique[key]=len(vertices)
+                vertices.append(raw)
+            remap[i]=unique[key]
+        t.indices[start:start+size]=[remap[i] for i in indices]
+        if batches and batches[-1][:2]==[node,slot]:
+            dst=batches[-1]
+            assert dst[2]+dst[3]==start
+            dst[3]+=size
+        else:
+            batches.append([node,slot,start,size,0])
+    t.vertices[:]=vertices
+    t.groups[:]=[struct.pack('<5I',*g) for g in batches]
+    print('PB600',len(vertices),'shared vertices',flush=True)
 
+pack_mesh()
 t.finish(rig,'snowcat_rig.toml','pb600.mesh','PB600.jpg','sc_pb600.jpg',
          (11.8,-12.45,5.96),(0,-.02,1.064))
 

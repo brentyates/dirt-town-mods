@@ -18,6 +18,7 @@ TESTS = ROOT / 'tests'
 
 def check_mesh(path):
     raw = path.read_bytes()
+    assert len(raw)<=16*1024*1024, f'{path.name} exceeds Dirt Town’s 16 MiB mesh limit ({len(raw)} bytes)'
     magic, version, n, groups, vertices, indices = struct.unpack_from('<4s5I',raw)
     assert (magic,version)==(b'DIGM',2) and n>0 and indices%3==0
     assert len(raw)==24+n*64+groups*20+vertices*28+indices*4
