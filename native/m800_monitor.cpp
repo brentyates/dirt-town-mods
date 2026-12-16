@@ -196,8 +196,19 @@ void step(Address site) {
            o.hit.impulse,m800::bearing(o.hit),o.hit.at.x,o.hit.at.y,o.hit.at.z);
 }
 
+// dyld's first entry can be a library during loader initialization.
+// Match the actual executable, the loader's slide and the full build UUID.
+template<class Header, class Slide>
+const mach_header* findGame(uint32_t count, uintptr_t expected, Header header, Slide slide) {
+    for (uint32_t i=0; i<count; ++i) {
+        const auto* candidate=header(i);
+        if (supported(candidate) && uintptr_t(slide(i))==expected) return candidate;
+    }
+    return nullptr;
+}
+
 void start(const mach_header* header) {
-    if (!supported(header)) { ml_log("M800 observer disabled for this build"); return; }
+    if (!supported(header)) { ml_log("Prairie fleet disabled: no matching arm64 game UUID and slide"); return; }
     // ml_hook checks both entry signatures. No custom patching or disk edits.
     constexpr uint8_t named[16]={250,103,187,169,248,95,1,169,246,87,2,169,244,79,3,169};
     constexpr uint8_t seat[16]={239,59,183,109,237,51,1,109,235,43,2,109,233,35,3,109};
@@ -214,7 +225,11 @@ void start(const mach_header* header) {
 } // namespace
 
 extern "C" __attribute__((visibility("default"))) void ml_mod_start(const char*) {
-    start(_dyld_get_image_header(0));
+    const auto* game=findGame(_dyld_image_count(),ml_slide(),_dyld_get_image_header,
+                              _dyld_get_image_vmaddr_slide);
+    if (game && game!=_dyld_get_image_header(0))
+        ml_log("Prairie fleet found the game after a loader library");
+    start(game);
 }
 extern "C" __attribute__((visibility("default"))) void ml_mod_switched(int on) {
     reset=true;

@@ -230,7 +230,20 @@ int main() {
     image.h.sizeofcmds=sizeof image.u;
     image.u={LC_UUID,sizeof image.u,{0xd2,0xc6,0x61,0x19,0x98,0x35,0x38,0x51,
                                    0x8e,0xde,0x4b,0xca,0x93,0x54,0xc1,0xc6}};
-    start(reinterpret_cast<const mach_header*>(&image.h));
+    const auto* game=reinterpret_cast<const mach_header*>(&image.h);
+    auto library=image.h;
+    library.filetype=MH_DYLIB;
+    auto headers=[&](unsigned i) {
+        return i==0 ? reinterpret_cast<const mach_header*>(&library) : game;
+    };
+    auto slides=[](unsigned i) { return i*0x1000u; };
+    assert(!findGame(1,0,headers,slides));
+    assert(!findGame(2,0,headers,slides));
+    assert(findGame(2,0x1000,headers,slides)==game);
+    image.u.uuid[15]^=1;
+    assert(!findGame(2,0x1000,headers,slides));
+    image.u.uuid[15]^=1;
+    start(findGame(2,0x1000,headers,slides));
     assert(callback);
     current=machine.addr();
     callback(world.addr());
