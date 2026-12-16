@@ -18,6 +18,16 @@ From the repository root run `python3 verify.py`. Python 3.11+ and a Lua interpr
 
 The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical references. The v9 scraper used the v8 height controller. Keep the comparison stable as new controllers evolve.
 
+## G14 v5 Mac compatibility
+
+**Evidence.** The Mac log recorded the v3 delivery on Valley and a back-on-its-wheels event 667 ticks later. There was no matching physics dump to identify the first impulse. Removing stacked pivots, extra roll compliance and overlapping shapes is a plausible fix. The game can filter contacts between linked bodies, so the overlaps alone do not prove the cause.
+
+**Loader checks.** Diagnostics in the installed Mac executable (Steam build 27366926) specify Y, Z, X order for a gimbal’s ram axes and reserve solver settings on soil tools. The v4 grader declared Y, X, Z and set a solver override on the cutting board. The previous Lua stubs accepted both. V5 puts swing, bank and elevation in native order and lets the engine configure the cutting board. End speed mixing, clearance prediction and viewer transforms now use the same rotation order. The chassis and internal links keep their v4 solver settings. Both packages get the loader checks. PS14 v18 already passed and its package is unchanged.
+
+**Offline only.** The new checks caught each v4 conflict independently. Both v5 and PS14 v18 passed `python3 verify.py`. At rest the nominal mass including wheels is 16,763 kg. On level ground with the rear support at the tandem midpoint, about 30% of the weight rests on the front axle. The blade starts 14 cm above the wheel plane. All seven scripted valves stayed neutral for ten seconds at 30, 60 and 120 Hz. Opposite-end drift during individual end control stayed below 0.13 mm, including combined lift and bank. The viewer and simulated edge heights agreed at neutral and both 82° banks. These checks cannot reproduce the game's contact solver or prove a stable spawn.
+
+**Live test pending.** Try a new G14 on flat ground in a spare save. Leave it untouched for 15 seconds, then check idle, steering, frame articulation, lift, bank and grade hold. Preserve a backup before opening Valley with a saved v3 grader. The Mac loader has a fallback for changed mod joints that may restore them at rest.
+
 ## G14 v4 spawn stability
 
 The v3 grader bounced and spun immediately after spawning on Mac. At rest, five pairs of boxes on separate bodies overlapped. Three involved the small bodies stacked at the drawbar ball. The other two were the saddle against the spine and the circle against the yoke. The circle also intersected the bounding box around the curved moldboard. The game may filter contacts between linked bodies. These findings alone cannot identify the cause of the instability.

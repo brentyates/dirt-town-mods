@@ -42,7 +42,7 @@ def check(folder):
     assert (ball['kind'], ball['parent'], ball['child']) == ('gimbal', 'spine', 'drawbar')
     assert ball['at'] == bodies['drawbar']['origin'] == [0, 1.04, 3.08]
     assert [(a['name'], a['axis']) for a in ball['axes']] == [
-        ('swing', [0, 1, 0]), ('elevation', [1, 0, 0]), ('incline', [0, 0, 1])]
+        ('swing', [0, 1, 0]), ('incline', [0, 0, 1]), ('elevation', [1, 0, 0])]
     for j in [*d['joint'], *ball['axes']]:
         assert j.get('start_deg', 0) == j.get('start', 0) == 0
     rams = {r['name']: r for r in d['ram']}

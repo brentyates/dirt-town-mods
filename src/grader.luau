@@ -21,10 +21,13 @@ local function mix(h,b,c,p,x,centre,difference)
     local y = -.692 - .208*cos(p) - .323*sin(p)
     local z = -.518 + .323*cos(p) - .208*sin(p)
     local u = cc*x + sc*z
-    local a = -sh*(sb*u+cb*y) - ch*(-2.48+cc*z-sc*x)
-    local d = ch*(cb*u-sb*y)
-    local f = 2.135*(ch*sc-sh*sb*cc)
-    local g = 2.135*ch*cb*cc
+    -- R_y(swing) R_z(bank) R_x(lift). Differentiate centre height
+    -- and half the height difference with respect to lift and bank.
+    local back = -2.48+cc*z-sc*x
+    local a = -cb*(sh*y+ch*back)
+    local d = cb*u-sb*(ch*y-sh*back)
+    local f = 2.135*cb*ch*sc
+    local g = 2.135*(cb*cc-sb*sh*sc)
     local det = a*g - f*d
     if det < .55 then return 0,0 end
     local v = (centre*g-difference*d) / (det*rad(5))
@@ -38,10 +41,9 @@ end
 local function risk(h,b,c,p,x,s)
     local sh,ch,sb,cb,sc,cc,ss,cs=sin(h),cos(h),sin(b),cos(b),sin(c),cos(c),sin(s),cos(s)
     local function point(u,y,z)
-        local xx=cb*u-sb*y
-        local yy=sb*u+cb*y
-        local zz=sh*yy+ch*z
-        return cs*xx+ss*zz,1.04+ch*yy-sh*z,3.08+cs*zz-ss*xx
+        local yy,zz=ch*y-sh*z,sh*y+ch*z
+        local xx=cb*u-sb*yy
+        return cs*xx+ss*zz,1.04+sb*u+cb*yy,3.08+cs*zz-ss*xx
     end
     -- Restrict steep banking to an outboard circle with the high end extended.
     local side = b >= 0 and 1 or -1

@@ -216,13 +216,13 @@ function mat(p,x,y,z){return new Float32Array([...x,0,...y,0,...z,0,...p,1])}
 
 function solve([h,b,c,p,s,d,t,a]){
  const origin=x=>x, rear=x=>turn(1,a*rad,x,parts[1]),root=x=>turn(1,s*rad,x,parts[2]);
- const lift=x=>root(turn(0,h*rad,x,parts[2]));
- const bank=x=>lift(turn(2,b*rad,x,parts[2]));
- const ring=x=>bank(turn(1,c*rad,x,parts[3]));
+ const bank=x=>root(turn(2,b*rad,x,parts[2]));
+ const lift=x=>bank(turn(0,h*rad,x,parts[2]));
+ const ring=x=>lift(turn(1,c*rad,x,parts[3]));
  const yoke=x=>ring(turn(0,p*rad,x,parts[4]));
  const blade=x=>yoke(add(x,[d*.01,0,0]));
  const support=x=>turn(2,b*rad,x,parts[6]);
- const stage=[origin,rear,bank,ring,yoke,blade,support,x=>turn(1,t*rad,x,parts[7]),x=>turn(1,t*rad,x,parts[8]),rear,rear,rear,rear];
+ const stage=[origin,rear,lift,ring,yoke,blade,support,x=>turn(1,t*rad,x,parts[7]),x=>turn(1,t*rad,x,parts[8]),rear,rear,rear,rear];
  const matrices=stage.map((f,i)=>{const o=f(parts[i]);return mat(o,...basis.map(v=>sub(f(add(parts[i],v)),o)))});
  for(let [,ba,bb,near,far,,,,up] of pins){
    let u=stage[ba](near),v=stage[bb](far);

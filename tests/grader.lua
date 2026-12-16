@@ -38,8 +38,8 @@ local function height(side)
     local x=side*2.135+j.slide
     local y,z=turn(.14-.348,-.115+.438,j.rake)
     z,x=turn(z-.438-.08,x,j.turn)
-    x,y=turn(x,y+.348-1.04,j.incline)
-    y,z=turn(y,z-2.48,j.elevation)
+    y,z=turn(y+.348-1.04,z-2.48,j.elevation)
+    x,y=turn(x,y,j.incline)
     return y+1.04
 end
 -- No operator, no grade selection. No valve may initiate movement at spawn.
@@ -53,14 +53,18 @@ for _,hz in ipairs({30,60,120}) do
 end
 print('G14 neutral controls held for 10 seconds at 30, 60 and 120 Hz')
 local worst=0
+-- A nonzero lift and bank expose mixing up the last two gimbal axes.
 for _,angle in ipairs({-45,-25,0,25,45})do
+ for _,bank in ipairs({-9,0,9})do
   for _,side in ipairs({1,-1})do
     reset();j.turn=angle;j.slide=.28;j.rake=7
+    j.incline,j.index,j.elevation=bank,bank,-3
     local fixed,target=height(-side),height(side)
     push(side==1 and 'left_end' or 'right_end',1,.65)
     assert(height(side)-target>.13)
     worst=math.max(worst,math.abs(height(-side)-fixed))
   end
+ end
 end
 print('Worst opposite end drift (m)',worst);assert(worst<.002)
 for _,k in ipairs({'lift','angle','pitch','side','shift','bank'})do
@@ -106,8 +110,8 @@ for _,hz in ipairs({30,60,120}) do
         reset();held=true;locked=true;j.turn=angle
         local function measure()
           local c,b=math.rad(j.turn),math.rad(j.incline)
-          local dx=math.cos(c)*math.cos(b)
-          local _,dz=turn(math.sin(b)*math.cos(c),-math.sin(c),j.elevation)
+          local dy,dz=turn(0,-math.sin(c),j.elevation)
+          local dx=turn(math.cos(c),dy,j.incline)
           local slope=(.02*dx+climb*dz)/math.sqrt(dx*dx+dz*dz)
           local rise=slope/math.sqrt(1+slope*slope)
           e=.11-height(0)

@@ -61,7 +61,7 @@ part = "board"
 origin = [0, 0.14, 0.405]
 mass = 653
 center_of_mass = [0, 0.475, 0.254]
-solver = { velocity_steps = 40, position_steps = 8 }
+# Dirt Town fixes solver settings on cutting bodies.
 inertia_box = [2.135, 0.331, 0.114]
 cut = { sharpness = 0.016, face = { width = 4.27, height = 0.665, thickness = 0.052, at = [0, 0.14, 0.405] } }
 shape = [{ profile = [[0, 0], [0.09, -0.084], [0.186, -0.136], [0.279, -0.163], [0.382, -0.165], [0.48, -0.148], [0.577, -0.107], [0.665, -0.04]], width = 4.27, thickness = 0.052, at = [0, 0.14, 0.405], grains = true }]
@@ -91,7 +91,7 @@ min_deg = -20
 max_deg = 20
 
 [[joint]]
-# Keep this order in sync with the blade kinematics in grader.luau.
+# Native gimbal read-back requires Y, Z, X. Match the blade kinematics.
 name = "ball"
 kind = "gimbal"
 parent = "spine"
@@ -99,8 +99,8 @@ child = "drawbar"
 at = [0, 1.04, 3.08]
 axes = [
   { name = "swing", axis = [0, 1, 0], min_deg = -17, max_deg = 17 },
-  { name = "elevation", axis = [1, 0, 0], min_deg = -7.5, max_deg = 7.6 },
-  { name = "incline", axis = [0, 0, 1], min_deg = -82, max_deg = 82 }
+  { name = "incline", axis = [0, 0, 1], min_deg = -82, max_deg = 82 },
+  { name = "elevation", axis = [1, 0, 0], min_deg = -7.5, max_deg = 7.6 }
 ]
 
 [[joint]]

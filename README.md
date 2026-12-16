@@ -22,14 +22,14 @@ The verification command rebuilds the releases, unpacks each ZIP into a temporar
 
 | ZIP in `dist/` | Contents |
 | --- | --- |
-| Prairie-Line-G14-v4-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
+| Prairie-Line-G14-v5-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
 | Prairie-PS14-v18-Mac | Scraper with [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
 
 Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
 
-### G14 v4
+### G14 v5
 
-This build addresses the bouncing and spinning reported at spawn in v3. The joint layout changed. Test a **new G14** on level ground in a spare save before loading a site with a v3 grader. Let it settle without touching the controls, then start the engine and check steering and blade lift. [Spawn checks and limitations](docs/engineering.md#g14-v4-spawn-stability)
+This build keeps the simplified drawbar and frame from v4 and corrects two Mac loading issues. Spawn stability still needs a live check. Test a **new G14** on level ground in a spare save before loading a site with a v3 grader. Let it settle without touching the controls, then start the engine and check steering and blade lift. [Spawn checks and limitations](docs/engineering.md#g14-v5-mac-compatibility)
 
 ### PS14 v18
 

@@ -38,11 +38,26 @@ def check_mod(base):
         parts = check_mesh(base/d['model']['file'])
         bodies = {b['name']: b for b in d['body']}
         assert all(parts[b['part']]==-1 for b in bodies.values())
+        # Mac loader rules are stricter than the Lua stubs. A soil tool
+        # gets native solver settings. A gimbal reads its ram axes in YZX.
+        for body in bodies.values():
+            if 'cut' in body or body.get('bears'):
+                assert 'solver' not in body, f"{body['name']}: soil tool solver is fixed"
         for axle in d['axle']:
             body = bodies[axle['body']]
             assert 'cut' not in body and not body.get('bears')
         for j in d['joint']:
             assert j['parent'] in bodies and j['child'] in bodies
+            if j['kind']=='gimbal':
+                order = []
+                for axis in j['axes']:
+                    if axis.get('set'):
+                        assert not order, 'Set axes must precede ram axes'
+                        continue
+                    xyz = [abs(v) for v in axis['axis']]
+                    assert sorted(xyz)==[0,0,1]
+                    order.append((1,2,0).index(xyz.index(1)))
+                assert order and order==sorted(set(order)), f"{j['name']}: expected ram axes in Y, Z, X order"
         assert len(d['grade_hold'])==1
         hold = d['grade_hold'][0]
         assert hold['body'] in bodies
