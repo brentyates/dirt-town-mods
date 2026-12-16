@@ -24,15 +24,21 @@ From the repository root run `python3 verify.py`. Python 3.11+ and a Lua interpr
 
 The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical references. The v9 scraper used the v8 height controller. Keep the comparison stable as new controllers evolve.
 
-## M800 v2 forestry mulcher
+## M800 v3 forestry mulcher
 
 The original model follows the [Prinoth Raptor 800 and Grizzly M900m data sheet](https://www.prinoth-vegetationmanagement.com/04_vegetation-management/products/raptor/raptor%20800/Update2026/RAPTOR800_Datenblatt_EN_web.pdf). The carrier and head total 26 t, including the 5,250 kg head. The engine is rated at 470 kW. The hydrostatic drive has three ranges up to 7.5 km/h on 600 mm shoes. The 900 mm drum carries 52 visible teeth over a 2.3 m working width. The push frame, hood and curtain move together with the head.
 
-Four rotating collision bars approximate the swept teeth. The commanded shaft speed is capped at 160 rpm and 24 degrees per simulation step to limit contact jumps. A compliant coupling lets the drum lag under load. Sustained forward demand at low speed with high drive load or a stalled drum requests lift. These are simulation choices. Previous Mac logs showed native pine and log breakage under contact forces of roughly 31 to 100 kN, but those observations do not establish a break threshold for this machine. There is no scripted wood removal or chip production.
+**Flower Hill, v2.** The game logged a pine falling and root failure but no log break in this session. Relief stayed off in all 16 AUTO samples. Eleven samples requested 40 rpm with measured speed between −2.7 and 0 rpm. One brief reading of 82.2 rpm on engagement does not show sustained rotation. The set axis shared the X direction with a passive holding ram. The v2 simulator assumed that the shaft followed the set angle. That assumption failed in the game.
+
+**V3 hydraulic drive.** The existing shaft now has one powered X axis on the engine pump. Its single saved angular state and body order are retained. A continuous turn is unproven in the Mac mod API. The controller instead sweeps between ±132 degrees with travel stops at ±170. Peak request is 330 degrees/s and the relief torque is 48 kN m. At that speed and torque the nominal demand is 276 kW of the 470 kW engine rating. The four full-width collision bars now cover only the core. Each of the 52 staggered teeth has its own contact box on the same rigid body. Native wood physics still determines all fractures. No script removes timber or creates wood chips.
+
+**Downward contact.** At working height the hoist can request 12% downward valve travel for up to 0.18 s per down-going stroke while the rotor advances above 90 degrees/s. This requires a recognized wood contact, estimated clearance above 25 mm, a low clearance setting, no braking and no relief. A missing or unfamiliar contact label skips this request. The Mac contact labels for timber have yet to be confirmed. A valve request does not establish a particular force. Look for `press=true` in the trace. Offline tests used simulated timber, rock, soil and missing contact signals.
+
+**Release.** Less than 45 degrees/s of net shaft progress during a 0.30 s window requests a reverse stroke and six degrees of head lift, including at zero throttle. The lift target is capped at 24 degrees. Sustained forward demand against a high drive load can also raise the head. Either manual lift direction, engine shutdown or leaving the seat stops the drive.
 
 The head follows local ground clearance independently of the G14 and PS14 grade controller. It has no soil blade and never uses grade sticks. If the head reading is unavailable or appears to come from the carrier, the controller estimates clearance from boom angle on level tracks. It now holds that estimate at all settings. On uneven ground the true clearance can differ. Manual lift and leaving the seat disengage AUTO.
 
-**Offline verification.** The packaged geometry checks covered 151 lift positions, at least 18 mm of drum guard clearance, two pinned cylinders, 88 track shoes and 18 rollers. Simulated controller tests at 30, 60 and 120 Hz covered shaft commands, overload relief, manual release and fallback. Peak error on the synthetic terrain trace stayed below 24 mm. The simulation cannot validate the Mac terrain API, traction or wood contact.
+**Offline verification.** The packaged geometry checks covered 151 lift positions, at least 18 mm of drum guard clearance, two pinned cylinders, 88 track shoes and 18 rollers. Simulated controller tests at 30, 60 and 120 Hz covered an inertial shaft, stroke reversal, a locked shaft, vibration with no net motion, stationary lift, restart, manual release and fallback. The tests check the pump connection and all 52 contact boxes against their ring positions. Peak error on the synthetic terrain trace stayed below 24 mm. The simulation cannot validate the Mac terrain API, traction or wood contact.
 
 **Mac loader check, December 16.** Dirt Town refused the original v1 at lamp 3. Both tail lamps lacked `aim`. They now point rearward like the G14 pair. The archive check reproduced the original error and now verifies each lamp's mesh part, position and nonzero direction across the fleet. The separate warning beacon does not use this field.
 
@@ -42,7 +48,7 @@ The head follows local ground clearance independently of the G14 and PS14 grade 
 
 The track mixer takes positive steering for a right turn. The keyboard order is now `Right / Left` like the stock tracked controls on this Mac. The three range shares are 36%, 75% and 100%, up from 24%, 55% and 100%. Rated power, top speed, traction and lift rate are unchanged. See [wheeled drive limits](mac-scripting.md#speed-ranges).
 
-**V2 in-game retest pending.** On level ground confirm left and right steering, then compare requested and measured rpm before contact and against one pine. Compare the logged km/h at full travel input in each range. Check restart after a jam and how much wood remains. Verify actual clearance on a slope when the trace reports nominal height.
+**V3 in-game check pending.** Confirm loading and reload of the existing M800. Watch for regular reversals with the head clear. Compare shaft angles and signed rpm on successive strokes. Against an isolated trunk, check whether the drum fractures the wood or pushes it, whether a jam unloads and whether the head returns to working height. Confirm frame rate with all tooth contacts active.
 
 ## PS14 v21 loading gear and earlier relief
 

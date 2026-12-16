@@ -28,8 +28,14 @@ assert head['mass']+drum['mass']==5250
 boom, shaft = item['joint']
 assert boom['axis']==[-1,0,0] and boom['child']==shaft['parent']=='head'
 assert shaft['at']==head['origin']==drum['origin']==drum['center_of_mass']
-assert shaft['axes'][0]['reads']==boom['name'] and shaft['axes'][0]['rod']=='set'
-assert shaft['axes'][1]['name']=='flex' and item['ram'][1]['joint']=='shaft.flex'
+axis, = shaft['axes']
+assert axis == dict(name='flex',axis=[1,0,0],min_deg=-170,max_deg=170)
+hoist, motor = item['ram']
+assert motor['name']=='coupling' and motor['joint']=='shaft.flex'
+assert motor['pump']==hoist['pump']==item['pump'][0]['name']
+assert item['pump'][0]['engine']==item['engine'][0]['name']
+assert motor['rate_deg']==330 and motor['relief']==48000
+assert sum(radians(r['rate_deg'])*r['relief'] for r in (hoist,motor))<item['engine'][0]['power']
 for b,frame in zip(item['body'],item['model']['frames'],strict=True):
     assert frame['body']==b['name'] and dist(frame['at'],parts[b['part']][1])<1e-5
     assert 'cut' not in b
@@ -62,9 +68,20 @@ def shaft_gap(box):
     dz=max(0,abs(sin(a)*y+cos(a)*z)-w)
     return max(abs(x)-u-1.15,hypot(dy,dz)-.45)
 
-for box in drum['shape']:
-    assert box['at']==shaft['at'] and box['box'][0]==1.15
-    assert .448<hypot(*box['box'][1:])<.450
+# Check the actual tip boxes against the mesh generator's indexing,
+# including the radial corner swept through the housing on each stroke.
+core, teeth = drum['shape'][:4], drum['shape'][4:]
+assert len(teeth)==52 and len(drum['shape'])<=64
+for box in core:
+    assert box['at']==shaft['at'] and .32<hypot(*box['box'][1:])<.34
+for i,box in enumerate(teeth):
+    ring,quarter=divmod(i,4)
+    a=abs(ring-6)*.352+radians(90*quarter)
+    assert dist(box['at'],[(ring-6)*.18,.64+.375*cos(a),3.32+.375*sin(a)])<1e-5
+    assert cos(radians(box['rot_deg'][0])-a)>.9999999
+    w,h,t=box['box']
+    assert .448<hypot(.375+h,t)<.450 and abs(box['at'][0])+w<=1.15
+    assert .375-h<.305 and min(w,h,t)>=.02
 radial = min(map(shaft_gap,head['shape']))
 assert radial>.015, radial
 clearance=100
@@ -83,7 +100,7 @@ for step in range(151):
         assert .94<dist(base,far)<1.55
 assert clearance>.01,clearance
 assert len(rig['pinned_ram'])==2
-print('M800 151 lift poses, carrier and drum clearances (m)',round(clearance,3),round(radial,3))
+print('M800 powered shaft, 52 tooth contacts, 151 lift poses, carrier and drum clearances (m)',round(clearance,3),round(radial,3))
 
 track,=item['track_pair']
 drive,=item['hydrostatic_drive']

@@ -1,51 +1,50 @@
 -- Prairie Breaker M800. Control the physical shaft and boom on the host.
 -- The world resolves tree contact, root failure and log fracture.
-local shaft = machine.axis("shaft.drive")
+local motor = machine.ram("coupling")
 local lift = machine.ram("hoist")
 local head = machine.body("head")
 local drum = machine.body("drum")
 local carrier = machine.body("carrier")
-local phase, speed, clearance = nil, 0, .045
-local previous, rpm, spinTime = nil, 0, 0
+local clearance = .045
+local direction, previous, rpm, blocked, startAngle = 1, nil, 0, 0, nil
 local bog, recovery, floorAngle, trace = 0, 0, nil, 0
+local pressing = 0
 local clamp, abs = math.clamp, math.abs
 local function valid(n)
     return type(n)=="number" and n==n and abs(n)<1000000
 end
 
-local function wrap(a)
-    return (a+180)%360-180
-end
-
--- shaft.flex is relative to the reads hinge, not the commanded shaft
--- phase. Measure around local X using the drum's up vector in head space.
-local function dot(a,b)
-    return a.x*b.x+a.y*b.y+a.z*b.z
-end
-local function rotorAngle()
-    local u=drum:up()
-    local y,z=dot(u,head:up()),dot(u,head:forward())
-    if valid(y) and valid(z) and y*y+z*z>.90 then
-        return math.deg(math.atan2(z,y))
-    end
-end
-
-local function driveDrum(dt,on,actual)
+-- The shaft has one powered axis. Each stroke crosses nearly three
+-- teeth on every ring. Leave room for deceleration before the stops.
+local function driveDrum(dt,angle)
+    local rate=0
     if previous then
-        local measured=wrap(actual-previous)/(6*dt)
-        rpm=rpm+(measured-rpm)*math.min(1,dt/.15)
+        rate=(angle-previous)/dt
+        rpm=rpm+(rate/6-rpm)*math.min(1,dt/.09)
+        blocked=blocked+dt
     end
-    previous=actual
-    spinTime=on and spinTime+dt or 0
-    -- Back off to a 40 rpm restart request if the rotor is pinned.
-    local aim=on and math.min(960,24/dt,math.max(0,rpm)*6+240) or 0
-    speed=clamp(speed+clamp(aim-speed,-1900*dt,880*dt),0,24/dt)
-    -- Keep positive torque on a stalled rotor without winding up a full
-    -- revolution of error. Reacquire the actual phase on load and stop.
-    if not phase or speed==0 then phase=actual end
-    phase=wrap(actual+clamp(wrap(phase-actual)+speed*dt,0,24))
-    shaft:set(phase,speed)
-    return speed/6
+    previous=angle
+    -- Check net progress over a window, ignoring impacts that shake
+    -- the drum back and forth without advancing through the wood.
+    startAngle=startAngle or angle
+    local jam=blocked>=.30 and (angle-startAngle)*direction<45*blocked
+    local old=direction
+    -- A jam near the start of a stroke may ask to back into a stop.
+    if angle>=132 then direction=-1
+    elseif angle<=-132 then direction=1
+    elseif jam then direction=-direction end
+    local reversed=direction~=old
+    if reversed or blocked>=.30 then blocked,startAngle=0,angle end
+    motor:ask(direction,1)
+    return jam,reversed,rate
+end
+
+-- On the down-going stroke, allow a short, shallow push only when the
+-- drum reports timber. Unrecognized contacts keep ordinary clearance.
+local timber={wood=true,log=true,trunk=true,tree=true,["felled tree"]=true,["felled wood"]=true}
+local function woodContact()
+    local kind=drum:touching()
+    return timber[kind]==true
 end
 
 -- A body height is only useful at the head. Some builds return the
@@ -62,26 +61,23 @@ end
 
 local function resetCut()
     bog,recovery,floorAngle,trace=0,0,nil,0
+    direction,previous,rpm,blocked,startAngle=1,nil,0,0,nil
+    pressing=0
+    motor:ask(0,1)
 end
 
 function step(dt)
     if not valid(dt) or dt<=0 or dt>.12 then
         resetCut()
-        previous,rpm,speed,spinTime=nil,0,0,0
-        shaft:set(phase or 0,0)
-        phase=nil
         lift:ask(0,1)
         return
     end
     local manual = machine.lever("lift")
     local on = machine.lever("mulch")>.5
     local available = machine.occupied() and machine.running()
-    local angle, actual = machine.joint("boom"), rotorAngle()
-    if not valid(angle) or not valid(actual) or not valid(manual) then
-        available=false
-        manual,actual=0,phase or 0
-    end
-    if on and (not available or abs(manual)>.06) then
+    local angle, actual = machine.joint("boom"), machine.joint("shaft.flex")
+    local sensors=valid(angle) and valid(actual) and valid(manual)
+    if on and (not sensors or not available or abs(manual)>.06) then
         machine.release("mulch")
         on=false
     end
@@ -93,13 +89,14 @@ function step(dt)
         end
     end
 
-    local requested=driveDrum(dt,on,actual)
     if not on then
         resetCut()
-        lift:ask(available and manual or 0,1)
+        lift:ask(available and valid(manual) and manual or 0,1)
         return
     end
 
+    local jam,reversed,rate=driveDrum(dt,actual)
+    if reversed then pressing=0 end
     local ok,gap=pcall(measure)
     if not ok or not valid(gap) then gap=nil end
     local rad=math.rad(angle)
@@ -110,15 +107,30 @@ function step(dt)
     local pulling=valid(v) and v>-.12 and v<.20 and machine.lever("travel")>.65
         and not machine.braking()
     local drive=machine.drive_load()
-    local loaded=(spinTime>1.2 and rpm<speed/12) or (valid(drive) and drive>.84)
-    bog=pulling and loaded and bog+dt or 0
-    if bog>.35 then
-        floorAngle=math.min(18,math.max(floorAngle or angle,angle)+10*dt)
+    bog=pulling and valid(drive) and drive>.84 and bog+dt or 0
+    -- A trunk can stop the rotor while the tracks are stationary or
+    -- coasting. Unload the head even without forward pedal demand.
+    if jam then
+        floorAngle=math.min(24,math.max(floorAngle or angle,angle+6))
+        recovery=.45
+    elseif bog>.35 then
+        floorAngle=math.min(24,math.max(floorAngle or angle,angle)+10*dt)
         recovery=.5
     elseif floorAngle then
         recovery=math.max(0,recovery-dt)
         if recovery==0 then floorAngle=floorAngle-5*dt end
         if floorAngle<=angle-2 then floorAngle=nil end
+    end
+    local press=false
+    if not floorAngle and direction>0 and rate>90 and pressing<.18
+        and valid(v) and v>=-.05 and request==0 and clearance<=.046
+        and (gap or nominal)>.025 and not machine.braking() then
+        local found,wood=pcall(woodContact)
+        if found and wood then
+            pressing=pressing+dt
+            request=-.12
+            press=true
+        end
     end
     if floorAngle then request=math.max(request,clamp((floorAngle-angle)*.75,-1,1)) end
     if (angle>=29.9 and request>0) or (angle<=-7.4 and request<0) then request=0 end
@@ -126,10 +138,10 @@ function step(dt)
     -- pin height instead of floating it into the lower stop.
     lift:ask(request,1)
     trace=trace-dt
-    if trace<=0 then
+    if trace<=0 or reversed or (press and pressing==dt) then
         trace=1
-        print(string.format("M800 requested_rpm=%.1f measured_rpm=%.1f kmh=%.2f boom=%.2f gap=%s lift=%.2f relief=%s",
-            requested,rpm,valid(v) and v*3.6 or 0,angle,gap and string.format("%.3f",gap) or "nominal",
-            request,tostring(floorAngle~=nil)))
+        print(string.format("M800 shaft=%.1f direction=%d measured_rpm=%.1f kmh=%.2f boom=%.2f gap=%s lift=%.2f jam=%s relief=%s press=%s",
+            actual,direction,rpm,valid(v) and v*3.6 or 0,angle,gap and string.format("%.3f",gap) or "nominal",
+            request,tostring(jam),tostring(floorAngle~=nil),tostring(press)))
     end
 end

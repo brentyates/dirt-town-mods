@@ -1,25 +1,24 @@
--- Test controller requests against a rate-limited boom and a simulated
--- shaft following its command. No contact, timber or soil solver here.
+-- Rate-limited boom and inertial shaft. A pinned shaft cannot follow
+-- commands. The harness does not simulate fracture or timber contact.
 math.clamp=function(v,a,b)return math.min(b,math.max(a,v))end
-math.atan2=math.atan2 or math.atan
 local write=print
-local s,dt,rpm,ask,events,turns
+local s,dt,drive,ask,events
+local inertia=1890*(.374^2+.374^2)/3
+local accel=math.deg(48000/inertia)
 print=function(msg)
     s.measured=assert(tonumber(msg:match('measured_rpm=([%d.-]+)')))
+    if msg:find('jam=true') then s.jams=s.jams+1 end
 end
-local function up(degrees)
-    local a=math.rad(degrees)
-    return {x=0,y=math.cos(a),z=math.sin(a)}
-end
-local drum={up=function()return up(s.rotor-s.angle)end}
 local carrier={position=function()return {x=0,y=8,z=0}end}
+local drum={touching=function()
+    if s.touch=='failed' then error('no contact query') end
+    return s.touch
+end}
 local function centre()
     local a=math.rad(s.angle)
     return 1.2-.56*math.cos(a)+1.84*math.sin(a)
 end
 local head={
-    up=function()return up(-s.angle)end,
-    forward=function()return up(90-s.angle)end,
     position=function()return {x=0,y=8+centre(),z=s.badOrigin and 0 or 3.32}end,
     height=function()
         if s.failed then error('sensor unavailable') end
@@ -29,51 +28,51 @@ local head={
 }
 machine={
     body=function(n)return assert(({head=head,carrier=carrier,drum=drum})[n])end,
-    axis=function(n)
-        assert(n=='shaft.drive')
-        return {set=function(_,p,w)
-            assert(p>=-180 and p<180 and w>=0 and w<=960)
-            local lead=(p-s.rotor+180)%360-180
-            assert(lead>=-1e-6 and lead<=24.00001)
-            if not s.pinned then
-                local advance=math.min(lead,w*dt)
-                s.rotor=(s.rotor+advance+180)%360-180
-                turns=turns+advance/360
-            end
-            rpm=w/6
-        end}
-    end,
     ram=function(n)
-        assert(n=='hoist')
-        return {ask=function(_,v,k) assert(not ask and math.abs(v)<=1 and k==1);ask=v end,
-                float=function()assert(not ask);ask='float'end}
+        assert(n=='hoist' or n=='coupling')
+        return {ask=function(_,v,k)
+            assert(math.abs(v)<=1 and k==1)
+            if n=='hoist' then assert(ask==nil);ask=v
+            else assert(drive==nil);drive=v end
+        end}
     end,
     lever=function(n)return s[n] or 0 end, release=function(n)s[n]=0 end,
     pressed=function(n)local v=s[n];s[n]=false;return v==true end,
-    joint=function(n) if n=='boom' then return s.angle end;assert(n=='shaft.flex');return s.rotor-s.angle end,
+    joint=function(n) if n=='boom' then return s.angle end;assert(n=='shaft.flex');return s.rotor end,
     occupied=function()return s.seat end, running=function()return s.running end,
     braking=function()return s.brake end, forward_speed=function()return s.v end,
     drive_load=function()return s.load end,toast=function(m)events[#events+1]=m end
 }
 local function reset(hz)
-    dt,rpm,turns,events=1/hz,0,0,{}
-    s={angle=0,rotor=0,v=1,travel=1,seat=true,running=true,load=.3,soil=0}
+    dt,events=1/hz,{}
+    s={angle=0,rotor=0,v=1,travel=1,seat=true,running=true,load=.3,soil=0,
+       velocity=0,reversals=0,jams=0,last=0}
     dofile(arg[1])
 end
 local function run(t)
     for i=1,math.floor(t/dt+.5) do
-        ask=nil
+        ask,drive=nil,nil
         step(dt)
-        assert(ask)
-        if ask~='float' then s.angle=math.clamp(s.angle+ask*dt*15,-7.5,30) end
+        assert(ask~=nil and drive~=nil)
+        s.angle=math.clamp(s.angle+ask*dt*15,-7.5,30)
+        if drive*s.last<0 then s.reversals=s.reversals+1 end
+        s.last=drive
+        if s.pinned then
+            s.velocity=0
+            s.rotor=s.pinned+(s.shake and (-1)^i*2 or 0)
+        else
+            s.velocity=s.velocity+math.clamp(330*drive-s.velocity,-accel*dt,accel*dt)
+            s.rotor=s.rotor+dt*s.velocity
+            assert(math.abs(s.rotor)<170,'struck shaft stop')
+        end
     end
 end
 for _,hz in ipairs({30,60,120}) do
     reset(hz)
-    run(2);assert(rpm==0 and s.angle==0)
+    run(2);assert(drive==0 and s.angle==0)
     s.mulch=1
     run(4)
-    assert(rpm>=119.99 and turns>6 and math.abs(centre()-.495)<.013)
+    assert(s.reversals>=4 and s.jams==0 and math.abs(centre()-.495)<.013)
     local worst=0
     for i=1,hz*6 do
         s.soil=.08*math.sin(i*dt*math.pi/3)
@@ -84,16 +83,45 @@ for _,hz in ipairs({30,60,120}) do
     local before=s.angle
     s.higher=true;run(2);assert(s.angle>before and #events==1)
     s.lower=true;run(2);assert(math.abs(centre()-.495)<.013 and #events==2)
-    -- Resistance with a brake, no power or reverse cannot trigger rescue.
-    s.v=0;s.pinned=true;s.brake=true;run(1)
-    local stopped=turns
-    assert(math.abs(rpm-40)<1 and math.abs(centre()-.495)<.013)
+    -- High track load on the brake or in reverse should not cause a lift.
+    s.v=0;s.load=.97;s.brake=true;run(1)
+    assert(math.abs(centre()-.495)<.013)
     s.brake=false;s.travel=-1;run(1);assert(math.abs(centre()-.495)<.013)
-    s.travel=1;run(1);assert(centre()>.59 and turns==stopped and math.abs(s.measured)<1 and rpm>0)
-    s.pinned=false;s.v=1;run(5);assert(s.measured>=119.9 and turns>stopped+7 and rpm>=119.99 and math.abs(centre()-.495)<.013)
-    s.v=0;s.load=.97;run(1);assert(centre()>.59)
-    s.lift=-1;run(dt);assert(ask==-1 and s.mulch==0)
-    s.lift=0;run(1);assert(rpm==0 and ask==0)
+    s.travel=1;run(1);assert(centre()>.59)
+    s.lift=-1;run(dt);assert(ask==-1 and s.mulch==0 and drive==0)
+    s.lift=0;run(1);assert(drive==0 and ask==0)
+    -- Flower Hill v2. Repeatedly pinned at rest, no forward input.
+    -- Even vigorous vibration around a fixed angle should unload the head.
+    for _,shake in ipairs({false,true}) do
+        reset(hz)
+        s.v,s.travel,s.angle,s.mulch,s.badOrigin=0,0,-4.2,1,true
+        s.pinned=0;s.shake=shake
+        run(.23);assert(ask==0 and drive==1 and s.jams==0)
+        run(.22);assert(ask>0 and drive==-1 and s.jams==1)
+        run(.55);assert(s.reversals>=2 and centre()>.64)
+        s.pinned=nil
+        local count=s.reversals
+        run(6)
+        assert(s.reversals>=count+5 and math.abs(centre()-.495)<.013)
+    end
+    reset(hz);s.mulch=1;s.pinned=0
+    run(4);assert(s.angle<=24.1)
+    s.lift=1;run(dt);assert(ask==1 and drive==0 and s.mulch==0)
+    -- At working height the extra push is short and specific to timber.
+    for _,touch in ipairs({'rock','soil','failed','felled wood'}) do
+        reset(hz)
+        s.angle=-4.6;s.mulch=1;s.touch=touch
+        local seconds=0
+        for i=1,hz do
+            run(dt)
+            if ask<0 then
+                assert(drive>0 and ask==-.12 and touch=='felled wood')
+                seconds=seconds+dt
+            end
+            assert(centre()>.475)
+        end
+        assert(seconds<=.18+dt and (seconds>0)==(touch=='felled wood'))
+    end
     for _,fault in ipairs({'zero','failed','badOrigin'}) do
         reset(hz);s.mulch=1;s[fault]=true;run(2)
         assert(math.abs(centre()-.495)<.013)
@@ -101,15 +129,18 @@ for _,hz in ipairs({30,60,120}) do
         s.higher=true;run(2);assert(math.abs(centre()-.520)<.013)
         s.lift=1;run(dt);assert(ask==1 and s.mulch==0)
     end
-    -- Flower Hill started raised. The old readback passed 30 degrees
-    -- at a drum angle of about 48 degrees and never restarted.
-    reset(hz);s.angle=24.1;s.rotor=48.3;s.mulch=1;s.badOrigin=true
-    run(5)
-    assert(turns>8 and s.measured>=119.9 and math.abs(centre()-.495)<.013)
+    -- Loaded at an arbitrary position near either travel limit.
+    for _,a in ipairs({-166,48.3,166}) do
+        reset(hz);s.angle=24.1;s.rotor=a;s.mulch=1;s.badOrigin=true
+        run(5)
+        assert(s.reversals>=4 and s.jams==0 and math.abs(centre()-.495)<.013)
+    end
+    reset(hz);s.mulch=1;s.rotor=0/0;s.lift=-1;drive,ask=nil,nil
+    step(dt);assert(s.mulch==0 and drive==0 and ask==-1)
     for _,field in ipairs({'seat','running'}) do
         reset(hz);s.mulch=1;run(2)
-        s[field]=false;run(1);assert(ask==0 and rpm==0 and s.mulch==0)
-        s[field]=true;run(1);assert(rpm==0)
+        s[field]=false;run(1);assert(ask==0 and drive==0 and s.mulch==0)
+        s[field]=true;run(1);assert(drive==0)
     end
     write('M800 shaft, terrain, load relief, release and fallback passed',hz,'Hz. Peak height error (m)',worst)
 end
