@@ -1,4 +1,4 @@
-# PS14 v18 · Automatic cut and fill
+# PS14 v19 · Automatic cut and fill
 
 **Choose a target, press the game’s grade hold key (normally `/`) and drive forward.** Start stopped or moving. AUTO controls the bowl, apron and ejector together. Leave it on across ridges and hollows. The controller needs a moving cut to recognize a load.
 

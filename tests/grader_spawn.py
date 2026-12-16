@@ -25,19 +25,17 @@ def check(folder):
     assert drive['four_wheel_drive'] and drive['axles']==['front','lead','trailing']
     assert drive['engine_torque']==905 and drive['max_speed']==11.4
     assert drive['brake_torque']==14800 and d['wheels']['friction']==.95
-    assert drive['gear_ratios'][4:]==[1.78,1.32,1.01,.8]
-    assert drive['reverse_ratios'][3:]==[-2.38,-1.81,-1.29]
-    for ratios, previous in [(drive['gear_ratios'],6.85),(drive['reverse_ratios'],6.70)]:
-        ratios = list(map(abs, ratios))
+    assert drive['gear_ratios']==[7.95,5.56,3.82,2.62,1.78,1.32,1.01,.8]
+    reverse=drive['reverse_ratios']
+    assert len(reverse)==6 and all(r<0 for r in reverse)
+    k = drive['differential_ratio']/d['wheels']['radius']
+    speed = d['engine'][0]['rated_rpm'] * 2*pi*.06 / k
+    for ratios in (drive['gear_ratios'],reverse):
         assert all(1 < a/b < 1.7 for a,b in zip(ratios,ratios[1:]))
-        k = drive['differential_ratio']/d['wheels']['radius']
-        speed = d['engine'][0]['rated_rpm'] * 2*pi*.06 / (k*ratios[0])
-        assert 4.0 < speed < 4.3
-        # Wheel force from gearing before tyre slip and losses, not drawbar pull.
-        torque = drive['engine_torque']
-        assert 1.15 < ratios[0]/previous < 1.20
-        print(f'G14 drive at rated RPM {speed:.2f} km/h, ideal first gear force at peak torque '
-              f'{torque*k*previous/1000:.1f} -> {torque*k*ratios[0]/1000:.1f} kN')
+    assert 4.0 < speed/drive['gear_ratios'][0] < 4.3
+    assert 5.8 < -speed/reverse[0] < 6.0
+    assert 30 < -speed/reverse[-1] < 31
+    print(f'G14 nominal reverse speeds at rated RPM (km/h): {[-round(speed/r,2) for r in reverse]}')
     assert len(d['axle']) == 3
     assert all(a['y'] == d['wheels']['radius'] for a in d['axle'])
     assert [a['name'] for a in d['axle'] if 'oscillate' in a] == ['front']

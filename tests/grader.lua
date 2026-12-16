@@ -20,8 +20,13 @@ machine={
         error=function()return e end,cross_error=function()return delta end,let_go=function()held=false end}end
 }
 dofile(assert(arg[1]))
-local function tick(dt)
+local function tick(dt,queue,delay)
     flt=false;cmd={};step(dt)
+    if queue and delay>0 then
+        queue[#queue+1]=cmd
+        if #queue<=delay then return end
+        cmd=table.remove(queue,1)
+    end
     for n,k in pairs(joints) do
         local q=k[1]
         j[q]=math.clamp(j[q]+dt*k[2]*assert(cmd[n]),k[3],k[4])
@@ -89,7 +94,7 @@ for _,hz in ipairs({30,60,120})do
         reset();j.turn=c;j.slide=.31;j.rake=4;held=true;locked=true
         for i=1,6*hz do
             e=targ-height(0)
-            delta=(height(1)-height(-1))/2-sl*2.135
+            delta=height(1)-height(-1)-sl*4.27
             tick(1/hz)
         end
         assert(math.abs(e)<.0031 and math.abs(delta)<.0021)
@@ -101,25 +106,25 @@ end
 print('grade runs',n)
 -- A turned edge sees both the climb and the crossfall of the road. Project
 -- the plane gradient along the actual horizontal direction of the blade.
--- Exercise both width conventions until we have a live cross_error trace.
+-- Cross error spans the full width and uses actual minus target rise.
 local projected,worstEnd=0,0
 for _,hz in ipairs({30,60,120}) do
   for _,angle in ipairs({-40,0,40}) do
     for _,climb in ipairs({-.06,.06}) do
-      for _,span in ipairs({2.135,4.27}) do
+      for _,fall in ipairs({-.02,.02}) do
         reset();held=true;locked=true;j.turn=angle
         local function measure()
           local c,b=math.rad(j.turn),math.rad(j.incline)
           local dy,dz=turn(0,-math.sin(c),j.elevation)
           local dx=turn(math.cos(c),dy,j.incline)
-          local slope=(.02*dx+climb*dz)/math.sqrt(dx*dx+dz*dz)
+          local slope=(fall*dx+climb*dz)/math.sqrt(dx*dx+dz*dz)
           local rise=slope/math.sqrt(1+slope*slope)
           e=.11-height(0)
-          delta=span*((height(1)-height(-1))/4.27-rise)
+          delta=height(1)-height(-1)-4.27*rise
         end
         for i=1,hz*5 do measure();tick(1/hz);assert(held) end
         measure()
-        local endError=math.abs(e)+math.abs(delta)*2.135/span
+        local endError=math.abs(e)+math.abs(delta)*.5
         worstEnd=math.max(worstEnd,endError)
         assert(endError<=.0052)
         projected=projected+1
@@ -175,7 +180,7 @@ for _,hz in ipairs({30,60,120}) do
     locked=slope~=0
     local function errors()
         e=target-height(0)
-        delta=(height(1)-height(-1))/2-slope*2.135
+        delta=height(1)-height(-1)-slope*4.27
     end
     for i=1,hz*4 do
         errors()
@@ -223,6 +228,83 @@ for _,side in ipairs({-1,1}) do
  end
 end
 print('Manual lift, both individual blade ends with conflicting turn passed')
+
+-- A simulated wheel dip pitches and rolls the chassis under a level
+-- survey. Keep the board in reach even at the bottom of the dip.
+for _,delay in ipairs({0,.05,.1}) do
+    local under,above,bankMiss=0,0,0
+    for _,hz in ipairs({30,60,120}) do
+        for _,angle in ipairs({-35,0,35}) do
+            local dt=1/hz
+            reset();tick(dt);held,locked=true,true;j.turn=angle
+            local target=height(0)
+            local queue={}
+            for i=1,7*hz do
+                local time=i*dt
+                local dip=1-math.cos(math.min(time,4)*math.pi/2)
+                local roll=.04*(1-math.cos(math.min(time,4)*math.pi/2))
+                e=target-height(0)+.09*dip
+                delta=height(1)-height(-1)+roll
+                under=math.max(under,e+math.abs(delta)/2)
+                above=math.max(above,-e+math.abs(delta)/2)
+                bankMiss=math.max(bankMiss,math.abs(delta))
+                tick(dt,queue,math.floor(delay*hz+.5))
+                assert(held)
+            end
+            assert(math.abs(e)<.0031 and math.abs(delta)<.0021)
+        end
+    end
+    print('G14 wheel dip, delay (s), worst below, above and cross (m)',delay,under,above,bankMiss)
+    local tolerance=delay==0 and .008 or .022
+    assert(under<tolerance and above<tolerance and bankMiss<.010)
+end
+
+-- When the centre is high but one tip is already low, the first move
+-- must lift that tip. Feed back both world heights at full blade width.
+local worstDip,worstStop,worstSettle=0,0,0
+for _,hz in ipairs({30,60,120}) do
+    local dt=1/hz
+    for _,turnAngle in ipairs({-40,0,40}) do
+        for _,side in ipairs({1,-1}) do
+            reset();tick(dt)
+            held,locked=true,true
+            j.turn=turnAngle
+            j.incline=-side*7
+            j.index=j.incline
+            local target=height(0)-.16
+            local low=height(side)
+            assert(low<target-.02)
+            for i=1,4*hz do
+                e=target-height(0)
+                delta=height(1)-height(-1)
+                tick(dt)
+                worstDip=math.max(worstDip,low-height(side))
+                if i==1 then assert(height(side)>low,'AUTO drove the buried tip down') end
+                assert(held)
+            end
+            worstSettle=math.max(worstSettle,math.abs(height(1)-target),math.abs(height(-1)-target))
+            -- A deep grade request hits the lower stop. Lift motion no
+            -- longer changes the bank once elevation is out of travel.
+            for i=1,4*hz do
+                e=-1.25
+                delta=height(1)-height(-1)-side*.12
+                tick(dt)
+            end
+            assert(j.elevation< -7.49 and held)
+            worstStop=math.max(worstStop,math.abs(height(1)-height(-1)-side*.12))
+            -- Leave the limit without toggling grade hold.
+            for i=1,5*hz do
+                e=.05-height(0)
+                delta=height(1)-height(-1)
+                tick(dt)
+            end
+            worstSettle=math.max(worstSettle,math.abs(height(1)-.05),math.abs(height(-1)-.05))
+        end
+    end
+end
+print('G14 low tip dip, stop cross error, settled tip error (m)',worstDip,worstStop,worstSettle)
+assert(worstDip<.001 and worstStop<.003 and worstSettle<.003)
+
 
 -- Drive the packaged step with simulated blade force and forward speed.
 -- Measure actual edge travel through the ball, slide and circle above.

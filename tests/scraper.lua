@@ -49,7 +49,7 @@ local function ramp(slope)
     peak=math.max(peak,math.abs(height(q)-target))
   end
   local residual=math.abs(height(q)-(start+3*slope))
-  print(string.format("v%d slope %+d%% peak %.4f m settled %.4f m",legacy and 6 or 18,slope*100,peak,residual))
+  print(string.format("v%d slope %+d%% peak %.4f m settled %.4f m",legacy and 6 or 19,slope*100,peak,residual))
   if legacy then assert(residual>.2) else assert(peak<.035 and residual<=.00301)end
 end
 local slopes={-.09,-.03,.03,.09}

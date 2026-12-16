@@ -52,8 +52,8 @@ local function knifeError(native)
     rx, rz = rx/span, rz/span
     -- Native cross error is the difference in end heights over 3 m.
     local ok, cross = pcall(grade.cross_error, grade)
-    if not ok or not usable(cross) then cross = -3*ry end
-    local bank = math.clamp(ry + cross/3, -.6, .6)
+    if not ok or not usable(cross) then cross = 3*ry end
+    local bank = math.clamp(ry - cross/3, -.6, .6)
     local across = bank / math.sqrt(1-bank*bank)
 
     -- Measure the change in surveyed elevation, not chassis pitch or
@@ -91,7 +91,9 @@ local function knifeError(native)
     lastX, lastY, lastZ = x, target, z
     -- The trunnion cannot bank. Protect the low end without counting
     -- that lift as missing material in the centre of the road.
-    return lastY-y, math.abs(cross)*.5
+    local centre = lastY-y
+    local left, right = gradeEnds(centre, cross)
+    return centre, math.max(left,right)-centre
 end
 
 -- The native target and sticks stay read-only. Relief uses the actual

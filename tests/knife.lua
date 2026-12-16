@@ -48,7 +48,7 @@ local function pose(z,along,bank,pitch,roll,below,depth,offset)
     end end
   end
   local g=(r.x*bank+r.z*along)/math.sqrt(r.x*r.x+r.z*r.z)
-  cross=3*(g/math.sqrt(1+g*g)-r.y)
+  cross=3*(r.y-g/math.sqrt(1+g*g))
 end
 local function tick(dt)
   ask,push=nil,nil

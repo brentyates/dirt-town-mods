@@ -16,6 +16,13 @@ local function readGrade(hold, locked)
     return e, cross
 end
 
+-- Height is target minus actual at the centre. Native cross error has
+-- the opposite convention: actual minus target rise over the full width.
+-- Each result is positive when that end needs to lift.
+local function gradeEnds(height, cross)
+    return height - .5*cross, height + .5*cross
+end
+
 local function gradeDemand(hold, locked, dt, gain)
     local ok, e, cross = pcall(readGrade, hold, locked)
     if not ok or not usable(e) or not usable(cross) then

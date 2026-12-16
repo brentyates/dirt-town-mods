@@ -24,6 +24,18 @@ From the repository root run `python3 verify.py`. Python 3.11+ and a Lua interpr
 
 The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical references. The v9 scraper used the v8 height controller. Keep the comparison stable as new controllers evolve.
 
+## G14 v7 and PS14 v19 grade tracking
+
+**Field report on G14 v6.** The blade visibly dropped and missed the selected slope. The Mac log showed tilt lock on for all six engagements. On two passes the native target started 1.25 m and 0.78 m below the edge. Those distances measure the initial demand. There was no simultaneous blade dump to establish how far it cut below the target. Elevation approached the lower stop at −7.47°.
+
+**Controller changes.** The Mac grade calculation reports target minus actual height at the centre and actual minus target rise across the full edge. Both machines now use the same conversion to end errors. With tilt locked, v6 could lower an already buried end while chasing a large centre error. G14 v7 limits each end separately, follows gradual changes relative to the frame and accounts for available lift when calculating bank at a stop. Tilt unlocked still follows the centre. The PS14 cannot bank. Its knife estimate now subtracts cross error per metre from measured roll to recover road slope. The previous v18 simulation used the opposite sign in both the controller and the test.
+
+**Offline regressions.** With one end below grade, v6 lowered it another 9 mm. In v7 it rose without dipping further. At the bottom lift stop, end-to-end slope error fell from 62 mm to under 1 mm. In a simulated wheel dip at 30, 60 and 120 Hz with straight and angled blades and 100 ms of delay, worst depth below target fell from 47 mm to 20 mm. These tests simulate joint movement and delay. Soil forces and in-game hydraulic response still need a field check. PS14 passed the revised bank, uphill, loading and discharge simulations.
+
+**Reverse.** The six G14 reverse gears now span 5.89 to 30.52 km/h at rated RPM, previously 4.15 to 25.56. First reverse trades about 30% of wheel torque for speed at equal engine torque. Forward gearing, drive axles, power and hydraulic rates are unchanged. The PS14 uses a different transmission and has no reported reverse issue.
+
+**Next drive.** Check the selected line and offset, then repeat a tilted approach and a wheel dip with tilt lock on. Compare the blade to the line at both ends and take an F8 dump during any visible miss. The occupied grader prints `G14-grade` once per second in AUTO with centre and cross errors in metres, joint angles, valve requests and cut relief. Verify reverse under load and the PS14 knife on a side slope. Neither build has had a live test yet.
+
 ## G14 v6 traction and cut recovery
 
 **Field report on v5.** The player reports frequent hang-ups in AUTO, manual cuts and travel. The Mac log confirms v5 ran. There was no matching dump with axle or blade loads, so the relative contributions of slip, bottoming out and blade resistance are unknown.

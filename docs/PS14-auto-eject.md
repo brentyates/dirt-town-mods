@@ -1,4 +1,4 @@
-# Prairie Cut PS14 v18 · Automatic spreading
+# Prairie Cut PS14 v19 · Automatic spreading
 
 **Select a grade, press the grade hold key (normally `/`) and drive.** One [AUTO engagement](PS14-loading.md) handles repeated cuts and fills. The apron can start closed. There is no minimum or maximum forward speed for spreading.
 

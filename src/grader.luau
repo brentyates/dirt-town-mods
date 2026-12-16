@@ -16,7 +16,7 @@ local function lever(name)
 end
 -- Differential kinematics at the cutting edge. A cylinder request specifies
 -- an end speed, including the effects of shift and circle angle on leverage.
-local function mix(h,b,c,p,x,centre,difference)
+local function geometry(h,b,c,p,x)
     local sh,ch,sb,cb,sc,cc = sin(h),cos(h),sin(b),cos(b),sin(c),cos(c)
     local y = -.692 - .208*cos(p) - .323*sin(p)
     local z = -.518 + .323*cos(p) - .208*sin(p)
@@ -28,12 +28,30 @@ local function mix(h,b,c,p,x,centre,difference)
     local d = cb*u-sb*(ch*y-sh*back)
     local f = 2.135*cb*ch*sc
     local g = 2.135*(cb*cc-sb*sh*sc)
+    local height=1.04+sb*u+cb*(ch*y-sh*back)
+    local halfRise=2.135*(sb*cc+cb*sh*sc)
+    return a,d,f,g,height,halfRise
+end
+
+local function mix(h,b,c,p,x,centre,difference,automatic)
+    local a,d,f,g=geometry(h,b,c,p,x)
     local det = a*g - f*d
     if det < .55 then return 0,0 end
     local v = (centre*g-difference*d) / (det*rad(5))
     local w = (difference*a-centre*f) / (det*rad(10))
     local k = math.max(1,abs(v),abs(w))
-    return v/k,w/k
+    v,w=v/k,w/k
+    if automatic then
+        -- At a lift stop there is no remaining end-to-end motion from
+        -- elevation to cancel. Recompute roll with the available lift.
+        local available=math.clamp(v,math.min(0,(rad(-7.5)-h)/rad(.5)),
+                                     math.max(0,(rad(7.6)-h)/rad(.5)))
+        if available~=v and g>.1 then
+            v=available
+            w=clip((difference/k-f*v*rad(5))/(g*rad(10)))
+        end
+    end
+    return v,w
 end
 
 -- Positive margin violation for the prospective pose. Compare with the
@@ -135,6 +153,49 @@ local function cutLimit(dt,h)
     if minimumLift then return clip((minimumLift-h)*12/rad(5)) end
 end
 
+-- Follow each end separately before converting to lift and bank. A
+-- maximum lowering request at the centre must never bury the low end.
+-- Add measured motion of the target relative to the frame. Including
+-- actual blade height cancels the lift and bank caused by our own valves.
+local lastLeft,lastRight,leadLeft,leadRight
+local function endRate(error,lead)
+    if abs(error)<=.001 then return 0 end
+    local rate=error*(error>0 and 6 or 4)
+    if rate*lead>0 then rate=rate+lead end
+    return math.clamp(rate,-.24,.32)
+end
+
+local function followEnds(h,b,c,p,x,err,cross,limit,dt)
+    local left,right=gradeEnds(err,cross)
+    local _,_,_,_,height,halfRise=geometry(h,b,c,p,x)
+    local goalLeft,goalRight=height+halfRise+left,height-halfRise+right
+    if lastLeft and usable(dt) and dt>0 and dt<=.12
+        and abs(goalLeft-lastLeft)<.55*dt and abs(goalRight-lastRight)<.55*dt then
+        local blend=dt/(.085+dt)
+        leadLeft=leadLeft+blend*((goalLeft-lastLeft)/dt-leadLeft)
+        leadRight=leadRight+blend*((goalRight-lastRight)/dt-leadRight)
+    else
+        leadLeft,leadRight=0,0
+    end
+    lastLeft,lastRight=goalLeft,goalRight
+    local l,r=endRate(left,leadLeft),endRate(right,leadRight)
+    -- Square up while descending from transport height. The high end
+    -- can drop, but slow the low end until the crossfall catches up.
+    local descent=math.min(0,-.24+2*abs(cross))
+    if cross>0 then r=math.max(r,descent)
+    elseif cross<0 then l=math.max(l,descent) end
+    local centre,diff=(l+r)*.5,(l-r)*.5
+    if limit and limit*.25>centre then
+        if limit>=0 then
+            centre,diff=math.max(limit*.25,l,r),0
+        else
+            centre=limit*.25
+        end
+    end
+    return mix(h,b,c,p,x,centre,diff,true)
+end
+
+local traceTime=0
 function step(dt)
     local h,b,c,p=rad(machine.joint("ball.elevation")),rad(machine.joint("ball.incline")),rad(machine.joint("turn")),rad(machine.joint("rake"))
     local s,x = rad(machine.joint("ball.swing")),machine.joint("slide")
@@ -154,34 +215,37 @@ function step(dt)
     if not grade:engaged() then
         forgetGrade()
         resetCut()
+        traceTime=0
     end
+    local gradeError,crossError
     if ends then
         v,w=mix(h,b,c,p,x,.115*(l+r),.115*(l-r))
     elseif grade:engaged() then
         local locked=grade:locked()
-        local effort, _, de=gradeDemand(grade,locked,dt,11)
+        local effort, err, de=gradeDemand(grade,locked,dt,11)
         if effort~=nil then
             local ok,limit=pcall(cutLimit,dt,h)
             if not ok then
                 resetCut()
                 limit=nil
             end
-            local easing=limit and limit>effort
-            if easing then effort=limit end
+            gradeError=err
             if locked then
-                -- Lift both ends together during relief. With the circle
-                -- turned, lift alone could leave the near corner stuck.
-                local diff = not easing and abs(de)>.002 and -.22*clip(10*de) or 0
-                v,w=mix(h,b,c,p,x,.25*effort,diff)
+                crossError=de
+                v,w=followEnds(h,b,c,p,x,err,de,limit,dt)
             else
-                v=effort
+                v=limit and math.max(effort,limit) or effort
             end
         else
             resetCut()
         end
     end
+    if not crossError then lastLeft,lastRight=nil,nil end
     local ringError=math.deg(b)-machine.joint("index")
-    if abs(ringError)>3 and w*ringError>0 then w=0 end
+    if abs(ringError)>3 and w*ringError>0 then
+        w=0
+        if crossError then v=math.max(v,0) end
+    end
     if v~=0 or w~=0 or a~=0 or t~=0 or m~=0 or q~=0 then
         local dtp=math.clamp(dt*2,.055,.13)
         local H,B=h+v*rad(5)*dtp,b+w*rad(10)*dtp
@@ -202,6 +266,15 @@ function step(dt)
                 if t~=0 and risk(H,B,c,P,X,S)>limit then t,P=0,p end
                 if a~=0 and risk(H,B,C,P,X,S)>limit then a=0 end
             end
+        end
+    end
+    if gradeError and usable(dt) and type(print)=="function" and machine.occupied and machine.occupied() then
+        traceTime=traceTime-dt
+        if traceTime<=0 then
+            traceTime=1
+            print(string.format("G14-grade centre=%.3f cross=%s elevation=%.2f bank=%.2f turn=%.2f lift=%.2f roll=%.2f relief=%s",
+                gradeError,crossError and string.format("%.3f",crossError) or "manual",
+                math.deg(h),math.deg(b),math.deg(c),v,w,tostring(minimumLift~=nil)))
         end
     end
     if floating then lift:float() else lift:ask(v,1) end
