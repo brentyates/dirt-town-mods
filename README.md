@@ -18,7 +18,7 @@ python3 build.py
 python3 verify.py
 ```
 
-With a C++17 compiler available as `c++`, verification also tests the [offline M800 fracture prototype](docs/mac-scripting.md#offline-prototype). The optional Mac fleet plugin supplies nine terrain samples to D9, PS14 and G14 and a forward throttle limiter to both wheeled vehicles. It is excluded from the vehicle ZIPs.
+With a C++17 compiler available as `c++`, verification also tests the [offline M800 fracture prototype](docs/mac-scripting.md#offline-prototype). The optional Mac fleet plugin supplies nine terrain samples to D9, PS14 and G14, independent track control to D9 and a forward throttle limiter to both wheeled vehicles. It is excluded from the vehicle ZIPs.
 
 The verification command rebuilds the releases, unpacks each ZIP into a temporary directory, checks the models and configuration, and runs offline controller simulations. Set `LUA` to a specific interpreter if needed. The [earlier Flower Hill test](docs/engineering.md#flower-hill-drive-on-mac) covered PS14 driving, grade control, loading and discharge. G14 v10 and PS14 v25 still need live grade checks.
 
@@ -26,7 +26,7 @@ The verification command rebuilds the releases, unpacks each ZIP into a temporar
 
 | ZIP in `dist/` | Contents |
 | --- | --- |
-| Prairie-D9-v3-Mac | High-drive crawler with semi-U blade, automatic bite reduction and three-shank ripper |
+| Prairie-D9-v4-Mac | High-drive crawler with semi-U blade, automatic bite reduction and three-shank ripper |
 | PistenBully-600-Select-v1-Mac | [Local build](models/README.md#pistenbully-600-select) from the private simulator model with folding blade wings, grade hold and a passive rear finisher |
 | Prairie-Breaker-M800-v4-Mac | Tracked forestry mulcher with a 2.3 m drum, push frame, automatic head height and three speed ranges |
 | Prairie-Line-G14-v10-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
@@ -34,7 +34,7 @@ The verification command rebuilds the releases, unpacks each ZIP into a temporar
 
 Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
 
-### Prairie D9 v3
+### Prairie D9 v4
 
 ![Prairie D9 showing the three-shank ripper and link cylinders](docs/D9-rear.jpg)
 
@@ -51,7 +51,9 @@ Buy the **Prairie D9** at the trailer. For the first hillside pass, leave the ri
 | Z / X | Raise / lower all three ripper teeth |
 | Grade hold, comma / period | Toggle AUTO, lower / raise the offset by 2 cm |
 
-Use the [updated fleet plugin](docs/mac-scripting.md#fleet-plugin-on-apple-silicon) for nine-point sensing. Basic AUTO, slip relief and all three ranges work through the vehicle controller without it. The controller watches both belt speeds and the closest blade corner during a side cut. It reduces bite through blade lift and leaves the throttle with the driver. Manual driving also records diagnostics. V3 moves the balance forward and lower for climbs. The [offline checks](docs/engineering.md#prairie-d9-v3) cover raised-tool balance and the Flower Hill near-stall readings. Actual grip still depends on the ground.
+With the [updated Mac fleet plugin](docs/mac-scripting.md#fleet-plugin-on-apple-silicon), the D9 automatically eases off a single spinning track when driving straight under load. It works in forward and reverse with the blade in manual or AUTO. Steer or brake for immediate control. No new key is required. For a tight pivot, release travel and hold the left or right arrow.
+
+The faster turn and pivot settings, blade relief and three ranges work with a regular Steam launch too. The plugin provides independent track control and nine-point sensing. See the [offline checks and pending drive](docs/engineering.md#prairie-d9-v4).
 
 
 ### PistenBully 600 Select

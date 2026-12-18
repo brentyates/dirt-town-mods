@@ -159,6 +159,11 @@ for s in (-1,1):
 assert len({r['node'] for r in rig['track']+rig['wheel']})==108
 drive,=item['hydrostatic_drive']
 assert drive['rimpull']==540000
+assert [c['name'] for c in item['control'][:3]]==['travel','steering','brake']
+assert item['filter']==[dict(name='mixer',throttle='travel.value',steer='steering.value')]
+assert (drive['left'],drive['right'],drive['brake'])==('mixer.left','mixer.right','brake.value')
+assert (drive['stroke_s'],drive['pivot_speed'],drive['turn_speed'])==(.56,.78,.94)
+assert drive['brake_rise_s']==.18
 assert drive['range']['share']=='speed.value'
 selector,=(c for c in item['control'] if c['kind']=='select')
 assert [round(drive['top_speed']*3.6*f,1) for f in selector['positions']]==[3.8,6.6,11.6]

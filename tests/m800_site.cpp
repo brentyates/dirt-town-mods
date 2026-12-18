@@ -301,6 +301,7 @@ int main() {
         bodies.name(0,ps?"bowl":"board");
         bodies.name(0x180,ps?"tractor":"spine");
         assert(run(80)==1 && request("pf_live")==23 && request("pf_seat")==23);
+        assert(request("pf_d9on")==0 && request("pf_dr05")==-999);
         assert(request("pf_map2")==3 && request("pf_map4")==.25 && request("pf_map9")==-.25);
         assert(request("pf_go05")==5 && run(81)==.25f && request("pf_foot")==1);
         assert(run(82)==1); // consumed once
@@ -327,6 +328,76 @@ int main() {
     assert(std::abs(request("pf_map1")-(3-2.188*.25))<.00001);
     assert(std::abs(request("pf_map3")-(3+2.188*.25))<.00001);
     std::cout<<"Fleet terrain bridge and throttle pass-through checks passed\n";
+    assert(request("pf_d9on")==0);
+    Buffer axes(0x1e0), filter(0x30);
+    axes.name(0,"travel");
+    axes.name(0xa0,"steering");
+    axes.name(0x140,"brake");
+    axes.put(0x138,1);
+    filter.name(0,"mixer");
+    filter.put(0x20,1);
+    def.rows(0x7c0,axes);
+    def.rows(0x8b0,filter);
+    unsigned seq=102;
+    auto drive=[&](float gas,float steer=0,float brake=0) {
+        seat.put(0x50,gas);
+        seat.put(0x54,steer);
+        seat.put(0x58,brake);
+        world.put(0x15bd4,++seq);
+        callback(world.addr());
+        mix(machine.addr(),seat.bytes.data());
+    };
+    auto untouched=[&]() { return !std::memcmp(received,seat.bytes.data(),sizeof received); };
+    for (float dead:{0.f,.08f,.25f}) {
+        machine.put(0x13c4,dead);
+        machine.put(0x13c0,.1f);
+        for (float gas:{1.f,.65f,-1.f,-.8f}) for (int side:{1,-1}) {
+            drive(gas);
+            assert(untouched() && request("pf_d9on")==4);
+            for (int level=1;level<=11;++level) {
+                char key[8];
+                std::snprintf(key,sizeof key,"pf_d%c%02d",side==1?'l':'r',level);
+                assert(request(key)==level && request(key)==-999);
+                drive(gas);
+                assert(request("pf_d9th")==gas && request("pf_d9st")==0);
+                assert(request("pf_d9tc")==side*level*5);
+                // Forward model of the game mixer on the delivered seat copy.
+                float p,q;
+                std::memcpy(&p,received+0x50,4);
+                std::memcpy(&q,received+0x54,4);
+                float outside=std::copysign(std::min(1.f,std::hypot(p,q)),p);
+                float angle=std::atan2(std::abs(q),std::abs(p))*.636619772f;
+                float inside=outside*(1-2*std::clamp((angle-dead)/(1-2*dead),0.f,1.f));
+                if (std::abs(inside/outside)<.1f) inside=0;
+                float l=p*q<0?inside:outside, r=p*q<0?outside:inside;
+                assert(std::abs(l-gas*(side>0?1-.05f*level:1))<.00001f);
+                assert(std::abs(r-gas*(side<0?1-.05f*level:1))<.00001f);
+                assert(!std::memcmp(received+0x58,seat.bytes.data()+0x58,sizeof received-0x58));
+            }
+            drive(gas);
+            assert(untouched() && request("pf_d9tc")==0);
+        }
+    }
+    machine.put(0x13c4,0.f);
+    for (int cancel=0;cancel<10;++cancel) {
+        drive(1);
+        assert(request("pf_dl00")==-999 && request("pf_dr12")==-999);
+        assert(request("pf_dr10")==10);
+        if (cancel==0) drive(1,.01f);
+        if (cancel==1) drive(1,-1);
+        if (cancel==2) drive(1,0,1);
+        if (cancel==3) drive(-1);
+        if (cancel==4) drive(0);
+        if (cancel==5) { ++seq; drive(1); }
+        if (cancel==6) { ml_mod_switched(0); drive(1); ml_mod_switched(1); }
+        if (cancel==7) { axes.name(0xa0,"lift"); drive(1); axes.name(0xa0,"steering"); }
+        if (cancel==8) { machine.bytes[0xca4]=0; drive(1); machine.bytes[0xca4]=2; }
+        if (cancel==9) { machine.put(0x13c4,.5f); drive(1); machine.put(0x13c4,0.f); }
+        assert(untouched());
+        drive(1);
+        assert(untouched());
+    }
+    std::cout<<"D9 independent mixer outputs, driver priority and stale input checks passed\n";
 #ifdef PRAIRIE_LUA
     ids.put(0xc0,Point{0,10,0});
     ids.put(0x80,Axis{1,0,0});

@@ -19,13 +19,18 @@ static int readLever(lua_State* L) {
 static int advance(lua_State* L) {
     testTerrain=int(luaL_checkinteger(L,1));
     seatFixture->put(0x50,float(luaL_checknumber(L,2)));
+    seatFixture->put(0x54,float(luaL_optnumber(L,3,0)));
+    seatFixture->put(0x58,float(luaL_optnumber(L,4,0)));
     siteFixture->put(0x15bd4,++testTick);
     callback(siteFixture->addr());
     mix(current,seatFixture->bytes.data());
     float pedal;
     std::memcpy(&pedal,received+0x50,sizeof pedal);
     lua_pushnumber(L,pedal);
-    return 1;
+    float steer;
+    std::memcpy(&steer,received+0x54,sizeof steer);
+    lua_pushnumber(L,steer);
+    return 2;
 }
 
 static void testLink(Buffer& site,Buffer& seat,Buffer& context,const char* model,

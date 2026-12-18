@@ -54,7 +54,11 @@ local function start(hz)
 end
 local function tick()
     cmd={}
-    if nativeAdvance then assert(nativeAdvance(s.mode or 0,s.travel)==s.travel) end
+    if nativeAdvance then
+        s.p,s.q=nativeAdvance(s.mode or 0,s.travel,s.steering or 0,s.brake)
+        s.tc=nativeLever('pf_d9tc')
+        if s.tc==0 then assert(s.p==s.travel and s.q==(s.steering or 0)) end
+    end
     s.z=s.z+dt*s.v
     step(dt)
 end
@@ -74,6 +78,63 @@ for _,hz in ipairs({30,60,120})do
         assert(run(.2)==0)
     end
     if nativeAdvance then
+        for _,dir in ipairs({1,-1})do
+            for _,side in ipairs({1,-1})do
+                start(hz)
+                s.held,s.travel,s.v,s.load=false,dir,0,1
+                -- Flower Hill: one belt running at 1.78 against a stopped machine.
+                s.l,s.r=dir*1.78,-.02*dir
+                if side==-1 then s.l,s.r=s.r,s.l end
+                run(.15)
+                assert(s.tc==0)
+                run(.55)
+                assert(s.tc==side*55 and not cmd.hoist)
+                assert(s.q*dir*side<0 and math.abs(s.p*s.p+s.q*s.q-1)<.00001)
+                assert(events[#events]:find(side==1 and 'tc=L' or 'tc=R'))
+                s.steering=1
+                tick()
+                assert(s.q==1 and s.tc==0 and s.p==dir)
+                s.steering=0
+                run(.35)
+                assert(s.tc==0,'responded to residual turn')
+                run(.55)
+                assert(s.tc==side*55)
+                s.brake=1
+                tick()
+                assert(s.tc==0)
+                s.brake=0
+                s.held=true
+                run(.7)
+                assert(s.tc==side*55 and s.held)
+                s.v,s.l,s.r=dir,dir,dir
+                run(.5)
+                assert(s.tc==0)
+            end
+        end
+        for _,case in ipairs({{l=1.8,r=.75},{l=1.7,r=-1},{l=1.8,r=0,fail=true},
+            {l=1.8,r=0,load=.1},{l=1.8,r=0,travel=0},{l=1.8,r=0,steering=-1}}) do
+            start(hz)
+            s.v,s.load=0,1
+            for k,v in pairs(case) do s[k]=v end
+            run(1)
+            assert(s.tc==0,'unexpected single-belt intervention')
+        end
+        -- Other side from the loaded v3 pass. Check that trimming the right
+        -- track preserves the raw steering input seen by blade AUTO.
+        start(hz)
+        s.v,s.l,s.r,s.load,s.mode=.31,.31,1.06,1,1
+        run(.65)
+        assert(s.tc<0 and s.q>0 and s.held and events[#events]:find('mode=auto'))
+        assert(events[#events]:find('steer=0.00',1,true))
+        s.l,s.r=1.06,.31
+        run(.12)
+        assert(s.tc==0,'switched sides without confirming slip')
+        run(.45)
+        assert(s.tc>0)
+        s.steering,s.travel=1,0
+        tick()
+        assert(s.tc==0 and s.p==0 and s.q==1,'pivot blocked')
+        write('D9 native manual and AUTO single-track relief in both directions passed',hz,'Hz')
         write('D9 native nine-point link and tracked pedal pass-through passed',hz,'Hz')
     else
         -- Hold the one-sided Flower Hill near-stall readings constant.

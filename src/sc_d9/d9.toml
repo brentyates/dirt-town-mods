@@ -243,10 +243,10 @@ brake = "brake.value"
 range = { share = "speed.value" }
 top_speed = 3.222222
 rimpull = 540000
-stroke_s = 0.76
+stroke_s = 0.56
 brake_rise_s = 0.18
-pivot_speed = 0.61
-turn_speed = 0.75
+pivot_speed = 0.78
+turn_speed = 0.94
 
 [[pump]]
 name = "pump"

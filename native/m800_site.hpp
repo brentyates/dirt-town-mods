@@ -119,7 +119,28 @@ public:
             matches(def,0x888,"speed",speed) && speed;
     }
 
-    // The physics origin is at the authored cut face on both vehicles.
+    // D9 seat axes in manifest order. Reject a reordered seat, another
+    // filter or unsupported dead zones before allowing differential trim.
+    bool trackMixer(Address machine, float& lock, float& dead) const {
+        Address def;
+        Rows controls,filters;
+        bool travel=false,steer=false,brake=false,mixer=false;
+        int32_t throttleChannel,steerChannel,t,s;
+        return hasRanges(machine) && get(machine,0x12e8,def) &&
+            vector_at(def,0x7c0,0xa0,32,controls) && controls.count>=3 &&
+            matches(controls.first,0,"travel",travel) && travel &&
+            matches(controls.first,0xa0,"steering",steer) && steer &&
+            matches(controls.first,0x140,"brake",brake) && brake &&
+            vector_at(def,0x8b0,0x30,1,filters) && filters.count==1 &&
+            matches(filters.first,0,"mixer",mixer) && mixer &&
+            get(controls.first,0x98,throttleChannel) && get(controls.first,0x138,steerChannel) &&
+            get(filters.first,0x18,t) && get(filters.first,0x20,s) &&
+            t>=0 && s>=0 && t!=s && t==throttleChannel && s==steerChannel &&
+            get(machine,0x13c0,lock) && lock>=0 && lock<=.4f &&
+            get(machine,0x13c4,dead) && dead>=0 && dead<=.35f;
+    }
+
+    // The physics origin is at the authored cut face on these vehicles.
     // The script frame at +0x60 instead subtracts the rotated body offset.
     bool edge(Address machine, prairie::Edge& result) const {
         bool ps=false,g14=false,d9=false;

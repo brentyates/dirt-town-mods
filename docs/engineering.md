@@ -24,6 +24,18 @@ From the repository root run `python3 verify.py`. Python 3.11+ and a Lua interpr
 
 The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical references. The v9 scraper used the v8 height controller. Keep the comparison stable as new controllers evolve.
 
+## Prairie D9 v4
+
+**Flower Hill on v3.** The D9 kept moving through 46.9° of nose-up pitch at 0.68 m/s in manual. In a separate stall one track ran at 1.78 m/s and the other at −0.02 m/s. The existing two-track check deliberately ignores this split. AUTO produced 12 distinct runs of positive blade relief. The steep climbs were in manual. In 20 of 23 forward steering samples, belt speeds differed by at most 0.10 m/s. The log samples on input transitions, so these readings cannot establish turn radius or how long steering was held.
+
+**Drive.** The [controller](../src/d9.luau) compares each belt with the other belt and vehicle speed along the requested direction. With at least 60% travel, 65% load and straight input, a lead over both references exceeding 0.32 m/s and 38% of the fast belt speed must persist for 180 ms. Reduction ramps in 5% steps up to 55% on that side. Releasing steering starts a 300 ms settling period before slip can qualify. Shared spin remains a blade-relief case in AUTO. [Mac mixer details](mac-scripting.md#fleet-plugin-on-apple-silicon) describe the one-tick handoff and diagnostics. The wheeled PS14 and G14 have no independent belt signals and retain the existing range and grade paths.
+
+**Steering.** Hydrostatic stroke time drops from 0.76 to 0.56 s. The turn setting increases from 0.75 to 0.94 and pivot from 0.61 to 0.78. This affects normal drive response as well as steering. Top speed, ranges, power, rimpull, service brake response and v3 weight distribution are unchanged.
+
+**Offline results.** All five archives passed. The [native fixture](../tests/m800_site.cpp) checks both sides at all 11 reduction levels, forward and reverse, full and partial pedal and three steering dead zones. It also checks cancellation and the original wheeled input path. The [packaged Lua fixture](../tests/d9.lua) exercises the v3 stalled and loaded split readings at 30, 60 and 120 Hz, including manual and AUTO, recovery, side changes, steering, pivot and braking. All six installed D9 files and the signed Mac fleet library matched the tested build.
+
+**Pending drive.** The game stayed closed. Check for `tc=0` on steady travel and the correct side under sustained split traction. Compare turning from rest and at speed with the blade raised and cutting. Check for weaving, sudden takeoff or trim during intentional turns. Offline tests model mixer demands only. Real grip, controller activation, and the change in turning radius need in-game confirmation.
+
 ## Prairie D9 v3
 
 **Climbs on v2.** All 116 driving samples were in manual with the blade and ripper at their raised stops. Eleven recorded simultaneous two-track slip and low speed under load. One showed 0.07 m/s forward against belts at 0.94 and 1.05 m/s with zero cut. The v2 inclination includes side lean, so these samples establish a loss of progress but cannot identify the exact pitch or the cause of every stall. V3 records signed pitch separately.
@@ -32,7 +44,7 @@ The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical ref
 
 **Offline checks.** The [balance test](../tests/d9.py) sweeps 121 blade and ripper positions with the blade square and the shanks upright. It projects gravity onto the 3.47 m track footprint on a uniform slope. With both tools up at 45° uphill, the projected centre lies 0.727 m ahead of the rear station, previously 0.255 m. At 40° downhill the projection stays over 0.45 m behind the front station throughout the sweep. The calculation assumes full contact and excludes acceleration, soil forces and obstructions. These are test angles only. The [controller fixture](../tests/d9.lua) verifies both pitch signs during manual operation. All five archives passed offline and the six installed D9 files matched v3 byte for byte.
 
-**Pending drive.** Compare a low-range ascent with both implements up, a controlled descent and a loaded push. Compare pitch with inclination and both track speeds. Watch for rear shank contact at abrupt slope transitions and forward pitching on descents. The new balance cannot guarantee grip or free a machine already wedged.
+**Drive follow-up.** The v4 section above records the climb and blade relief results from v3. Watch for rear shank contact at abrupt slope transitions and forward pitching on descents. The new balance cannot guarantee grip or free a machine already wedged.
 
 ## Prairie D9 v2
 

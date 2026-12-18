@@ -1,5 +1,6 @@
 -- D9. The push frame lifts around -X. Positive roll lifts the left end.
--- The native transmission handles the ranges. No scripted pedal or brake.
+-- The native transmission handles the ranges. The optional Mac plugin can
+-- reduce one track's demand during straight travel. It never applies a brake.
 local hold=machine.grade("grade")
 local hoist,roll,rack=machine.ram("hoist"),machine.ram("roll"),machine.ram("rip_pitch")
 local abs,max,min,clamp=math.abs,math.max,math.min,math.clamp
@@ -28,12 +29,74 @@ local function teeth(dt)
     rack:ask(valve(command,b,-20,45,15,dt),1)
 end
 
+-- Read the operator's axes before any differential correction. This path
+-- works even when the terrain profile is unavailable on a steep climb.
+local probe=0
+local function driver(dt,s)
+    probe=max(0,probe-dt)
+    if probe>0 or (machine.is_copy and machine.is_copy()) then return end
+    local ok,version=pcall(machine.lever,"pf_d9on")
+    if not ok then probe=1 return end
+    if version~=4 then return end
+    local travel,steer,applied=machine.lever("pf_d9th"),machine.lever("pf_d9st"),machine.lever("pf_d9tc")
+    if usable(travel) and abs(travel)<=1 and usable(steer) and abs(steer)<=1 and
+        usable(applied) and abs(applied)<=55 then
+        s.pedal,s.steer,s.trim=travel,steer,applied
+    end
+end
+
+-- Track assistance runs with the blade in manual or AUTO. A turn can
+-- leave unequal belt speeds for a while after the arrows are released.
+local side,direction,dwell,trim,settle=0,0,0,0,0
+local function clearTracks(delay)
+    side,direction,dwell,trim,settle=0,0,0,0,delay
+end
+local function traction(dt,s)
+    if not s or not s.trim or not s.l or s.brake or s.steer~=0 or
+        abs(s.pedal)<.6 or s.load<.65 or s.load>1.01 then
+        clearTracks(s and s.steer~=0 and .30 or settle)
+        return
+    end
+    local sign=s.pedal>0 and 1 or -1
+    local l,r,v=s.l*sign,s.r*sign,s.v*sign
+    local fast,slowBelt=max(l,r),min(l,r)
+    if direction*sign<0 or v<-.12 or slowBelt<-.15 or fast>4.5 then
+        clearTracks(.2)
+        return
+    end
+    settle=max(0,settle-dt)
+    if settle>0 then return end
+    direction=sign
+    -- Reject shared spin. AUTO's blade relief handles a loaded two-track bog.
+    if slowBelt-v>max(.24,.34*slowBelt) then clearTracks(0) return end
+    local lead=fast-max(v,slowBelt)
+    local slipping=fast>.48 and lead>max(.32,.38*fast)
+    local which=l>r and 1 or -1
+    if side~=which then side,dwell,trim=which,0,0 end
+    if slipping then
+        dwell=min(.2,dwell+dt)
+        if dwell>=.18 then
+            local target=clamp((lead-.18)/fast,.10,.55)
+            trim=clamp(target,trim-.8*dt,trim+1.6*dt)
+        end
+    else
+        dwell=0
+        trim=max(0,trim-1.5*dt)
+    end
+    local steps=math.floor(trim*20+.5)
+    if steps>0 then
+        local key=string.format(side==1 and "pf_dl%02d" or "pf_dr%02d",steps)
+        if machine.lever(key)~=steps then clearTracks(0) end
+    end
+end
+
 -- A slipping belt is a speed measurement, independent of cut_force.
 -- Use the slower belt to reject a pivot or a single unloaded track.
-local function observe()
+local function observe(dt)
     local s={v=machine.forward_speed(),pedal=machine.lever("travel"),
         steer=machine.lever("steering"),load=machine.drive_load(),
         brake=machine.braking() or machine.lever("brake")>.05,preview=0}
+    pcall(driver,dt,s)
     local read,cut=pcall(machine.cut_force)
     if read and type(cut)=="number" and usable(cut/1000) then s.cut=abs(cut) end
     local ok,l,r=pcall(machine.track_speed)
@@ -150,6 +213,7 @@ local elapsed,lastMode,lastLoss=1,nil,0
 local function report(dt,s,mode,cmd,err)
     elapsed=elapsed+dt
     local loss=(s.spin and 1 or 0)+(s.stall and 2 or 0)+(relief>0 and 4 or 0)
+    if s.trim and s.trim~=0 then loss=loss+(s.trim>0 and 8 or 16) end
     if mode~="override" and elapsed<1 and (elapsed<.25 or (mode==lastMode and loss==lastLoss)) then return end
     elapsed,lastMode,lastLoss=0,mode,loss
     local gap=s.grid and s.grid.clearance
@@ -162,8 +226,9 @@ local function report(dt,s,mode,cmd,err)
     local tractor=machine.body("tractor")
     local angle=math.acos(clamp(tractor:up().y,-1,1))*57.29578
     local pitch=math.asin(clamp(tractor:forward().y,-1,1))*57.29578
-    print(string.format("D9 mode=%s grid=%d v=%.2f tracks=%s spin=%d stall=%d load=%.2f cut=%s min=%s lift=%.1f rip=%.1f lean=%.1f pitch=%.1f pedal=%.2f steer=%.2f relief=%.3f preview=%.3f err=%s cmd=%s",
+    print(string.format("D9 mode=%s grid=%d v=%.2f tracks=%s tc=%s spin=%d stall=%d load=%.2f cut=%s min=%s lift=%.1f rip=%.1f lean=%.1f pitch=%.1f pedal=%.2f steer=%.2f relief=%.3f preview=%.3f err=%s cmd=%s",
         mode,s.grid and 9 or 0,s.v,s.l and string.format("%.2f,%.2f",s.l,s.r) or "?",
+        s.trim and (s.trim==0 and "0" or string.format(s.trim>0 and "L%d" or "R%d",abs(s.trim))) or "off",
         s.spin and 1 or 0,s.stall and 1 or 0,s.load,s.cut and string.format("%.0f",s.cut) or "?",
         gap and string.format("%.3f",gap) or "?",machine.joint("lift_pin"),machine.joint("boom"),
         angle,pitch,s.pedal,s.steer,relief,s.preview,err and string.format("%.3f",err) or "?",
@@ -173,13 +238,15 @@ end
 function step(dt)
     if not usable(dt) or dt<=0 or dt>.12 or not machine.running() or not machine.occupied() then
         reset()
+        clearTracks(0)
         elapsed=1
         return
     end
     teeth(dt)
     pcall(fleetInput,dt)
-    local ok,s=pcall(observe)
+    local ok,s=pcall(observe,dt)
     if not ok then s=nil end
+    if not pcall(traction,dt,s) then clearTracks(0) end
     local mode,cmd,err=bladeStep(dt,s)
     if s and type(print)=="function" then pcall(report,dt,s,mode,cmd,err) end
 end

@@ -50,7 +50,7 @@ struct Reader {
 std::atomic<bool> enabled{true}, reset{true};
 // SDK callbacks for this build's named lever reader and seat input mixer.
 // The original callbacks own all game state. Only pass a local copy of
-// the driver's input when reducing a positive travel request.
+// the driver's input when reducing a pedal or a single D9 belt request.
 using Lever=bool (*)(Address,const char*,size_t,double*,uint8_t*);
 using Mix=void (*)(Address,const void*);
 Lever originalLever=nullptr;
@@ -61,11 +61,39 @@ struct RoadFrame {
     prairie::Profile profile{};
     bool sampled=false, ranges=false, mixed=false;
     float raw=0, cap=1;
+    bool tracks=false;
+    float steer=0, brake=0, lock=0, dead=0, previousPedal=0;
+    int pending=0, applied=0; // left positive, right negative, 5% steps
 };
 thread_local RoadFrame road;
 
+// The game's track mixer uses input magnitude for the outside track and
+// a linear ramp over the live steering angle for the inside track. Invert
+// that ramp on straight input only. Never raise either belt's requested
+// magnitude, reverse a track, or interfere with an operator turn.
+bool straight(const RoadFrame& r) {
+    return r.tracks && r.steer==0 && r.brake==0 &&
+        std::abs(r.raw)>=.6f && std::abs(r.raw)<=1;
+}
+
+void trimTracks(unsigned char* local) {
+    std::memcpy(&road.steer,local+0x54,4);
+    std::memcpy(&road.brake,local+0x58,4);
+    const int steps=road.pending;
+    road.pending=0;
+    if (!steps || !straight(road) || road.previousPedal*road.raw<=0) return;
+    const float reduction=.05f*std::abs(steps);
+    if (reduction>.55f || 1-reduction<=road.lock) return;
+    const float angle=(road.dead+(1-2*road.dead)*reduction*.5f)*1.570796327f;
+    const float throttle=road.raw*std::cos(angle);
+    const float steer=(steps>0 ? -road.raw : road.raw)*std::sin(angle);
+    std::memcpy(local+0x50,&throttle,4);
+    std::memcpy(local+0x54,&steer,4);
+    road.applied=steps;
+}
+
 void mix(Address machine,const void* input) {
-    if (!enabled || reset || !machine || machine!=road.machine || !road.ranges ||
+    if (!enabled || reset || !machine || machine!=road.machine || (!road.ranges && !road.tracks) ||
         !input || road.mixed) {
         originalMix(machine,input);
         return;
@@ -75,7 +103,10 @@ void mix(Address machine,const void* input) {
     alignas(16) unsigned char local[0xe4];
     std::memcpy(local,input,sizeof local);
     std::memcpy(&road.raw,local+pedal,sizeof(float));
-    if (road.raw>road.cap && road.raw<=1) {
+    if (road.tracks) {
+        trimTracks(local);
+        originalMix(machine,road.applied ? local : input);
+    } else if (road.raw>road.cap && road.raw<=1) {
         std::memcpy(local+pedal,&road.cap,sizeof(float));
         originalMix(machine,local);
     } else originalMix(machine,input);
@@ -93,7 +124,18 @@ bool lever(Address context,const char* key,size_t n,double* out,uint8_t* toggle)
     double value=0;
     if (name=="pf_live") value=road.sampled?23:0;
     else if (name=="pf_seat") value=(road.ranges && road.mixed)?23:0;
-    else if (name=="pf_foot" && road.ranges && road.mixed) value=road.raw;
+    else if (name=="pf_d9on") value=(road.tracks && road.mixed)?4:0;
+    else if (name=="pf_d9th" && road.tracks && road.mixed) value=road.raw;
+    else if (name=="pf_d9st" && road.tracks && road.mixed) value=road.steer;
+    else if (name=="pf_d9tc" && road.tracks && road.mixed) value=road.applied*5;
+    else if ((name.substr(0,5)=="pf_dl" || name.substr(0,5)=="pf_dr") &&
+             road.mixed && straight(road) && !road.pending &&
+             key[5]>='0' && key[5]<='1' && key[6]>='0' && key[6]<='9') {
+        const int steps=(key[5]-'0')*10+key[6]-'0';
+        if (steps<1 || steps>11) return false;
+        road.pending=key[4]=='l'?steps:-steps;
+        value=steps;
+    } else if (name=="pf_foot" && road.ranges && road.mixed) value=road.raw;
     else if (name.substr(0,6)=="pf_map" && key[6]>='1' && key[6]<='9' && road.sampled) {
         const int i=key[6]-'1';
         value=i<3 ? road.profile.clearance[i] :
@@ -138,10 +180,16 @@ void step(Address site) {
         road.tick=now;
         road.sampled=sampled;
         road.profile=data;
-        // D9 uses the native tracked selector. Never mix its throttle.
+        // D9 uses the native tracked selector, separate from wheeled ranges.
         road.ranges=!edge.dozer && originalMix && view.hasRanges(machine);
-        if (!changed && road.ranges && prior.ranges && prior.machine==machine &&
-            prior.site==site && now-prior.tick==1) road.cap=prior.cap;
+        road.tracks=edge.dozer && originalMix && view.trackMixer(machine,road.lock,road.dead);
+        if (!changed && prior.machine==machine && prior.site==site && now-prior.tick==1) {
+            if (road.ranges && prior.ranges) road.cap=prior.cap;
+            if (road.tracks && prior.tracks && prior.mixed) {
+                road.pending=prior.pending;
+                road.previousPedal=prior.raw;
+            }
+        }
         if (!sampled || now-previous<30) return;
         previous=now;
         ml_log("%s tick=%u clearance_LCR=%.3f,%.3f,%.3f ahead_delta=%.3f,%.3f,%.3f "
