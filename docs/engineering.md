@@ -45,6 +45,18 @@ Under a sustained heavy push the controller records the arm height at the stall 
 
 **Pending in game.** Dirt Town stayed closed. Verify that a saved PB600 restores with the new axis. Check pivot scrub, slopes, stopping distance, holding a straight trench, turning with the mulcher head down and the scraper's return to grade after a stall. The tests exercise control commands and static geometry. Actual soil grip, tree breakage and hydraulic response require a drive.
 
+## Prairie Channel T320 v6 Valley diversion
+
+**Drive.** The first session recorded manual travel only. In the following session the T320 followed sticks. Across two early attempts the estimated target (`floor + err`) was 4.07–4.51 m below the carrier reference. The boom was within 0.2° of its −63° lower stop in 19 readings across the session. The median remaining shortfall there was 1.80 m. The controller calculates `floor` from machine geometry relative to the carrier. It does not sample the excavated bed.
+
+**Lost progress.** In the two early attempts, 40 full-forward travel records with brakes off had median left and right belt speeds of 0.102 and 0.112 m/s. Median forward speed was 0.005 m/s and reported drive load peaked at 0.03. The current recovery timer requires forward demand, speed below 0.055 m/s and either rollback faster than 0.025 m/s or drive load above 0.80 for more than 0.45 s. The highest sampled timer value was 0.12 s. A pinned machine with slipping tracks can therefore miss relief. Of seven logged stows, four were due to rollback, two to reverse input and one to excess forward speed. The controller issued 29 combined bank or depth limit warnings.
+
+**Reachable pass.** At the +3 m offset the 33 full-forward samples had median speed 0.285 m/s. Median absolute cutter error against the raised grade was 6 mm across 17 tool readings. Belt speeds, carrier position and the offset all changed between attempts. This is not a controlled comparison. Later the elevated target ran into the upper boom stop. Near the end, bank reached +6° and residual end-to-end error peaked at 74 mm in the final four readings. All 120 numeric upper rake speeds were +2.20 m/s. Maximum sampled flight lag was 0.103 m, below the 0.18 m jam threshold. Neither rake motion nor grade tracking establishes spoil throughput or a continuous downhill bed.
+
+**Offline reproduction.** In the [T320 fixture](../tests/t320.lua) use a level design at −4.30 m with the chassis pitched −8°, full forward, 0.005 m/s travel, 0.105 and 0.113 m/s belt speeds and drive load 0.01. At 30, 60 and 120 Hz the installed controller reached −63° and stayed 1.64 m above target. Changing only load to 0.95 produced full lift within 0.6 s. Restoring low load and raising the target 3 m brought error below 3 mm after settling. This checks control logic on fixed supports without soil.
+
+**Priorities.** Detect persistent loss of forward progress using both belts, including crawl speed. Exclude braking, reversing and pivots. Limit the initial plunge, lift in small increments until travel resumes and return gradually. Preserve the selected final grade through successive passes. Distinguish depth, bank and rollback in the feedback and suppress repeated limit warnings. Keep immediate stow for deliberate reverse. Measure actual bed height and left discharge before changing chain speed. If the intended floor remains beyond reach, lower the working bench first. No vehicle changes in this review.
+
 ## Prairie Channel T320 v5
 
 **Drive on v4.** The driver reported improved digging. Of 75 numeric upper-run readings, 73 were positive with a median of 2.20 m/s. The log showed cutting resistance during free cut. Neither the amount discharged nor the settled profile was measured.
