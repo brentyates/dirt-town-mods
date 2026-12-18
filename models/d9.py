@@ -298,7 +298,7 @@ def cylinder(key,frame,rod,a,b,length,shaft,r,overhang=0):
     rig.append(f'[[pinned_ram]]\nframe = {frame}\nup = "x"\nbarrel = "{key}_case"\nrod = "{key}_rod"\n')
 
 for s,k in sides:
-    cylinder('lift_'+k,0,1,(s*1.003,2.29,2.35),(s*1.003,.783,2.75),.37,1.82,.124,1.499)
+    cylinder('lift_'+k,0,1,(s*1.003,2.29,2.35),(s*1.003,.783,2.75),.37,1.92,.124,1.599)
     cylinder('brace_'+k,1,2,(s*1.529,.843,.171),(s*1.337,.802,3.407),1.994,1.858,.101)
     cylinder('tilt_'+k,1,2,(s*1.502,.927,1.827),(s*.762,1.611,3.407),1.261,1.223,.089)
 

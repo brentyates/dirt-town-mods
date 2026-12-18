@@ -90,14 +90,19 @@ def draw(name):
     return radians(r['rate_deg'])*r['relief']
 # The fixed counterweight frees hydraulic capacity for simultaneous
 # grading and side casting without changing valve rates or engine power.
-assert draw('hoist')+draw('roll')+draw('rake')<326000<item['engine'][0]['power']
+assert draw('hoist')+draw('roll')<326000<item['engine'][0]['power']
 assert [(r['rate_deg'],r['relief']) for r in item['ram']]==[
-    (7,1240000),(7,1200000),(6,560000),(7,620000)]
+    (11,1240000),(11,1200000),(8.5,560000),(10,820000)]
 assert [b['name'] for b in bodies]==['tractor','push','blade']
 assert [b['name'] for b in bodies if 'cut' in b]==['blade']
 assert bodies[2]['cut']['face']['width']==4.376 and item['grade_hold'][0]['tilt_lock']
 assert len(rig['pinned_ram'])==6
 lift,ball=item['joint']
+level,yaw,roll,pitch=ball['axes']
+assert level==dict(name='level',axis=[1,0,0],set=True,reads=lift['name'])
+assert lift['axis']==[-1,0,0]
+assert item['seat'][0]['float']==item['grade_hold'][0]['releases']=='float'
+assert [(c['name'],c['key']) for c in item['control'] if c['kind']=='toggle']==[('float','N')]
 face=bodies[2]['cut']['face']
 assert face['at']==bodies[2]['origin']==bodies[2]['shape'][0]['at']==[0,.16,4.02]
 assert item['grade_hold'][0]['edge']['width']==face['width']
@@ -112,6 +117,8 @@ assert valves['rotate']['relief']>=pull*arm
 assert valves['rake']['relief']>=pull*abs(ball['at'][1]-face['at'][1])
 weight=sum(b['mass']*9.81*(b['center_of_mass'][2]-lift['at'][2]) for b in bodies[1:3])
 assert valves['hoist']['relief']>=weight+pull*abs(lift['at'][1]-face['at'][1])
+float_load=(weight-valves['hoist']['float_relief'])/(face['at'][2]-lift['at'][2])
+assert 10000<float_load<12000
 print('D9 static yaw limit at corner (kN)',round(valves['rotate']['relief']/arm/1000))
 def rotate(point,centre,angle,index=0):
     v=[x-y for x,y in zip(point,centre)]
@@ -132,7 +139,7 @@ area=4*half_run*track['width']
 print('D9 nominal area (m2), static ground pressure (kPa)',round(area,3),
       round(sum(b['mass'] for b in bodies)*9.81/area/1000,1))
 assert track['compact_depth']==.36
-assert not set(track).intersection({'keyed','shear_gain','wear','friction','longitudinal_friction','lateral_friction'})
+assert (track['keyed'],track['longitudinal_friction'],track['lateral_friction'])==(1,2.25,1)
 assert track['rolling_resistance']==.045
 ballast=bodies[0]['shape'][-1]
 _,cy,cz=ballast['at']
@@ -147,16 +154,18 @@ for i,base in enumerate([0,1.04,.24]):
 
 def balance(hoist,edge):
     carrier,push=[b['center_of_mass'] for b in bodies[:2]]
-    centres=[carrier,rotate(push,lift['at'],-hoist),rotate(edge,lift['at'],-hoist)]
+    centres=[carrier,rotate(push,lift['at'],-hoist),mounted(edge,hoist)]
     return [sum(b['mass']*p[i] for b,p in zip(bodies,centres,strict=True))/50684
             for i in (1,2)]
+
+def mounted(p,a):
+    return rotate(rotate(p,ball['at'],a),lift['at'],-a)
 
 def poses(name,pin):
     if name=='lift':
         for a in sweep(lift):
             yield rotate(pin,lift['at'],-a)
     elif name in ('brace','tilt'):
-        yaw,roll,pitch=ball['axes']
         for x in sweep(pitch):
             for z in sweep(roll):
                 for y in sweep(yaw):
@@ -185,7 +194,12 @@ for pair in rig['pinned_ram']:
     assert pair['frame']==parts[pair['barrel']][0]!=parts[pair['rod']][0]
     a,b=pin(pair['barrel']),pin(pair['rod'])
     name=pair['barrel'].split('_')[0]
-    span=[dist(a,p) for p in poses(name,b)]
+    if name=='lift':
+        span=[dist(a,p) for p in poses(name,b)]
+    else:
+        # Measure in the moving frame. The levelling axis counter-rotates
+        # the blade end of each cylinder as the whole frame lifts.
+        span=[dist(a,rotate(p,ball['at'],angle)) for p in poses(name,b) for angle in sweep(lift)]
     back,barrel=extents[parts[pair['barrel']][2]]
     _,rod=extents[parts[pair['rod']][2]]
     assert min(span)>barrel and min(span)-rod>back
@@ -193,9 +207,14 @@ for pair in rig['pinned_ram']:
     print('D9 pin range',pair['barrel'],round(min(span),3),round(max(span),3))
 
 blade=bodies[2]['origin']
-travel=[rotate(blade,lift['at'],-a)[1] for a in sweep(lift)]
+travel=[mounted(blade,a)[1] for a in sweep(lift)]
+for a,h in zip(sweep(lift),travel):
+    assert isclose(h,3.90*sin(radians(a))+.19*cos(radians(a))-.03,abs_tol=1e-6)
+    for p in (ball['at'],bodies[2]['center_of_mass']):
+        assert dist([u-v for u,v in zip(mounted(p,a),mounted(blade,a))],
+                    [u-v for u,v in zip(p,blade)])<1e-6
 print('D9 blade heights',min(travel),max(travel))
-assert -.62<min(travel)<-.59 and 1.40<max(travel)<1.45
+assert -.62<min(travel)<-.60 and 1.22<max(travel)<1.24
 path=rig['path']['points']
 segments=[(a,b,dist(a,b)) for a,b in zip(path,path[1:]+path[:1])]
 length=sum(span for _,_,span in segments)
@@ -247,8 +266,8 @@ assert drive['rimpull']==540000
 assert [c['name'] for c in item['control'][:3]]==['travel','steering','brake']
 assert item['filter']==[dict(name='mixer',throttle='travel.value',steer='steering.value')]
 assert (drive['left'],drive['right'],drive['brake'])==('mixer.left','mixer.right','brake.value')
-assert (drive['stroke_s'],drive['pivot_speed'],drive['turn_speed'])==(.44,.78,1.0)
-assert drive['brake_rise_s']==.18
+assert (drive['stroke_s'],drive['pivot_speed'],drive['turn_speed'])==(.40,.86,1.0)
+assert drive['brake_rise_s']==.14
 assert drive['range']['share']=='speed.value'
 selector,=(c for c in item['control'] if c['kind']=='select')
 assert [round(drive['top_speed']*3.6*f,1) for f in selector['positions']]==[3.8,6.6,11.6]

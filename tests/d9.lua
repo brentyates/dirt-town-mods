@@ -20,13 +20,30 @@ local body={
     height=function()return -.16 end,contacts=function()return {}end
 }
 machine={
+    axis=function(n)
+        assert(n=='ball.level')
+        return {set=function(_,angle)
+            assert(not s.level and s.command==angle,'level must follow the final stroke')
+            s.level=angle
+        end}
+    end,
+    release=function(n) assert(n=='float');s.float=0 end,
     grade=function(n)assert(n=='grade') return hold end,
     body=function(n)assert(n=='tractor' or n=='blade') return body end,
     ram=function(n)
         assert(n=='hoist' or n=='roll' or n=='rotate' or n=='rake')
         return {ask=function(_,v,r)
-            assert(cmd[n]==nil and math.abs(v)<=1 and r==1)
+            assert(cmd[n]==nil and math.abs(v)<=1 and (not r or r==1))
+            assert(n~='hoist' or not s.command)
             cmd[n]=v
+        end, float=function()
+            assert(n=='hoist' and not cmd.hoist and not s.command)
+            cmd.hoist='floating'
+        end, command=function()
+            assert(n=='hoist' and not s.command)
+            local stroke=cmd.hoist=='floating' and 0 or cmd.hoist or s.lift or 0
+            s.command=s.lift_pin+stroke*11*dt
+            return s.command
         end}
     end,
     running=function()return s.power end,occupied=function()return s.seat end,
@@ -63,6 +80,7 @@ local function start(hz)
 end
 local function tick()
     cmd={}
+    s.level,s.command=nil,nil
     if nativeAdvance then
         s.p,s.q=nativeAdvance(s.mode or 0,s.travel,s.steering or 0,s.brake)
         s.tc=nativeLever('pf_d9tc')
@@ -70,6 +88,7 @@ local function tick()
     end
     s.z=s.z+dt*s.v
     step(dt)
+    if s.power and s.seat then assert(s.level and s.level==s.command) end
 end
 local function run(t)
     for i=1,math.floor(t/dt+.5) do tick() end
@@ -150,8 +169,8 @@ for _,hz in ipairs({30,60,120})do
         -- the direct binding where the script leaves a valve alone.
         local function checkPower()
             local h,t,y,p=cmd.hoist or s.lift,cmd.roll or s.bank,cmd.rotate or s.angle,cmd.rake or s.rakeInput
-            local watts=math.rad(7*(1240000*math.abs(h)+1200000*math.abs(y)+620000*math.abs(p))
-                +6*560000*math.abs(t))
+            local watts=math.rad(11*(1240000*math.abs(h)+1200000*math.abs(y))
+                +10*820000*math.abs(p)+8.5*560000*math.abs(t))
             assert(watts<=326001)
             return h,t,y,p
         end
@@ -164,16 +183,43 @@ for _,hz in ipairs({30,60,120})do
                 tick()
                 local h,t,y,p=checkPower()
                 assert(h*sign>=0 and t*sign>=0 and p*sign>=0 and y*sign>=0)
-                if mask==15 then assert(h==sign and t==sign and y==p and y*sign>.5 and y*sign<.55)
+                if mask==15 then assert(h==t and h*sign>.75 and y==p and y*sign>.20 and y*sign<.23)
                 elseif mask==3 then assert(h==sign and t==sign)
                 elseif mask==4 then assert(y==sign) end
             end
             s.held,s.lift,s.bank,s.err,s.cross=true,0,0,.5*sign,-.6*sign
             tick()
             local h,t,y,p=checkPower()
-            assert(h==sign and t==sign and y==p and y*sign>.5 and y*sign<.55 and s.held)
+            assert(h==t and h*sign>.75 and y==p and y*sign>.20 and y*sign<.23 and s.held)
             assert(pose:find('D9 blade yaw=') and pose:find('flow='))
         end
+        -- Float takes over a locked grade. Manual lift and re-engagement
+        -- of grade must both release the latched valve on the same tick.
+        for sign=-1,1,2 do
+            start(hz)
+            s.float,s.lift_pin,s['ball.rake']=1,sign*8,sign*3
+            tick()
+            assert(not s.held and cmd.hoist=='floating' and not cmd.rake)
+            assert(s.level==s.lift_pin and events[#events]:find('mode=float'))
+            s.lift_pin,s.bank=sign*7,sign
+            tick()
+            assert(s.level==s.lift_pin and cmd.hoist=='floating' and not cmd.roll)
+            s.lift=sign
+            tick()
+            assert(s.float==0 and not cmd.hoist and not s.held)
+            s.bank,s.lift,s.float=0,0,1
+            tick()
+            assert(cmd.hoist=='floating')
+            s.held,s.err=true,sign*.10
+            tick()
+            assert(s.float==0 and s.held and cmd.hoist*sign>0)
+        end
+        start(hz)
+        s.held,s.float=false,1
+        tick()
+        s.float=0
+        tick()
+        assert(not cmd.hoist and not s.held)
         -- Hold the one-sided Flower Hill near-stall readings constant.
         start(hz)
         s.v,s.l,s.r,s.err,s.cut,s.load=.14,.14,.14,-.029,773,1
@@ -197,7 +243,7 @@ for _,hz in ipairs({30,60,120})do
         -- stop with grade 1.22 m below it. Do not convert that whole
         -- distance into stored rise as the nose comes over the top.
         start(hz)
-        s.lift_pin,s.v,s.l,s.r,s.err,s.load,s.cut=-9.6,.22,1.03,.22,-1.22,1,92
+        s.lift_pin,s.v,s.l,s.r,s.err,s.load,s.cut=-11.3,.22,1.03,.22,-1.22,1,92
         s.grid={-.301,.1,.15,0,0,0,0,0,0}
         assert(run(.1)<=0)
         assert(run(.3)>.15,'buried blade stayed pinned at lower stop')
@@ -207,6 +253,22 @@ for _,hz in ipairs({30,60,120})do
         s.grid={.2,.2,.2,0,0,0,0,0,0}
         assert(run(.2)<0,'stale relief after crest')
         assert(run(1)==-1)
+        -- The v8 drive lost another 222 mm to pitch while pinned with
+        -- relief capped. The old controller commanded 13.2% down.
+        start(hz)
+        s.lift_pin,s.v,s.l,s.r,s.err,s.load,s.cut=-5.8,.01,.03,.70,-.316,1,77385
+        s.grid={-.011,0,0,0,0,0,0,0,0}
+        s.cross=-.007
+        assert(run(1.5)>.9)
+        s.err=-.538
+        for i=1,hz do
+            tick()
+            assert(cmd.hoist==0 and cmd.roll>0,'lowered or lost bank while pinned')
+        end
+        assert(pose:find('guard=1') and events[#events]:find('relief=0.200',1,true))
+        s.v,s.l,s.r,s.cut,s.load=1,1,1,0,.32
+        assert(run(.5)<0 and s.held,'never resumed grade')
+        write('D9 v8 pinned replay, float and level passed',hz,'Hz')
         for _,case in ipairs({{}, {travel=-1}, {steering=1}, {brake=1},
                 {l=-.5},{l=0,r=0},{load=.5},{fail=true}}) do
             start(hz)
@@ -223,13 +285,13 @@ for _,hz in ipairs({30,60,120})do
         local delayed,moving={},0
         local function knife(a)
             local t=math.rad(a)
-            return 4.62*math.sin(t)-.57*math.cos(t)+.57
+            return 3.90*math.sin(t)+.19*(math.cos(t)-1)
         end
         for i=1,16*hz do
             s.err=.19*math.sin(i*dt*1.1)-knife(s.lift_pin)
             tick()
             delayed[i]=cmd.hoist
-            s.lift_pin=s.lift_pin+(delayed[i-math.floor(.10*hz)] or 0)*7*dt
+            s.lift_pin=s.lift_pin+(delayed[i-math.floor(.10*hz)] or 0)*11*dt
             if i>2*hz then moving=math.max(moving,math.abs(s.err)) end
         end
         write('D9 moving grade, worst absolute error (m)',moving,hz,'Hz')
@@ -302,8 +364,9 @@ for _,hz in ipairs({30,60,120})do
                 q[i]=cmd
                 local delayed=q[i-math.floor(.1*hz)]
                 if delayed then
-                    s.err=s.err-.56*delayed.hoist*dt
-                    s['ball.tilt']=s['ball.tilt']+6*delayed.roll*dt
+                    s.lift_pin=s.lift_pin+11*delayed.hoist*dt
+                    s.err=-.20-knife(s.lift_pin)
+                    s['ball.tilt']=s['ball.tilt']+8.5*delayed.roll*dt
                 end
                 peak=math.max(peak,-s.err)
                 if i>hz*12 then worst=math.max(worst,math.abs(s.err)+.5*math.abs(s.cross)) end
@@ -324,7 +387,7 @@ for _,hz in ipairs({30,60,120})do
         start(hz);s.lock=false;s.bank=1;s.err=.1;tick()
         assert(s.held and not cmd.roll and cmd.hoist>0)
         start(hz);s.cross=0/0;tick();assert(not s.held and not cmd.hoist)
-        start(hz);s.lift_pin=15.6;s.err=.1;tick();assert(cmd.hoist==0)
+        start(hz);s.lift_pin=16;s.err=.1;tick();assert(cmd.hoist==0)
         start(hz);s.seat=false;tick();assert(not next(cmd))
         start(hz);s.power=false;tick();assert(not next(cmd))
         -- The square command never changes blade height. Exercise the
@@ -340,9 +403,9 @@ for _,hz in ipairs({30,60,120})do
                 q[i]=cmd
                 local c=q[i-math.floor(.10*hz)]
                 if c then
-                    s['ball.slew']=s['ball.slew']+(c.rotate or 0)*7*dt
-                    s['ball.tilt']=s['ball.tilt']+(c.roll or 0)*6*dt
-                    s['ball.rake']=s['ball.rake']+(c.rake or 0)*7*dt
+                    s['ball.slew']=s['ball.slew']+(c.rotate or 0)*11*dt
+                    s['ball.tilt']=s['ball.tilt']+(c.roll or 0)*8.5*dt
+                    s['ball.rake']=s['ball.rake']+(c.rake or 0)*10*dt
                 end
             end
             for _,joint in ipairs({'ball.slew','ball.tilt','ball.rake'}) do
