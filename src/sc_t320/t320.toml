@@ -1,4 +1,4 @@
-name = "Prairie Channel T320 - drainage trencher, left discharge"
+name = "Prairie Channel T320 - 1 m drainage trencher, left discharge"
 
 [scripts]
 step = "trench.luau"
@@ -34,24 +34,24 @@ shape = [
 name = "bar"
 part = "bar"
 origin = [0,1.27,-8.685]
-mass = 4750
+mass = 3400
 center_of_mass = [0,1.68,-5.82]
-inertia_box = [0.96,0.46,2.92]
-cut = { sharpness = 0.017, face = { width = 2.00, height = 0.31, thickness = 0.065, at = [0,1.27,-8.685] } }
+inertia_box = [0.48,0.46,2.92]
+cut = { sharpness = 0.017, face = { width = 1.00, height = 0.31, thickness = 0.065, at = [0,1.27,-8.685] } }
 grains = true
 shape = [
  { box = [0.20,0.32,2.56], at = [0,1.68,-6.05] },
- { box = [1.00,0.105,0.1175], at = [0,1.375,-8.5675] },
- { box = [0.88,0.043,2.42], at = [0,1.345,-6.03] },
+ { box = [0.50,0.105,0.1175], at = [0,1.375,-8.5675] },
+ { box = [0.44,0.043,2.42], at = [0,1.345,-6.03] },
  # Continuous carrying deck. The upper flights scrape toward the cross trough.
- { box = [0.98,0.055,2.50], at = [0,2.075,-6.05] },
+ { box = [0.47,0.055,2.50], at = [0,2.075,-6.05] },
  # Keep loose spoil inside the rising turn. Leave the lower intake open.
- { box = [0.98,0.16,0.024], at = [0,1.87233,-9.32139], rot_deg = [14,0,0], ground = false },
- { box = [0.98,0.16,0.024], at = [0,2.14729,-9.19317], rot_deg = [36,0,0], ground = false },
- { box = [0.98,0.16,0.024], at = [0,2.35420,-8.97129], rot_deg = [58,0,0], ground = false },
- { box = [0.98,0.16,0.024], at = [0,2.46292,-8.68805], rot_deg = [80,0,0], ground = false },
+ { box = [0.47,0.16,0.024], at = [0,1.87233,-9.32139], rot_deg = [14,0,0], ground = false },
+ { box = [0.47,0.16,0.024], at = [0,2.14729,-9.19317], rot_deg = [36,0,0], ground = false },
+ { box = [0.47,0.16,0.024], at = [0,2.35420,-8.97129], rot_deg = [58,0,0], ground = false },
+ { box = [0.47,0.16,0.024], at = [0,2.46292,-8.68805], rot_deg = [80,0,0], ground = false },
  # Trailing shoe. The arch is carried rigidly by the bar.
- { box = [0.92,0.18,0.044], at = [0,2.535,-9.88], rot_deg = [-13.75,0,0] }
+ { box = [0.46,0.18,0.044], at = [0,2.535,-9.88], rot_deg = [-13.75,0,0] }
 ]
 
 # Independent guide lanes inside the bar carry four soil flights.
@@ -68,12 +68,12 @@ shape = [{ box = [0.045, 0.075, 0.11], at = [-0.41, 1.68, -7.74], ground = false
 name = "flight1"
 part = "flight1"
 origin = [0, 1.085, -7.74]
-mass = 145
+mass = 90
 center_of_mass = [0, 1.085, -7.74]
-inertia_box = [0.985, 0.117, 0.074]
+inertia_box = [0.47, 0.117, 0.074]
 cut = { sharpness = 0.018 }
 grains = true
-shape = [{ box = [0.985, 0.117, 0.074], at = [0, 1.085, -7.74] }]
+shape = [{ box = [0.47, 0.117, 0.074], at = [0, 1.085, -7.74] }]
 
 [[body]]
 name = "runner2"
@@ -88,12 +88,12 @@ shape = [{ box = [0.045, 0.075, 0.11], at = [-0.28, 1.68, -4.36], ground = false
 name = "flight2"
 part = "flight2"
 origin = [0, 1.085, -4.36]
-mass = 145
+mass = 90
 center_of_mass = [0, 1.085, -4.36]
-inertia_box = [0.985, 0.117, 0.074]
+inertia_box = [0.47, 0.117, 0.074]
 cut = { sharpness = 0.018 }
 grains = true
-shape = [{ box = [0.985, 0.117, 0.074], at = [0, 1.085, -4.36] }]
+shape = [{ box = [0.47, 0.117, 0.074], at = [0, 1.085, -4.36] }]
 
 [[body]]
 name = "runner3"
@@ -108,12 +108,12 @@ shape = [{ box = [0.045, 0.075, 0.11], at = [0.28, 1.68, -4.36], ground = false 
 name = "flight3"
 part = "flight3"
 origin = [0, 2.275, -4.36]
-mass = 145
+mass = 90
 center_of_mass = [0, 2.275, -4.36]
-inertia_box = [0.985, 0.117, 0.074]
+inertia_box = [0.47, 0.117, 0.074]
 cut = { sharpness = 0.018 }
 grains = true
-shape = [{ box = [0.985, 0.117, 0.074], at = [0, 2.275, -4.36] }]
+shape = [{ box = [0.47, 0.117, 0.074], at = [0, 2.275, -4.36] }]
 
 [[body]]
 name = "runner4"
@@ -128,12 +128,12 @@ shape = [{ box = [0.045, 0.075, 0.11], at = [0.41, 1.68, -7.74], ground = false 
 name = "flight4"
 part = "flight4"
 origin = [0, 2.275, -7.74]
-mass = 145
+mass = 90
 center_of_mass = [0, 2.275, -7.74]
-inertia_box = [0.985, 0.117, 0.074]
+inertia_box = [0.47, 0.117, 0.074]
 cut = { sharpness = 0.018 }
 grains = true
-shape = [{ box = [0.985, 0.117, 0.074], at = [0, 2.275, -7.74] }]
+shape = [{ box = [0.47, 0.117, 0.074], at = [0, 2.275, -7.74] }]
 
 [[body]]
 name = "shuttle"
@@ -471,7 +471,7 @@ relief = 10000
 name = "drain"
 body = "carrier"
 engine = "diesel"
-edge = { body = "bar", across = [1,0,0], width = 2.0 }
+edge = { body = "bar", across = [1,0,0], width = 1.0 }
 tilt_lock = false
 step = 0.02
 offset_max = 3.0

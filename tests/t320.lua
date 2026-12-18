@@ -73,7 +73,7 @@ for _,hz in ipairs({30,60,120}) do
             if y<low then low,z=y,s end
         end
         local design=grade+offset+gradient*z
-        return low-design,2*l.y
+        return low-design,l.y -- 1 m cutting lip
     end
     machine={
         body=function(n) return assert(({bar=bar,carrier=carrier})[n]) end,
@@ -255,6 +255,16 @@ for _,hz in ipairs({30,60,120}) do
     roll=-10
     run(4)
     assert(j.bank>5.95 and j.bank<=6)
+    -- Isolate the transverse effect from the along-ditch fall estimate.
+    enabled=false
+    tick()
+    gradient,enabled=0,true
+    for _,bank in ipairs({10,-10}) do
+        roll=bank
+        run(4)
+        local centre,rise=floorError()
+        assert(math.abs(rise)>.065 and math.abs(centre-.47*math.abs(rise))<.006)
+    end
     key.bank=-1
     tick()
     assert(not enabled and ask.bank==-1 and ask.boom==0 and ask.feed1==0)

@@ -24,6 +24,16 @@ From the repository root run `python3 verify.py`. Python 3.11+ and a Lua interpr
 
 The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical references. The v9 scraper used the v8 height controller. Keep the comparison stable as new controllers evolve.
 
+## Prairie Channel T320 v5
+
+**Drive on v4.** The driver reported improved digging. Of 75 numeric upper-run readings, 73 were positive with a median of 2.20 m/s. The log showed cutting resistance during free cut. Neither the amount discharged nor the settled profile was measured.
+
+**Narrow cut.** The same T320 now has a centred 1 m lip and grade reference, 94 cm rakes, deck and hood, and a 92 cm trailing shoe. The 2.20 m inside track spacing gives 60 cm per side on a straight, level pass, previously 10 cm. Shorter clevises bring the lift rods inward. The bar and each rake have estimated masses of 3,400 kg and 90 kg respectively. The control uses the rake half width for tooth height and the full lip for cross slope. The carrier, drive, hydraulic rates, chain speed, pan and left sweep retain their v4 settings. The PS14 and G14 retain their own working widths.
+
+**Offline and installation.** All six archives passed `python3 verify.py`. The installed T320 matched v5 and the other five installations matched their releases. Across 355 pitch and bank combinations the narrow tool collision shapes stayed at least 85 mm inside the projected track lines. Smallest sampled clearances were 21 mm to the bar and 72 mm to the carrier and discharge assembly. The packed Blender model passed sampled interference checks at both bank stops. The 28 m synthetic grade test at 30, 60 and 120 Hz stayed within 16 mm at the centre and 5 mm across the lip. Separate tests held the low rake end within 6 mm of flat grade at ±10° carrier roll.
+
+**Pending in game.** Check that the lighter boom still settles smoothly and throws spoil clear. Try a straight shallow pass followed by a deeper pass along the same centreline. Actual bank support depends on soil slump, slope and how closely the cutter follows the tracks. No v5 playtest yet.
+
 ## Prairie Channel T320 v4
 
 **First drive on v3.** The free-cut log showed the four rakes following their targets and the sweep cycling. The upper rakes ran away from the discharge pan. During the final 0.75 m request the carrier moved as slowly as −0.08 m/s on a roughly 4° uphill pitch. The driver also reported both travel keys acting in reverse. The old trace omitted input and belt speed, so it cannot establish the cause. Its floor value estimates tooth reach. It does not measure the resulting trench.

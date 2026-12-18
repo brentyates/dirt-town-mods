@@ -27,7 +27,7 @@ The verification command rebuilds the releases, unpacks each ZIP into a temporar
 
 | ZIP in `dist/` | Contents |
 | --- | --- |
-| Prairie-Channel-T320-v4-Mac | 2 m chain trencher with grade hold, pitch compensation, automatic cross-levelling and left discharge |
+| Prairie-Channel-T320-v5-Mac | 1 m chain trencher with grade hold, pitch compensation, automatic cross-levelling and left discharge |
 | Prairie-D9-v6-Mac | High-drive crawler with semi-U blade, automatic bite reduction and three-shank ripper |
 | PistenBully-600-Select-v2-Mac | [Local build](models/README.md#pistenbully-600-select) from the private simulator model with folding blade wings, grade hold and a passive rear finisher |
 | Prairie-Breaker-M800-v5-Mac | Tracked forestry mulcher with a 2.3 m drum, push frame, automatic head height and three speed ranges |
@@ -36,7 +36,9 @@ The verification command rebuilds the releases, unpacks each ZIP into a temporar
 
 Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
 
-### Prairie Channel T320 v4
+### Prairie Channel T320 v5
+
+The 1 m cutting lip runs midway between the tracks. With 2.2 m between the inner edges, a straight pass on level ground leaves 60 cm of support on each side before the banks slump. For a deeper pass, line up with the existing ditch before lowering the boom. On a tight curve the trailing cutter can take a different path from the tractor.
 
 Drive **yellow hood first**, with the boom trailing. The four moving rakes should rise at the buried end and travel up the top deck toward the tractor. The outer pick rows are fixed details. Start shallow to check for soil coming out on the left. The deepest cuts may need several passes.
 
@@ -56,7 +58,7 @@ For drainage, place and select a line of grade sticks at the intended **ditch fl
 
 Both modes compensate for pitch and keep the cutter level across the ditch within ±6° of bank travel. No tilt lock is required. Free cut measures vertically below the track centre and follows changes in chassis height. Only grade hold follows a surveyed fall. The native binding for Grade hold may differ on other profiles.
 
-Manual input on either axis cancels automation. Stow before turning tightly or reversing. The boom lifts if the machine keeps rolling back under forward power. Selecting reverse, rolling back faster than 0.12 m/s, driving above 0.65 m/s, losing grade or a persistent tool jam requests stow. The tracks can still move as the boom rises. If the limit warning appears, ease the bank or use a shallower grade. The boom joint changed in v3 and the cutting lip moved in v4. Keep a backup before trying a saved older machine. [Offline results and live checks](docs/engineering.md#prairie-channel-t320-v4).
+Manual input on either axis cancels automation. Stow before turning tightly or reversing. The boom lifts if the machine keeps rolling back under forward power. Selecting reverse, rolling back faster than 0.12 m/s, driving above 0.65 m/s, losing grade or a persistent tool jam requests stow. The tracks can still move as the boom rises. If the limit warning appears, ease the bank or use a shallower grade. Keep a backup before trying a saved older machine. [Offline results and live checks](docs/engineering.md#prairie-channel-t320-v5).
 
 ### Prairie D9 v6
 

@@ -12,10 +12,13 @@ rig = tomllib.loads((folder/item['model']['rig']).read_text())
 raw = (folder/item['model']['file']).read_bytes()
 _, _, n, groups, nv, ni = unpack_from('<4s5I', raw)
 parts = {}
+part_names = []
+mesh_half_width = {}
 carrier_points = set()
 for i in range(n):
     name, parent, *xyzq = unpack_from('<32si7f', raw, 24+i*64)
-    parts[name.rstrip(b'\0').decode()] = (parent, xyzq[:3])
+    part_names.append(name.rstrip(b'\0').decode())
+    parts[part_names[-1]] = (parent, xyzq[:3])
     assert abs(sum(x*x for x in xyzq[3:])-1) < .0001
 first = 24+64*n
 v0 = first+20*groups
@@ -26,6 +29,13 @@ for i in range(groups):
     if part==0:
         for k in set(unpack_from(f'<{size}I',raw,i0+start*4)):
             carrier_points.add(unpack_from('<3f',raw,v0+(base+k)*28))
+    name=part_names[part]
+    if name.startswith('flight') or name=='bar':
+        for k in set(unpack_from(f'<{size}I',raw,i0+start*4)):
+            x,y,z=unpack_from('<3f',raw,v0+(base+k)*28)
+            # Exclude the wider pivot, cylinder eyes and arch supports.
+            if name!='bar' or z+parts[name][1][2]<-7.2:
+                mesh_half_width[name]=max(mesh_half_width.get(name,0),abs(x))
     assert base+max(unpack_from(f'<{size}I',raw,i0+start*4))<nv
 bodies={b['name']:b for b in item['body']}
 carrier,bar=item['body'][:2]
@@ -62,8 +72,14 @@ assert hold['name']=='drain' and hold['body']=='carrier' and hold['edge']['body'
 assert hold['step']==.02 and hold['offset_max']==3 and not hold['tilt_lock']
 assert len(rig['track'])==96 and len(rig['wheel'])==22
 assert all(e['node'] in parts for e in rig['track']+rig['wheel'])
-assert bar['cut']['face']['width']==2 and bar['cut']['face']['at']==bar['origin']
-assert track['x']-track['width']/2>1.09
+width=bar['cut']['face']['width']
+assert width==hold['edge']['width']==1 and bar['cut']['face']['at']==bar['origin']
+inside=track['x']-track['width']/2
+assert inside-width/2>=.5999
+assert max(abs(b['at'][0])+b['box'][0] for b in bar['shape'])==width/2
+assert bar['shape'][1]['box'][0]==width/2
+assert bar['shape'][-1]['box'][0]==.46
+assert .50<=mesh_half_width['bar']<.52
 assert len(rig['pinned_ram'])==2
 
 # The carrier collision boxes omit the outer portion of the running tracks.
@@ -125,7 +141,9 @@ joints={j['name']:j for j in item['joint']}
 path=[]
 for i in range(1,5):
     f=bodies[f'flight{i}']
-    assert 'cut' in f and f['grains'] and f['shape'][0]['box']==[.985,.117,.074]
+    assert 'cut' in f and f['grains'] and f['shape'][0]['box']==[.47,.117,.074]
+    assert f['inertia_box']==f['shape'][0]['box']
+    assert abs(mesh_half_width[f['part']]-f['shape'][0]['box'][0])<.001
     assert f['origin']==f['shape'][0]['at']
     for k in range(480):
         a=pi*(k%240)/240
@@ -156,6 +174,7 @@ speed=float(re.search(r'local chainSpeed = ([0-9.]+)',script)[1])
 assert speed<min(rams[f'feed{i}_ram']['rate'] for i in range(1,5))
 clearance=100
 poses=0
+margin=inside
 # Rolling around Z preserves Z separation. Include the full drive arc
 # and the nearby straight run at both roll stops and at intermediate banks.
 tools=bar['shape']+[p for p in path if p['at'][2]>-5.15]
@@ -164,6 +183,14 @@ for deg in range(lift['min_deg'],lift['max_deg']+1):
     for bank in (-6,-3,0,3,6):
         poses+=1
         r=radians(bank)
+        # Bound the full lateral sweep relative to the two inner track
+        # edges, including the rear shoe at maximum bank and pitch.
+        for tool in bar['shape']+path:
+            x=rotate(tool['at'],a,r)[0]
+            w,h,d=tool['box']
+            angle=a+radians(tool.get('rot_deg',[0])[0])
+            extent=abs(x)+w*cos(r)+abs(sin(r))*(h*abs(cos(angle))+d*abs(sin(angle)))
+            margin=min(margin,inside-extent)
         for ram in rig['pinned_ram']:
             p,base=parts[ram['barrel']]
             q,pin=parts[ram['rod']]
@@ -173,6 +200,8 @@ for deg in range(lift['min_deg'],lift['max_deg']+1):
         for tool in tools:
             clearance=min(clearance,min(gap(tool,other,a,r) for other in fixed))
 assert clearance>.04,clearance
+assert margin>0,margin
+print('T320 1 m cut, minimum lateral margin inside track lines (m)',round(margin,3))
 shoe=bar['shape'][-1]
 for i in range(1,13):
     depth=i*.25

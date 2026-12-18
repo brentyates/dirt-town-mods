@@ -1,5 +1,6 @@
 -- T320. Distances are metres along the bar in its neutral pose.
 local R = .595
+local rakeHalfWidth,cutWidth = .47,1.00
 local chainSpeed = 2.20 -- leave correction headroom below the 2.45 m/s valve limit
 local turn = math.pi * R
 local circuit = 10 + 2*turn
@@ -97,8 +98,10 @@ local function survey(graded)
     -- of the four rakes. Use the low end while levelling on a side slope.
     local ty=-R*a/span-(a>=0 and .117 or -.117)
     local tz=-5-R*b/span-(b>=0 and .074 or -.074)
-    local tooth=ty*a+tz*b-.985*abs(lean)
-    local bottom=math.min(tooth,low-.92*abs(lean))
+    local tooth=ty*a+tz*b-rakeHalfWidth*abs(lean)
+    -- Protect the full cutting lip while the narrower rakes level out.
+    local bankDrop=.5*cutWidth*abs(lean)
+    local bottom=math.min(tooth,low-bankDrop)
     local err=-depth-pivot-bottom
     local heave=0
     if graded then
@@ -113,7 +116,7 @@ local function survey(graded)
         local slope=slopeAt(x,p.y+pivot+low+native,z,hx,hz,index)
         local shift=((tz-sz)*a-(ty-sy)*b)/span
         local design=native+low
-        err=math.max(design-low+.92*abs(lean),design+slope*shift-tooth)
+        err=math.max(design-low+bankDrop,design+slope*shift-tooth)
     end
     return err,lean,pivot+bottom,cf.y,heave,ty*b-tz*a
 end
@@ -356,7 +359,7 @@ function step(dt)
     if trace<=0 then
         trace=2
         print(string.format("T320 mode=%s floor=%.3f err=%.3f pitch=%.2f bank=%.2f cross=%.3f limit=%s boom=%.2f speed=%.2f phase=%.2f lag=%.3f upper=%s sweep=%s x=%.2f y=%.2f bog=%.2f lift=%.2f",
-            mode,floor,err,math.deg(math.asin(clamp(pitch,-1,1))),bank,2*lean,tostring(limited),angle,v,phase,lag,
+            mode,floor,err,math.deg(math.asin(clamp(pitch,-1,1))),bank,cutWidth*lean,tostring(limited),angle,v,phase,lag,
             upper and string.format("%.2f",upper) or "?",sweep,x,y,bog,demand))
     end
 end

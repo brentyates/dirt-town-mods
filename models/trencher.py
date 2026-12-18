@@ -181,35 +181,35 @@ shapes=vehicle['body'][1]['shape']
 for section in shapes[3:-1]:
     angle=section.get('rot_deg',[0])[0]*tau/360
     box(*section['at'],*(2*v for v in section['box']),steel2,angle)
-for x in (-.32,.32):
+for x in (-.16,.16):
     box(x,2.133,-6.05,.086,.006,4.99,steel)
     # Tie the pickup hood into the back of the clean-out shoe.
     rail(x,[(-9.17,2.14),(-9.86,2.48)],.047,ochre)
 for s,k in sides:
-    x=s*.66
-    box(x,1.68,-6.05,.35,.68,4.87,gold)
-    box(x,1.345,-6.03,.42,.086,4.84,steel)
-    box(x,2.01,-6.03,.42,.09,4.84,coal)
-    box(s*.85,1.68,-6.05,.049,.55,4.41,ochre)
-    box(s*.883,1.68,-7.341,.026,.23,1.32,coal)
-    logo(s,-7.341,1.68,.901,1.17,.104,'T320   /   CHANNEL')
-    # Wider clevis and a mounting journal at the centre of each drive.
-    # The two pinned rods now move differentially on a side slope.
-    hub(s*1.106,1.72,-5.55,.18,.56,steel2)
-    hub(s*1.038,1.68,-3.55,.134,.252,steel2)
+    x=s*.31
+    box(x,1.68,-6.05,.22,.68,4.87,gold)
+    box(x,1.345,-6.03,.24,.086,4.84,steel)
+    box(x,2.01,-6.03,.24,.09,4.84,coal)
+    box(s*.419,1.68,-6.05,.028,.55,4.41,ochre)
+    box(s*.44,1.68,-7.341,.017,.23,1.32,coal)
+    logo(s,-7.341,1.68,.451,1.17,.104,'T320   /   CHANNEL')
+    # Step down from the existing portal bearings to the narrow bar.
+    # Bring the rod eyes inward to the shorter clevises.
+    hub(s*.583,1.72,-5.55,.153,.36,steel2)
+    hub(s*.79,1.68,-3.55,.134,.764,steel2)
     hub(s*1.142,1.68,-3.55,.151,.044,rim)
     for at in (-6.48,-5.99):
-        hub(s*.992,1.71,at,.125,.326,steel2)
-    hub(s*1.14,1.71,-5.99,.098,.117,ochre)
-    hub(s*1.205,1.71,-5.99,.046,.028,wear,8)
+        hub(s*.503,1.71,at,.125,.204,steel2)
+    hub(s*.581,1.71,-5.99,.098,.078,ochre)
+    hub(s*.626,1.71,-5.99,.046,.022,wear,8)
     for z in (-8.55,-3.55):
-        hub(x,1.68,z,.42,.44,black,24)
-        hub(s*.883,1.68,z,.342,.060,steel2)
-        hub(s*.914,1.68,z,.225,.036,shadow)
-        hub(s*.932,1.68,z,.113,.054,rim)
+        hub(x,1.68,z,.42,.243,black,24)
+        hub(s*.429,1.68,z,.342,.034,steel2)
+        hub(s*.447,1.68,z,.225,.021,shadow)
+        hub(s*.459,1.68,z,.113,.032,rim)
         for j in range(10):
             a=tau*j/10
-            hub(s*.925,1.68+.278*sin(a),z+.278*cos(a),.029,.05,black,8)
+            hub(s*.455,1.68+.278*sin(a),z+.278*cos(a),.029,.05,black,8)
     # Fixed side chains outline the full return, including the nose.
     # Transverse rakes pass inside the large outside picks.
     # Continuous inner race for guide rollers under the moving flights.
@@ -222,28 +222,28 @@ for s,k in sides:
             a=(j+.5)*tau/14+(0 if d==1 else tau/2)
             points.append((-6.05+d*2.5+.406*sin(a),1.68+.406*cos(a),a))
         for j,(z,y,a) in enumerate(points):
-            box(s*.724,y,z,.446,.074,.179,steel2 if j%2 else track,a)
-            box(s*.952,y,z,.114,.10,.185,track,a)
-            hub(s*1.017,y,z,.039,.042,wear,8)
+            box(s*.328,y,z,.204,.074,.179,steel2 if j%2 else track,a)
+            box(s*.447,y,z,.068,.10,.185,track,a)
+            hub(s*.486,y,z,.035,.027,wear,8)
             # Staggered pointed tungsten inserts on angled holders.
             t=a+.47
-            ox=s*1.032
+            ox=s*.496
             base=(ox,y+.033*cos(a),z+.033*sin(a))
             root=V(base)
             axis=V((0,cos(t),sin(t)))
-            box(ox,y+.068*cos(a),z+.068*sin(a),.091,.113,.102,steel2,t)
-            tube(root+axis*.04,root+axis*.135,.039,coal,8)
-            tube(root+axis*.135,root+axis*.188,.027,wear,8)
+            box(ox,y+.068*cos(a),z+.068*sin(a),.044,.113,.102,steel2,t)
+            tube(root+axis*.04,root+axis*.135,.022,coal,8)
+            tube(root+axis*.135,root+axis*.188,.017,wear,8)
             tube(root+axis*.188,root+axis*.211,.014,white,7)
     for j in range(11):
-        hub(s*.896,1.46,-3.98-j*.412,.034,.055,steel2,6)
+        hub(s*.438,1.46,-3.98-j*.412,.027,.034,steel2,6)
     # Pinned trailing arch carries the clean-out shoe clear of the cutter.
-    x=s*1.14
+    x=s*.58
     plate(x,.094,[(-6.58,1.59),(-6.29,1.59),(-6.80,2.78),(-7.07,2.78)],gold)
     hub(x,1.71,-6.48,.142,.15,steel2)
     hub(x+s*.09,1.71,-6.48,.076,.048,wear,10)
     rail(x,[(-6.86,2.73),(-5.99,1.71)],.047,steel2)
-tube((-1.16,2.73,-6.91),(1.16,2.73,-6.91),.097,ochre)
+tube((-.61,2.73,-6.91),(.61,2.73,-6.91),.097,ochre)
 # Rigid, arched crumber. It follows boom pitch and spans the back of the trench.
 arch=[(-6.91,2.73),(-7.47,3.31),(-7.94,3.67),(-8.36,3.81),(-8.74,3.82),
       (-9.10,3.73),(-9.39,3.54),(-9.63,3.24),(-9.79,2.91),(-9.88,2.62)]
@@ -275,20 +275,20 @@ def shoe_point(h,d):
     return sz+h*sin(tilt)+d*cos(tilt),sy+h*cos(tilt)-d*sin(tilt)
 box(*shoe['at'],*(2*v for v in shoe['box']),steel2,tilt)
 z,y=shoe_point(-.163,.012)
-box(0,y,z,1.86,.064,.121,wear,tilt)
+box(0,y,z,.93,.064,.121,wear,tilt)
 z,y=shoe_point(.097,.094)
-hub(0,y,z,.078,1.61,steel)
-for x in (-.697,-.29,.29,.697):
+hub(0,y,z,.078,.81,steel)
+for x in (-.35,-.14,.14,.35):
     plate(x,.054,[shoe_point(-.107,.036),shoe_point(.144,.036),shoe_point(.108,.154)],ochre)
-for x in (-.74,-.37,0,.37,.74):
+for x in (-.37,-.185,0,.185,.37):
     z,y=shoe_point(-.163,-.052)
     tube((x,y,z),(x,y,z-.021),.024,black,6)
 box(*shapes[1]['at'],*(2*v for v in shapes[1]['box']),steel2)
-box(0,1.303,-8.662,2,.066,.047,wear)
-for x in (-.923,.923):
-    hub(x,1.411,-8.635,.032,.178,black,8)
+box(0,1.303,-8.662,1,.066,.047,wear)
+for x in (-.437,.437):
+    hub(x,1.411,-8.635,.032,.113,black,8)
 for j in range(20):
-    box(0,1.98,-3.79-j*.237,1.38,.092,.105,steel2)
+    box(0,1.98,-3.79-j*.237,.69,.092,.105,steel2)
 part('bar',frames['bar'])
 
 # Each transverse cutting flight is a separate driven body.
@@ -298,12 +298,12 @@ for i in range(1,5):
     box(x,y,z,.09,.15,.22,coal)
     part(runner,frames[runner])
     _,h,z=frames[flight]
-    box(0,h,z,1.97,.135,.105,track)
+    box(0,h,z,.94,.135,.105,track)
     for sign in (-1,1):
-        hub(sign*.66,h,z,.130,.113,steel,16)
-        hub(sign*.66,h,z,.067,.16,black,10)
-    for j in range(12):
-        x=(j-5.5)*.162
+        hub(sign*.31,h,z,.130,.113,steel,16)
+        hub(sign*.31,h,z,.067,.16,black,10)
+    for j in range(6):
+        x=(j-2.5)*.154
         box(x,h,z,.103,.175,.114,steel2)
         for sign in (-1,1):
             box(x,h+sign*.099,z,.078,.034,.057,wear,sign*.15)
@@ -344,7 +344,7 @@ def cylinder(key,frame,rod,a,b,length,shaft,r,overhang=0):
     rig.append(f'[[pinned_ram]]\nframe = {frame}\nup = "x"\nbarrel = "{key}_case"\nrod = "{key}_rod"\n')
 
 for s,k in sides:
-    cylinder('lift_'+k,0,1,(s*1.36,3.42,-3.42),(s*1.36,1.72,-5.55),2.20,1.81,.122)
+    cylinder('lift_'+k,0,1,(s*1.36,3.42,-3.42),(s*.742,1.72,-5.55),2.20,1.81,.122)
 
 # Shoe centres run from the toe to the heel along the ground.
 path=[]
