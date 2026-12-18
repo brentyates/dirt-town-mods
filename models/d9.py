@@ -209,12 +209,13 @@ box(0,.74,2.633,3.052,.312,.281,gold)
 cap(0,.92,3.212,.236,.366,ochre)
 part('push',(0,.73,-.6))
 
-# Rolled semi-U mouldboard. Sweep each wing forward from the heel.
+# Keep the full knife on the straight physical edge at z=4.02. Blend
+# the side return into the mouldboard above the replaceable segments.
 curve=[(0,0),(.243,-.149),(.535,-.279),(.832,-.353),(1.139,-.349),
        (1.435,-.28),(1.709,-.154),(1.934,.018)]
 def sheet(x1,x2,d1,d2,y1,z1,y2,z2,t,c):
     prism(*[
-            [V((x,.16+y,4.02+d+z+off)) for x,d,y,z in
+            [V((x,.16+y,4.02+d*min(1,max(0,(y-.243)/.589))+z+off)) for x,d,y,z in
              [(x1,d1,y1,z1),(x2,d2,y1,z1),(x2,d2,y2,z2),(x1,d1,y2,z2)]]
             for off in (0,-t)],c)
 for x1,x2,d1,d2 in [(-2.188,-1.525,.258,0),(-1.525,1.525,0,0),(1.525,2.188,0,.258)]:
@@ -225,20 +226,22 @@ for x1,x2,d1,d2 in [(-2.188,-1.525,.258,0),(-1.525,1.525,0,0),(1.525,2.188,0,.25
     for i in range(n):
         f,g=i/n,(i+1)/n
         sheet(x1+(x2-x1)*f+.006,x1+(x2-x1)*g-.006,d1+(d2-d1)*f,d1+(d2-d1)*g,
-              0,.033,.234,-.109,.047,wear if n>1 else steel)
+              0,0,.234,-.109,.047,wear if n>1 else steel)
         for k in range(4):
             u=(i+(k+.5)/4)/n
-            cap(x1+(x2-x1)*u,.294,3.984+d1+(d2-d1)*u,.026,.042,steel2,6)
+            cap(x1+(x2-x1)*u,.294,3.967,.026,.042,steel2,6)
 for s,_ in sides:
-    plate(2.155*s,.073,[(4.101,.201),(4.30,.195),(4.58,.63),
-                         (4.533,1.88),(4.284,2.094),(3.85,1.318),(3.86,.692)],ochre)
-    plate(2.178*s,.041,[(4.296,.21),(4.61,.59),(4.6,.84),(4.391,.712)],steel)
+    plate(2.155*s,.073,[(3.905,.207),(4.007,.195),(4.525,.63),
+                         (4.525,1.88),(4.284,2.094),(3.78,1.318),(3.70,.692)],ochre)
+    plate(2.178*s,.041,[(4.001,.21),(4.538,.63),(4.538,.84),(4.315,.712)],steel)
     for j in range(3):
         hub(s*2.206,.666+j*.408,4.42,.039,.024,steel,6)
     for x in [.375,.816,1.272,1.491]:
-        for (y1,d1),(y2,d2) in zip(curve,curve[1:]):
+        # End the gussets above the replaceable wear strip. Taper the
+        # heel clear of the ground as the cutting edge pitches forward.
+        for (y1,d1),(y2,d2) in zip(curve[1:],curve[2:]):
             plate(s*x,.072,[(3.947+d1,.16+y1),(3.947+d2,.16+y2),
-                            (3.406,.16+y2),(3.406,.16+y1)],ochre)
+                            (3.406,.16+y2),(3.69 if y1==.243 else 3.406,.16+y1)],ochre)
     for x,y in [(1.337,.802),(.762,1.611)]:
         hub(s*x,y,3.407,.142,.226,gold)
         hub(s*x,y,3.407,.083,.259,steel2)

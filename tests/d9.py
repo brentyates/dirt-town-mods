@@ -20,6 +20,9 @@ v=24+64*n+20*g
 idx=v+28*nv
 drawn=0
 extents={}
+knife=[]
+shoe_nodes={parts[row['node']][2] for row in rig['track']}
+shoe_faces={}
 for i in range(g):
     node,slot,start,size,base=unpack_from('<5I',mesh,24+64*n+20*i)
     assert node<n and slot in (5,10) and start==drawn and size%3==0
@@ -28,6 +31,14 @@ for i in range(g):
     low,high=extents.get(node,(100,-100))
     for j in set(unpack_from(f'<{size}I',mesh,idx+start*4)):
         z,=unpack_from('<f',mesh,v+(base+j)*28+8)
+        if node==parts['blade'][2]:
+            x,y,z=unpack_from('<3f',mesh,v+(base+j)*28)
+            assert y>=-.0001
+            if abs(y)<.0001:
+                knife.append((x,z))
+        if node in shoe_nodes:
+            x,y=unpack_from('<2f',mesh,v+(base+j)*28)
+            shoe_faces.setdefault(node,[]).append((abs(x),y))
         low,high=min(low,z),max(high,z)
     extents[node]=low,high
     drawn+=size
@@ -64,14 +75,46 @@ for truck in (left,right):
     assert abs(truck['at'][0])==track['x'] and truck['box'][0]<track['width']/2
     assert isclose(truck['at'][1]-truck['box'][1],.260)
 assert track['radius']==track['axle_y'] and track['width']==.610
+assert shoe_faces.keys()==shoe_nodes
+for vertices in shoe_faces.values():
+    outside=max(x for x,y in vertices)
+    plate=min(y for x,y in vertices if x>outside-.0005)
+    tip=min(y for x,y in vertices)
+    assert isclose(2*outside,track['width'],abs_tol=.0001)
+    assert isclose(plate-tip,.084,abs_tol=.0001)
 print('D9 neutral mass centre height and belly clearance (m)',round(height,4),floor)
 assert item['engine'][0]['power']==328000
-assert sum(radians(r['rate_deg'])*r['relief'] for r in item['ram'])<328000
+valves={r['name']:r for r in item['ram']}
+def draw(name):
+    r=valves[name]
+    return radians(r['rate_deg'])*r['relief']
+# Moving front valves share flow in the controller. Even with both rear
+# valves fully loaded the hoist and bank retain their full rates together.
+assert draw('rip_lift')+draw('rip_pitch')+224000<item['engine'][0]['power']
+assert draw('hoist')+draw('roll')<224000
+assert max(draw('rotate'),draw('rake'))<224000
+assert [(r['rate_deg'],r['relief']) for r in item['ram']]==[
+    (7,1240000),(7,1200000),(6,560000),(7,620000),(9,420000),(15,140000)]
 assert [b['name'] for b in bodies]==['tractor','push','blade','links','ripper']
 assert len([s for s in bodies[-1]['shape'] if s.get('grains')])==3
 assert bodies[2]['cut']['face']['width']==4.376 and item['grade_hold'][0]['tilt_lock']
 assert len(rig['pinned_ram'])==10
 lift,ball,boom,rack=item['joint']
+face=bodies[2]['cut']['face']
+assert face['at']==bodies[2]['origin']==bodies[2]['shape'][0]['at']==[0,.16,4.02]
+assert item['grade_hold'][0]['edge']['width']==face['width']
+assert all(-face['thickness']-.0001<=z<=.0001 for x,z in knife)
+for station in (-2.188,-1.525,1.525,2.188):
+    assert min(hypot(x-station,z) for x,z in knife)<.0001
+# Static neutral-pose moments from a horizontal push at either corner.
+# This bounds steady pull, and cannot predict a dynamic collision impulse.
+pull=item['hydrostatic_drive'][0]['rimpull']
+arm=face['width']/2
+assert valves['rotate']['relief']>=pull*arm
+assert valves['rake']['relief']>=pull*abs(ball['at'][1]-face['at'][1])
+weight=sum(b['mass']*9.81*(b['center_of_mass'][2]-lift['at'][2]) for b in bodies[1:3])
+assert valves['hoist']['relief']>=weight+pull*abs(lift['at'][1]-face['at'][1])
+print('D9 static yaw limit at corner (kN)',round(valves['rotate']['relief']/arm/1000))
 def rotate(point,centre,angle,index=0):
     v=[x-y for x,y in zip(point,centre)]
     i,j=(index+1)%3,(index+2)%3
@@ -87,6 +130,9 @@ def sweep(axis):
 # estimates pitch stability only, not available grip or a climb rating.
 half_run=(track['stations']-1)*track['spacing']/2
 assert isclose(half_run,1.735,abs_tol=.001)
+area=4*half_run*track['width']
+print('D9 nominal area (m2), static ground pressure (kPa)',round(area,3),
+      round(sum(b['mass'] for b in bodies)*9.81/area/1000,1))
 def balance(hoist,rip):
     carrier,push,edge,links,teeth=[b['center_of_mass'] for b in bodies]
     centres=[carrier,rotate(push,lift['at'],-hoist),rotate(edge,lift['at'],-hoist),

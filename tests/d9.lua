@@ -1,6 +1,8 @@
 -- Packaged controller with hydraulic delays, belt speeds and optional native sampler.
-local write,events=print,{}
-print=function(line)events[#events+1]=line end
+local write,events,pose=print,{},nil
+print=function(line)
+    if line:find("D9 blade") then pose=line else events[#events+1]=line end
+end
 math.clamp=function(x,a,b) return math.max(a,math.min(x,b)) end
 local s,cmd,dt
 local hold={
@@ -21,7 +23,7 @@ machine={
     grade=function(n)assert(n=='grade') return hold end,
     body=function(n)assert(n=='tractor' or n=='blade') return body end,
     ram=function(n)
-        assert(n=='hoist' or n=='roll' or n=='rip_pitch')
+        assert(n=='hoist' or n=='roll' or n=='rip_pitch' or n=='rotate' or n=='rake')
         return {ask=function(_,v,r)
             assert(cmd[n]==nil and math.abs(v)<=1 and r==1)
             cmd[n]=v
@@ -34,6 +36,7 @@ machine={
     cut_force=function()return s.cut end,
     joint=function(n)return s[n] end,
     lever=function(n)
+        if n=='pitch' then return s.rakeInput or 0 end
         if n:sub(1,3)=='pf_' then
             assert(not n:find('pf_go'))
             if nativeLever then return nativeLever(n) end
@@ -46,10 +49,10 @@ machine={
     end
 }
 local function start(hz)
-    events={}
+    events,pose={},nil
     dt=1/hz
     s={power=true,seat=true,held=true,lock=true,err=0,cross=0,lift_pin=0,['ball.tilt']=0,
-       boom=0,rack=0,rip=0,travel=1,brake=0,v=1,l=1,r=1,load=.48,cut=0,z=0}
+       ['ball.slew']=0,['ball.rake']=0,boom=0,rack=0,rip=0,travel=1,brake=0,v=1,l=1,r=1,load=.48,cut=0,z=0}
     dofile(arg[2])
 end
 local function tick()
@@ -137,6 +140,34 @@ for _,hz in ipairs({30,60,120})do
         write('D9 native manual and AUTO single-track relief in both directions passed',hz,'Hz')
         write('D9 native nine-point link and tracked pedal pass-through passed',hz,'Hz')
     else
+        -- Test full manual valve combinations in both directions. Use
+        -- the direct binding where the script leaves a valve alone.
+        local function checkPower()
+            local h,t,y,p=cmd.hoist or s.lift,cmd.roll or s.bank,cmd.rotate or s.angle,cmd.rake or s.rakeInput
+            local watts=math.rad(7*(1240000*math.abs(h)+1200000*math.abs(y)+620000*math.abs(p))
+                +6*560000*math.abs(t)+9*420000+15*140000)
+            assert(watts<=328000)
+            return h,t,y,p
+        end
+        for sign=-1,1,2 do
+            start(hz)
+            s.held=false
+            for mask=0,15 do
+                local function axis(n)return math.floor(mask/2^n)%2*sign end
+                s.lift,s.bank,s.angle,s.rakeInput=axis(0),axis(1),axis(2),axis(3)
+                tick()
+                local h,t,y,p=checkPower()
+                assert(h*sign>=0 and t*sign>=0 and p*sign>=0 and y*sign>=0)
+                if mask==15 then assert(h==t and y==p and p==t and h*sign>.5)
+                elseif mask==3 then assert(h==sign and t==sign)
+                elseif mask==4 then assert(y==sign) end
+            end
+            s.held,s.lift,s.bank,s.err,s.cross=true,0,0,.5*sign,-.6*sign
+            tick()
+            local h,t,y,p=checkPower()
+            assert(h==t and y==p and t==y and h*sign>.5 and s.held)
+            assert(pose:find('D9 blade yaw=') and pose:find('flow='))
+        end
         -- Hold the one-sided Flower Hill near-stall readings constant.
         start(hz)
         s.v,s.l,s.r,s.err,s.cut,s.load=.14,.14,.14,-.029,773,1
@@ -156,6 +187,34 @@ for _,hz in ipairs({30,60,120})do
         assert(run(1)<0 and events[1]:find('relief=0.000'))
         s.v,s.l,s.r=.72,.72,.72
         assert(run(.2)>0,'ignored loss of progress')
+        -- Replay the steep uphill trace. The knife was at the lower
+        -- stop with grade 1.22 m below it. Do not convert that whole
+        -- distance into stored rise as the nose comes over the top.
+        start(hz)
+        s.lift_pin,s.v,s.l,s.r,s.err,s.load,s.cut=-9.6,.22,1.03,.22,-1.22,1,92
+        s.grid={-.301,.1,.15,0,0,0,0,0,0}
+        assert(run(3)<=0)
+        s.v,s.l,s.r,s.err,s.cut,s.lift_pin=1.05,1.05,1.05,-.32,0,2
+        s.grid={.2,.2,.2,0,0,0,0,0,0}
+        assert(run(1)<0,'stale relief after crest')
+        assert(run(1)==-1)
+        -- Slow changes in chassis pitch impose a moving height target.
+        -- Use the trunnion arc, including 100 ms hydraulic response time.
+        start(hz)
+        local delayed,moving={},0
+        local function knife(a)
+            local t=math.rad(a)
+            return 4.62*math.sin(t)-.57*math.cos(t)+.57
+        end
+        for i=1,16*hz do
+            s.err=.19*math.sin(i*dt*1.1)-knife(s.lift_pin)
+            tick()
+            delayed[i]=cmd.hoist
+            s.lift_pin=s.lift_pin+(delayed[i-math.floor(.10*hz)] or 0)*7*dt
+            if i>2*hz then moving=math.max(moving,math.abs(s.err)) end
+        end
+        write('D9 moving grade, worst absolute error (m)',moving,hz,'Hz')
+        assert(moving<.04)
         start(hz)
         s.v,s.l,s.r,s.load=.56,1.2,1.16,.97
         s.grid={.02,.13,.18,0,0,0,0,0,0}
@@ -173,8 +232,12 @@ for _,hz in ipairs({30,60,120})do
         assert(log:find('lean=51.7') and log:find('min=0.141') and log:find('rip=18.0'))
         assert(log:find('lift=15.6') and log:find('cmd=?',1,true))
         assert(log:find('pitch=23.7',1,true))
+        s['ball.rake']=-2
+        tick()
+        s['ball.rake']=0
         s.pitch=-30
         assert(not run(1.1) and events[#events]:find('pitch=-30.0',1,true))
+        assert(pose:find('peak=rake:',1,true) and pose:find('rake=0.00',1,true))
         start(hz)
         s.v,s.load,s.cut,s.fail=.14,1,773,true
         assert(run(.4)>0 and events[1]:find("tracks=?",1,true),'stock fallback')
@@ -226,7 +289,7 @@ for _,hz in ipairs({30,60,120})do
                 peak=math.max(peak,-s.err)
                 if i>hz*12 then worst=math.max(worst,math.abs(s.err)+.5*math.abs(s.cross)) end
             end
-            assert(peak>.36 and peak<.66 and worst<.01)
+            assert(peak>.25 and peak<.43 and worst<.01,peak)
             s['ball.tilt']=side*12.4
             s.cross=-side*.18
             tick()

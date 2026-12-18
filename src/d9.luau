@@ -3,15 +3,37 @@
 -- reduce one track's demand during straight travel. It never applies a brake.
 local hold=machine.grade("grade")
 local hoist,roll,rack=machine.ram("hoist"),machine.ram("roll"),machine.ram("rip_pitch")
+local slew,rake=machine.ram("rotate"),machine.ram("rake")
 local abs,max,min,clamp=math.abs,math.max,math.min,math.clamp
-local slow,relief,recovery,ceiling,peak=0,0,0,0,0
+local slow,relief,recovery,anchor,peak=0,0,0,nil,0
+local lastLift,lastGoal,lead=nil,nil,0
 local function resetPush()
-    slow,relief,recovery,ceiling,peak=0,0,0,0,0
+    slow,relief,recovery,anchor,peak=0,0,0,nil,0
 end
 local function reset()
+    lastLift,lastGoal,lead=nil,nil,0
     forgetGrade()
     resetRoad()
     resetPush()
+end
+
+-- Relief torque resists a back-driven cylinder even with its valve shut.
+-- Only moving valves require flow. Reserve both ripper circuits at full
+-- rate (102.63 kW) and share the remaining 224 kW among the front valves.
+-- Leave the direct manual bindings in charge unless flow must be limited.
+local function hydraulics(lift,tilt)
+    local h,t=lift or machine.lever("lift"),tilt or machine.lever("bank")
+    local y,p=machine.lever("angle"),machine.lever("pitch")
+    local watts=math.rad(7*(1240000*abs(h)+1200000*abs(y)+620000*abs(p))
+                        +6*560000*abs(t))
+    local share=watts>224000 and 224000/watts or 1
+    if lift or share<1 then hoist:ask(h*share,1) end
+    if tilt or share<1 then roll:ask(t*share,1) end
+    if share<1 then
+        slew:ask(y*share,1)
+        rake:ask(p*share,1)
+    end
+    return share
 end
 
 local function valve(cmd,pos,lo,hi,rate,dt)
@@ -149,15 +171,22 @@ local function push(dt,err,a,s)
     local losing=loaded and (s.spin or v<.31 or fading)
     slow=losing and min(.5,slow+dt) or max(0,slow-2*dt)
     if losing and slow>=.16 then
-        -- Fix the ceiling once so a long jam cannot ratchet to full lift.
-        if ceiling==0 then ceiling=clamp(-err,0,.65)+.42 end
-        relief=min(ceiling,max(relief,-err)+(s.spin and .285 or .205)*dt)
-        recovery=.35
+        -- The design can be far below the present cut. Pause descent at
+        -- the bite height, but never store that gap as extra lift. When
+        -- the tractor pitches down the old reference must come down too.
+        if not anchor then anchor=clamp(-err-relief,0,.65) end
+        anchor=min(anchor,max(0,-err))
+        relief=min(.20,relief+(s.spin and .245 or .185)*dt)
+        recovery=.18
     else
         recovery=max(0,recovery-dt)
+        if anchor then
+            anchor=min(anchor,max(0,-err))
+            if recovery==0 then anchor=max(0,anchor-.40*dt) end
+        end
         if recovery==0 then
-            relief=max(0,relief-.095*dt)
-            if relief==0 then ceiling=0 end
+            relief=max(0,relief-.16*dt)
+            if relief==0 and anchor==0 then anchor=nil end
         end
     end
 
@@ -169,7 +198,24 @@ local function push(dt,err,a,s)
             s.preview=clamp((ridge-.05)*.25,0,.06)*clamp(1+grid.rear*4,.25,1)
         end
     end
-    return max(relief,s.preview)
+    return max((anchor or 0)+relief,s.preview)
+end
+
+-- The D9's knife sits 4.62 m ahead and 0.57 m below the trunnion.
+-- Cancel the arm's own vertical travel when measuring how fast the
+-- grade is moving relative to the tractor. Ignore offsets and impacts.
+local function followPitch(a,err,dt,s)
+    local rad=math.rad(a)
+    local goal=err+4.62*math.sin(rad)-.57*math.cos(rad)
+    if lastGoal and s and s.v>.12 and not s.skip and not anchor
+        and abs(a-lastLift)<8*dt and abs(goal-lastGoal)<.5*dt then
+        lead=lead+dt/(.11+dt)*((goal-lastGoal)/dt-lead)
+    else
+        lead=0
+    end
+    lastLift,lastGoal=a,goal
+    if err*lead<=0 or abs(err)<.004 then return 0 end
+    return clamp(lead/.56,-.28,.42)
 end
 
 local function bladeStep(dt,s)
@@ -193,24 +239,43 @@ local function bladeStep(dt,s)
     local ok,ease=false,0
     if s then ok,ease=pcall(push,dt,err,a,s) end
     if not ok then resetPush() resetRoad() ease=0 end
-    if ease>0 then cmd=clamp((err+ease)*6,-1,1) end
+    local bank
+    local correction=followPitch(a,err,dt,s)
+    if ease>0 then cmd=clamp((err+ease)*6,-1,1)
+    else cmd=clamp(cmd+correction,-1,1) end
     if locked then
         local left,right=gradeEnds(err,cross)
         -- Protect the low corner while rolling or at the tilt stop. Keep
         -- the same crossfall through relief by lifting the whole blade.
         cmd=max(cmd,clamp((max(left,right)-.025)*6,-1,1))
-        local bank=abs(cross)>.006 and clamp(-5*cross,-1,1) or 0
-        roll:ask(valve(bank,b,-12.4,12.4,6,dt),1)
+        local request=abs(cross)>.006 and clamp(-5*cross,-1,1) or 0
+        bank=valve(request,b,-12.4,12.4,6,dt)
     end
     cmd=valve(cmd,a,-9.65,15.6,7,dt)
-    hoist:ask(cmd,1)
-    return ok and (s.skip or "auto") or "sensor",cmd,err
+    return ok and (s.skip or "auto") or "sensor",cmd,err,bank,cross
 end
 
 -- Keep recording even if AUTO lets go. No grade query or hydraulic demand
 -- is needed for manual diagnostics. Record a takeover immediately.
 local elapsed,lastMode,lastLoss=1,nil,0
-local function report(dt,s,mode,cmd,err)
+local lastYaw,lastTilt,lastRake,lastPin
+local fastest,axis=0,"-"
+local function motion(name,angle,old,dt)
+    if old and abs(angle-old)>abs(fastest)*dt then
+        fastest,axis=(angle-old)/dt,name
+    end
+end
+local function report(dt,s,mode,cmd,err,cross,share)
+    -- A short deflection can be gone by the next periodic sample.
+    local yaw,tilt,pitchPin,pin=machine.joint("ball.slew"),machine.joint("ball.tilt"),
+        machine.joint("ball.rake"),machine.joint("lift_pin")
+    if lastPin then
+        motion("yaw",yaw,lastYaw,dt)
+        motion("tilt",tilt,lastTilt,dt)
+        motion("rake",pitchPin,lastRake,dt)
+        motion("lift",pin,lastPin,dt)
+    end
+    lastYaw,lastTilt,lastRake,lastPin=yaw,tilt,pitchPin,pin
     elapsed=elapsed+dt
     local loss=(s.spin and 1 or 0)+(s.stall and 2 or 0)+(relief>0 and 4 or 0)
     if s.trim and s.trim~=0 then loss=loss+(s.trim>0 and 8 or 16) end
@@ -226,12 +291,17 @@ local function report(dt,s,mode,cmd,err)
     local tractor=machine.body("tractor")
     local angle=math.acos(clamp(tractor:up().y,-1,1))*57.29578
     local pitch=math.asin(clamp(tractor:forward().y,-1,1))*57.29578
-    print(string.format("D9 mode=%s grid=%d v=%.2f tracks=%s tc=%s spin=%d stall=%d load=%.2f cut=%s min=%s lift=%.1f rip=%.1f lean=%.1f pitch=%.1f pedal=%.2f steer=%.2f relief=%.3f preview=%.3f err=%s cmd=%s",
+    print(string.format("D9 blade yaw=%.2f tilt=%.2f rake=%.2f hand=%.2f,%.2f,%.2f,%.2f cross=%s anchor=%.3f flow=%.2f preview=%.3f peak=%s:%.1f",
+        yaw,tilt,pitchPin,
+        machine.lever("angle"),machine.lever("bank"),machine.lever("pitch"),machine.lever("lift"),
+        cross and hold:locked() and string.format("%.3f",cross) or "?",anchor or 0,share,s.preview,axis,fastest))
+    fastest,axis=0,"-"
+    print(string.format("D9 mode=%s grid=%d v=%.2f tracks=%s tc=%s spin=%d stall=%d load=%.2f cut=%s min=%s lift=%.1f rip=%.1f lean=%.1f pitch=%.1f pedal=%.2f steer=%.2f relief=%.3f err=%s cmd=%s",
         mode,s.grid and 9 or 0,s.v,s.l and string.format("%.2f,%.2f",s.l,s.r) or "?",
         s.trim and (s.trim==0 and "0" or string.format(s.trim>0 and "L%d" or "R%d",abs(s.trim))) or "off",
         s.spin and 1 or 0,s.stall and 1 or 0,s.load,s.cut and string.format("%.0f",s.cut) or "?",
-        gap and string.format("%.3f",gap) or "?",machine.joint("lift_pin"),machine.joint("boom"),
-        angle,pitch,s.pedal,s.steer,relief,s.preview,err and string.format("%.3f",err) or "?",
+        gap and string.format("%.3f",gap) or "?",pin,machine.joint("boom"),
+        angle,pitch,s.pedal,s.steer,relief,err and string.format("%.3f",err) or "?",
         cmd and string.format("%.2f",cmd) or "?"))
 end
 
@@ -239,6 +309,7 @@ function step(dt)
     if not usable(dt) or dt<=0 or dt>.12 or not machine.running() or not machine.occupied() then
         reset()
         clearTracks(0)
+        lastPin,fastest,axis=nil,0,"-"
         elapsed=1
         return
     end
@@ -247,6 +318,7 @@ function step(dt)
     local ok,s=pcall(observe,dt)
     if not ok then s=nil end
     if not pcall(traction,dt,s) then clearTracks(0) end
-    local mode,cmd,err=bladeStep(dt,s)
-    if s and type(print)=="function" then pcall(report,dt,s,mode,cmd,err) end
+    local mode,cmd,err,bank,cross=bladeStep(dt,s)
+    local share=hydraulics(cmd,bank)
+    if s and type(print)=="function" then pcall(report,dt,s,mode,cmd and cmd*share,err,cross,share) end
 end

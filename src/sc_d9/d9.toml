@@ -252,13 +252,15 @@ turn_speed = 0.94
 name = "pump"
 engine = "diesel"
 
+# Hinge relief in N m. The controller shares available flow when
+# several valves move together. A holding valve consumes no flow.
 [[ram]]
 name = "hoist"
 joint = "lift_pin"
 pump = "pump"
 ask = "lift.value"
 rate_deg = 7
-relief = 970000
+relief = 1240000
 
 [[ram]]
 name = "rotate"
@@ -266,7 +268,7 @@ joint = "ball.slew"
 pump = "pump"
 ask = "angle.value"
 rate_deg = 7
-relief = 230000
+relief = 1200000
 
 [[ram]]
 name = "roll"
@@ -274,7 +276,7 @@ joint = "ball.tilt"
 pump = "pump"
 ask = "bank.value"
 rate_deg = 6
-relief = 290000
+relief = 560000
 
 [[ram]]
 name = "rake"
@@ -282,7 +284,7 @@ joint = "ball.rake"
 pump = "pump"
 ask = "pitch.value"
 rate_deg = 7
-relief = 228000
+relief = 620000
 
 [[ram]]
 name = "rip_lift"
