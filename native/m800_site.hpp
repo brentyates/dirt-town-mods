@@ -122,19 +122,21 @@ public:
     // The physics origin is at the authored cut face on both vehicles.
     // The script frame at +0x60 instead subtracts the rotated body offset.
     bool edge(Address machine, prairie::Edge& result) const {
-        bool ps=false,g14=false;
+        bool ps=false,g14=false,d9=false;
         if (!matches(machine,8,"delivered_sc_ps14",ps) ||
-            !matches(machine,8,"delivered_sc_line14",g14) || !(ps || g14)) return false;
+            !matches(machine,8,"delivered_sc_line14",g14) ||
+            !matches(machine,8,"delivered_sc_d9",d9) || !(ps || g14 || d9)) return false;
         Address def;
         Rows bodies,poses;
         std::size_t blade=0, chassis=0;
         if (!get(machine,0x12e8,def) || !vector_at(def,0x18,0x180,64,bodies) ||
             !vector_at(machine,0x12f8,0xe0,64,poses) || bodies.count!=poses.count ||
-            !lookup(bodies,0x180,ps?"bowl":"board",blade) ||
-            !lookup(bodies,0x180,ps?"tractor":"spine",chassis)) return false;
+            !lookup(bodies,0x180,ps?"bowl":d9?"blade":"board",blade) ||
+            !lookup(bodies,0x180,(ps || d9)?"tractor":"spine",chassis)) return false;
         prairie::Edge e{};
         e.scraper=ps;
-        e.half=ps?1.5:2.135;
+        e.dozer=d9;
+        e.half=ps?1.5:d9?2.188:2.135;
         if (!get(poses.first,blade*0xe0+0xc0,e.centre) ||
             !get(poses.first,blade*0xe0+0x80,e.left) ||
             !get(poses.first,chassis*0xe0+0xa0,e.forward)) return false;

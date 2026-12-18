@@ -27,6 +27,10 @@ static std::vector<std::string> messages;
 static int testTerrain=-1;
 extern "C" float ml_ground(uintptr_t,float x,float z) {
     if (testTerrain<0) return x*.125f+z*.25f;
+    if (testTerrain==5 || testTerrain==6) {
+        const bool bank=testTerrain==5?x>1:x< -1;
+        return bank && z>.5f ? 10.38f : 10.08f;
+    }
     if (testTerrain==1) return 10.08f;
     if (testTerrain==2) return 9.88f;
     if (testTerrain==3 && x>1 && z>.5f) return 10.30f;
@@ -75,7 +79,7 @@ struct Buffer {
 #ifdef PRAIRIE_LUA
 #include "fleet_link.hpp"
 int main(int argc,char** argv) {
-    assert(argc==4);
+    assert(argc==6);
 #else
 int main() {
 #endif
@@ -315,10 +319,18 @@ int main() {
         ml_mod_switched(1);
         assert(run(88)==1);
     }
+    machine.name(8,"delivered_sc_d9");
+    bodies.name(0,"blade");
+    bodies.name(0x180,"tractor");
+    assert(run(101)==1 && request("pf_live")==23 && request("pf_seat")==0);
+    assert(request("pf_go00")==-999 && run(102)==1);
+    assert(std::abs(request("pf_map1")-(3-2.188*.25))<.00001);
+    assert(std::abs(request("pf_map3")-(3+2.188*.25))<.00001);
     std::cout<<"Fleet terrain bridge and throttle pass-through checks passed\n";
 #ifdef PRAIRIE_LUA
     ids.put(0xc0,Point{0,10,0});
     ids.put(0x80,Axis{1,0,0});
+    testLink(world,seat,context,"D9",argv[4],argv[5]);
     for (bool ps : {true,false}) {
         machine.name(8,ps?"delivered_sc_ps14":"delivered_sc_line14");
         bodies.name(0,ps?"bowl":"board");

@@ -1,0 +1,355 @@
+name = "Prairie D9 - semi-U dozer and three-shank ripper"
+
+[scripts]
+step = "d9.luau"
+
+# +X left, +Y up, +Z forward. All shapes in the assembled neutral pose.
+[[body]]
+name = "tractor"
+part = "tractor"
+mass = 38032
+center_of_mass = [0,1.34,-0.26]
+inertia_box = [1.37,1.38,2.28]
+solver = { velocity_steps = 40, position_steps = 8 }
+hull = true
+shape = [
+ { box = [0.753,0.694,2.036], at = [0,1.153,-0.12] },
+ { box = [0.305,0.305,1.732], at = [1.125,0.493,0] },
+ { box = [0.305,0.305,1.732], at = [-1.125,0.493,0] },
+ { box = [0.305,0.514,0.43], at = [1.125,1.573,-1.03] },
+ { box = [0.305,0.514,0.43], at = [-1.125,1.573,-1.03] },
+ { box = [0.835,0.788,1.142], at = [0,1.878,1.31] },
+ { box = [0.946,0.978,0.807], at = [0,3.022,-0.648] },
+ { box = [1.014,0.62,0.43], at = [0,1.824,-1.933] }
+]
+
+[[body]]
+name = "push"
+part = "push"
+origin = [0,0.73,-0.6]
+mass = 2300
+center_of_mass = [0,0.728,1.5]
+inertia_box = [1.61,0.31,1.92]
+solver = { velocity_steps = 40, position_steps = 8 }
+shape = [
+ { box = [0.118,0.165,1.567], at = [1.574,0.689,0.961], ground = false },
+ { box = [0.118,0.165,1.567], at = [-1.574,0.689,0.961], ground = false },
+ { box = [1.526,0.145,0.14], at = [0,0.74,2.633], ground = false }
+]
+
+[[body]]
+name = "blade"
+part = "blade"
+origin = [0,0.16,4.02]
+mass = 4802
+center_of_mass = [0,1.032,3.781]
+inertia_box = [2.188,0.972,0.43]
+cut = { sharpness = 0.025, face = { width = 4.376, height = 1.934, thickness = 0.081, at = [0,0.16,4.02] } }
+# Continuous grade edge. The short return plates cup the load at both ends.
+shape = [
+ { profile = [[0,0],[0.243,-0.149],[0.535,-0.279],[0.832,-0.353],[1.139,-0.349],[1.435,-0.28],[1.709,-0.154],[1.934,0.018]], width = 4.376, thickness = 0.081, at = [0,0.16,4.02], grains = true },
+ { box = [0.036,0.736,0.402], at = [2.151,1.18,4.123], grains = true },
+ { box = [0.036,0.736,0.402], at = [-2.151,1.18,4.123], grains = true }
+]
+
+[[body]]
+name = "links"
+part = "links"
+origin = [0,0.99,-2.12]
+mass = 1720
+center_of_mass = [0,1.201,-2.942]
+inertia_box = [0.886,0.184,0.853]
+shape = [
+ { box = [0.09,0.151,0.826], at = [0.802,1.2,-2.93], rot_deg = [14.53,0,0], ground = false },
+ { box = [0.09,0.151,0.826], at = [-0.802,1.2,-2.93], rot_deg = [14.53,0,0], ground = false }
+]
+
+[[body]]
+name = "ripper"
+part = "ripper"
+origin = [0,1.41,-3.74]
+mass = 3830
+center_of_mass = [0,1.24,-3.713]
+inertia_box = [1.306,0.805,0.361]
+cut = { sharpness = 0.014 }
+shape = [
+ { box = [1.306,0.212,0.21], at = [0,1.404,-3.74] },
+ { box = [0.089,0.515,0.111], at = [1.111,1.327,-3.71] },
+ { box = [0.089,0.515,0.111], at = [0,1.327,-3.71] },
+ { box = [0.089,0.515,0.111], at = [-1.111,1.327,-3.71] },
+ { box = [0.091,0.196,0.101], at = [1.111,0.765,-3.62], rot_deg = [-25,0,0] },
+ { box = [0.091,0.196,0.101], at = [0,0.765,-3.62], rot_deg = [-25,0,0] },
+ { box = [0.091,0.196,0.101], at = [-1.111,0.765,-3.62], rot_deg = [-25,0,0] },
+ { box = [0.096,0.068,0.201], at = [1.111,0.547,-3.437], rot_deg = [23,0,0], grains = true },
+ { box = [0.096,0.068,0.201], at = [0,0.547,-3.437], rot_deg = [23,0,0], grains = true },
+ { box = [0.096,0.068,0.201], at = [-1.111,0.547,-3.437], rot_deg = [23,0,0], grains = true }
+]
+
+[[joint]]
+name = "lift_pin"
+kind = "hinge"
+parent = "tractor"
+child = "push"
+at = [0,0.73,-0.6]
+axis = [-1,0,0]
+min_deg = -9.65
+max_deg = 15.6
+
+[[joint]]
+name = "ball"
+kind = "gimbal"
+parent = "push"
+child = "blade"
+at = [0,0.92,3.30]
+axes = [
+ { name = "slew", axis = [0,1,0], min_deg = -14, max_deg = 14 },
+ { name = "tilt", axis = [0,0,1], min_deg = -12.4, max_deg = 12.4 },
+ { name = "rake", axis = [1,0,0], min_deg = -9, max_deg = 9 }
+]
+
+[[joint]]
+name = "boom"
+kind = "hinge"
+parent = "tractor"
+child = "links"
+at = [0,0.99,-2.12]
+axis = [1,0,0]
+min_deg = -43
+max_deg = 18
+
+[[joint]]
+name = "rack"
+kind = "hinge"
+parent = "links"
+child = "ripper"
+at = [0,1.41,-3.74]
+axis = [1,0,0]
+min_deg = -20
+max_deg = 45
+
+[[seat]]
+name = "station"
+body = "tractor"
+eye = [0,3.462,-0.455]
+fov_deg = 88
+chase_focus = { body = "tractor", at = [0,0,0.23], up = 1.54 }
+chase_distance_scale = 1.36
+
+[[engine]]
+name = "diesel"
+seat = "station"
+power = 328000
+idle_rpm = 700
+rated_rpm = 1750
+start_s = 2.0
+
+[[control]]
+name = "travel"
+kind = "axis"
+label = "Travel"
+ends = ["reverse","forward"]
+key = "Up / Down"
+pad = "-LS y"
+
+[[control]]
+name = "steering"
+kind = "axis"
+label = "Steer tracks"
+ends = ["left","right"]
+key = "Right / Left"
+pad = "LS x"
+
+[[control]]
+name = "brake"
+kind = "hold"
+label = "Brake"
+key = "Space"
+pad = "B"
+
+[[control]]
+name = "speed"
+kind = "select"
+positions = [0.327586,0.568966,1.0]
+start = 1
+
+[[control]]
+name = "lift"
+kind = "axis"
+label = "Blade height"
+ends = ["lower","raise"]
+key = "W / S"
+pad = "-RS y"
+
+[[control]]
+name = "bank"
+kind = "axis"
+label = "Blade tilt"
+ends = ["raise right","raise left"]
+key = "A / D"
+pad = "-RS x"
+
+[[control]]
+name = "angle"
+kind = "axis"
+label = "Blade angle"
+ends = ["right end back","left end back"]
+key = "Q / E"
+pad = "d-pad left / d-pad right"
+
+[[control]]
+name = "pitch"
+kind = "axis"
+label = "Blade pitch"
+ends = ["back","forward"]
+key = "Left Shift + S / Left Shift + W"
+pad = "LB + -RS y"
+
+[[control]]
+name = "rip"
+kind = "axis"
+label = "Three-shank ripper"
+ends = ["lower","raise"]
+key = "Z / X"
+pad = "LB + d-pad up / LB + d-pad down"
+
+[[filter]]
+name = "mixer"
+throttle = "travel.value"
+steer = "steering.value"
+
+[[track_pair]]
+name = "belts"
+x = 1.125
+axle_y = 0.503
+stations = 8
+spacing = 0.495714
+radius = 0.503
+width = 0.610
+rolling_resistance = 0.045
+
+[[hydrostatic_drive]]
+name = "transmission"
+engine = "diesel"
+tracks = "belts"
+left = "mixer.left"
+right = "mixer.right"
+brake = "brake.value"
+range = { share = "speed.value" }
+top_speed = 3.222222
+rimpull = 540000
+stroke_s = 0.76
+brake_rise_s = 0.18
+pivot_speed = 0.61
+turn_speed = 0.75
+
+[[pump]]
+name = "pump"
+engine = "diesel"
+
+[[ram]]
+name = "hoist"
+joint = "lift_pin"
+pump = "pump"
+ask = "lift.value"
+rate_deg = 7
+relief = 970000
+
+[[ram]]
+name = "rotate"
+joint = "ball.slew"
+pump = "pump"
+ask = "angle.value"
+rate_deg = 7
+relief = 230000
+
+[[ram]]
+name = "roll"
+joint = "ball.tilt"
+pump = "pump"
+ask = "bank.value"
+rate_deg = 6
+relief = 290000
+
+[[ram]]
+name = "rake"
+joint = "ball.rake"
+pump = "pump"
+ask = "pitch.value"
+rate_deg = 7
+relief = 228000
+
+[[ram]]
+name = "rip_lift"
+joint = "boom"
+pump = "pump"
+ask = "rip.value"
+rate_deg = 9
+relief = 420000
+
+[[ram]]
+name = "rip_pitch"
+joint = "rack"
+pump = "pump"
+rate_deg = 15
+relief = 140000
+
+[[grade_hold]]
+name = "grade"
+body = "tractor"
+edge = { body = "blade", across = [1,0,0], width = 4.376 }
+engine = "diesel"
+tilt_lock = true
+step = 0.02
+offset_max = 1.0
+
+[[recovery]]
+body = "tractor"
+side = "rear"
+at = [0,1.0,-2.39]
+
+[[lamp]]
+part = "tractor"
+at = [0.83,3.81,0.33]
+aim = [0.13,-0.39,1]
+
+[[lamp]]
+part = "tractor"
+at = [-0.83,3.81,0.33]
+aim = [-0.13,-0.39,1]
+
+[[lamp]]
+part = "tractor"
+kind = "tail"
+at = [0.747,2.325,-2.45]
+aim = [0,0,-1]
+
+[[lamp]]
+part = "tractor"
+kind = "tail"
+at = [-0.747,2.325,-2.45]
+aim = [0,0,-1]
+
+[warning_light]
+part = "tractor"
+at = [0.707,4.13,-1.165]
+
+[[engine_voice]]
+name = "sound"
+engine = "diesel"
+gain = 0.22
+cylinders = 6
+pipe_m = 1.68
+muffler_m = 0.84
+stack_m = 0.93
+turbo = 0.8
+
+[model]
+file = "d9.mesh"
+rig = "d9_rig.toml"
+frames = [
+ { body = "tractor", at = [0,0,0] },
+ { body = "push", at = [0,0.73,-0.6] },
+ { body = "blade", at = [0,0.16,4.02] },
+ { body = "links", at = [0,0.99,-2.12] },
+ { body = "ripper", at = [0,1.41,-3.74] }
+]

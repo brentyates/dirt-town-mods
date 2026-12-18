@@ -1,0 +1,152 @@
+-- Packaged controller with hydraulic delays, belt speeds and optional native sampler.
+local write=print
+print=function()end
+math.clamp=function(x,a,b) return math.max(a,math.min(x,b)) end
+local s,cmd,dt
+local hold={
+    engaged=function()return s.held end,locked=function()return s.lock end,
+    error=function()return s.err end,cross_error=function()return s.cross end,
+    let_go=function()s.held=false end
+}
+local body={
+    position=function()return {x=0,y=9.84-s.err,z=s.z} end,
+    up=function()return {x=0,y=1,z=0}end,
+    forward=function()return {x=0,y=0,z=1}end,
+    height=function()return -.16 end,contacts=function()return {}end
+}
+machine={
+    grade=function(n)assert(n=='grade') return hold end,
+    body=function(n)assert(n=='tractor' or n=='blade') return body end,
+    ram=function(n)
+        assert(n=='hoist' or n=='roll' or n=='rip_pitch')
+        return {ask=function(_,v,r)
+            assert(cmd[n]==nil and math.abs(v)<=1 and r==1)
+            cmd[n]=v
+        end}
+    end,
+    running=function()return s.power end,occupied=function()return s.seat end,
+    braking=function()return s.brake>0 end,
+    forward_speed=function()return s.v end,drive_load=function()return s.load end,
+    track_speed=function()if s.fail then error('missing') end return s.l,s.r end,
+    cut_force=function()return s.cut end,
+    joint=function(n)return s[n] end,
+    lever=function(n)
+        if n:sub(1,3)=='pf_' then
+            assert(not n:find('pf_go'))
+            if nativeLever then return nativeLever(n) end
+            if not s.grid then error('no plugin') end
+            if n=='pf_live' then return 23 end
+            if n=='pf_seat' then return 0 end
+            return s.grid[tonumber(n:sub(7))]
+        end
+        return s[n] or 0
+    end
+}
+local function start(hz)
+    dt=1/hz
+    s={power=true,seat=true,held=true,lock=true,err=0,cross=0,lift_pin=0,['ball.tilt']=0,
+       boom=0,rack=0,rip=0,travel=1,brake=0,v=1,l=1,r=1,load=.48,cut=0,z=0}
+    dofile(arg[2])
+end
+local function tick()
+    cmd={}
+    if nativeAdvance then assert(nativeAdvance(s.mode or 0,s.travel)==s.travel) end
+    s.z=s.z+dt*s.v
+    step(dt)
+end
+local function run(t)
+    for i=1,math.floor(t/dt+.5) do tick() end
+    return cmd.hoist
+end
+for _,hz in ipairs({30,60,120})do
+    for _,side in ipairs({-1,1})do
+        start(hz)
+        s.cut,s.load,s.v=109000,.7,.93
+        s.grid={-.08,-.08,-.08,0,0,0,0,0,0}
+        s.grid[side==1 and 4 or 6]=.3
+        s.mode=side==1 and 5 or 6
+        assert(run(1)>.15,'missed ridge')
+        s.mode,s.cut=0,0
+        assert(run(.2)==0)
+    end
+    if nativeAdvance then
+        write('D9 native nine-point link and tracked pedal pass-through passed',hz,'Hz')
+    else
+        start(hz)
+        s.cut,s.v,s.load=150000,.6,.89
+        s.l,s.r=1.25,1.25
+        assert(run(.1)==0 and run(.35)>.2,'missed two-track slip')
+        s.v,s.cut=1,0
+        assert(run(.2)>0 and run(2)==0,'failed to recover')
+        for _,case in ipairs({{travel=-1},{v=-.2},{steering=.6},{brake=1},
+                {cut=0},{cut=0/0},{load=0/0},{v=0/0},{travel=0},{l=0,v=.7},{r=-1,v=.7}}) do
+            start(hz)
+            s.cut,s.v,s.load=147000,.16,.79
+            for k,v in pairs(case) do s[k]=v end
+            assert(run(.6)==0,'false relief')
+        end
+        start(hz)
+        s.boom,s.rack,s.cut,s.v,s.load=-31,31,205000,.15,.96
+        s.grid={.15,.15,.15,0,0,0,0,0,0}
+        assert(run(.6)==0,'ripper-only resistance lifted the blade')
+        s.grid[1]=-.1
+        assert(run(.6)>0,'buried blade ignored while ripping')
+        start(hz)
+        s.v,s.load,s.cut,s.fail=0,.97,197000,true
+        assert(run(.4)>.18,'stuck without belt sensor')
+        s.brake=1
+        assert(run(.1)==0)
+        -- Grade 20 cm below a stalled edge. Keep the requested crossfall,
+        -- cap rise, then settle to the original height. 100 ms valve lag.
+        local worst=0
+        for _,side in ipairs({-1,1})do
+            start(hz)
+            s.v,s.cut,s.load,s.err=.08,205000,.96,-.20
+            local target=side*8
+            local q,peak={},0
+            for i=1,hz*13 do
+                if i==hz*3 then s.v,s.cut=1,0 end
+                s.cross=4.376*(math.sin(math.rad(s['ball.tilt']))-math.sin(math.rad(target)))
+                tick()
+                q[i]=cmd
+                local delayed=q[i-math.floor(.1*hz)]
+                if delayed then
+                    s.err=s.err-.56*delayed.hoist*dt
+                    s['ball.tilt']=s['ball.tilt']+6*delayed.roll*dt
+                end
+                peak=math.max(peak,-s.err)
+                if i>hz*12 then worst=math.max(worst,math.abs(s.err)+.5*math.abs(s.cross)) end
+            end
+            assert(peak>.36 and peak<.66 and worst<.01)
+            s['ball.tilt']=side*12.4
+            s.cross=-side*.18
+            tick()
+            assert(cmd.roll==0 and cmd.hoist>0)
+            s.cross=-s.cross
+            tick()
+            assert(cmd.roll*side<0)
+        end
+        for _,key in ipairs({'bank','lift'})do
+            start(hz);s[key]=1;tick()
+            assert(not s.held and not cmd.hoist and not cmd.roll)
+        end
+        start(hz);s.lock=false;s.bank=1;s.err=.1;tick()
+        assert(s.held and not cmd.roll and cmd.hoist>0)
+        start(hz);s.cross=0/0;tick();assert(not s.held and not cmd.hoist)
+        start(hz);s.lift_pin=15.6;s.err=.1;tick();assert(cmd.hoist==0)
+        start(hz);s.seat=false;tick();assert(not next(cmd))
+        start(hz);s.power=false;tick();assert(not next(cmd))
+        start(hz);s.held=false
+        for _,lever in ipairs({-1,1,0})do
+            s.rip=lever
+            for i=1,8*hz do
+                tick()
+                s.boom=math.clamp(s.boom+lever*9*dt,-43,18)
+                s.rack=s.rack+cmd.rip_pitch*15*dt
+                assert(math.abs(s.boom+s.rack)<1 and not cmd.hoist)
+            end
+            assert(math.abs(s.boom+s.rack)<.01)
+        end
+        write('D9 relief, manual takeover, ripper and delayed grade, worst settled corner error (m)',worst,hz,'Hz')
+    end
+end

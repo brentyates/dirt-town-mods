@@ -138,14 +138,15 @@ void step(Address site) {
         road.tick=now;
         road.sampled=sampled;
         road.profile=data;
-        road.ranges=originalMix && view.hasRanges(machine);
+        // D9 uses the native tracked selector. Never mix its throttle.
+        road.ranges=!edge.dozer && originalMix && view.hasRanges(machine);
         if (!changed && road.ranges && prior.ranges && prior.machine==machine &&
             prior.site==site && now-prior.tick==1) road.cap=prior.cap;
         if (!sampled || now-previous<30) return;
         previous=now;
         ml_log("%s tick=%u clearance_LCR=%.3f,%.3f,%.3f ahead_delta=%.3f,%.3f,%.3f "
                "behind_delta=%.3f,%.3f,%.3f",
-               edge.scraper?"PS14":"G14",now,
+               edge.scraper?"PS14":edge.dozer?"D9":"G14",now,
                data.clearance[0],data.clearance[1],data.clearance[2],
                data.ahead[0],data.ahead[1],data.ahead[2],
                data.behind[0],data.behind[1],data.behind[2]);

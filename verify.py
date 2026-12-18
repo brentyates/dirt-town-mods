@@ -77,7 +77,7 @@ def check_mod(base):
             continue
         assert d['control'][0]['name']=='travel' and d['control'][0]['kind']=='axis'
         selector, = (c for c in d['control'] if c['kind']=='select')
-        positions=[.174,.348,1.0] if base.name=='sc_pb600' else [.10,.20,1.0]
+        positions={'sc_pb600':[.174,.348,1.0], 'sc_d9':[.327586,.568966,1.0]}.get(base.name,[.10,.20,1.0])
         assert selector==dict(name='speed',kind='select',positions=positions,start=1)
         assert all(k.strip() not in {'1','2','3'} for c in d['control']
                    for k in c.get('key','').split('/'))
@@ -92,7 +92,7 @@ def check_mod(base):
         assert edge['width'] == face['width'] and edge['across'] == [1, 0, 0]
         assert sum('face' in b.get('cut', {}) for b in bodies.values()) == 1
         rig = read(d['model']['rig'])
-        if base.name!='sc_pb600':
+        if 'track_pair' not in d:
             for wheel in rig['road_wheel']:
                 assert wheel['part'] in parts
         for cyl in rig.get('pinned_ram',[]):
@@ -118,7 +118,7 @@ def main():
     def test(file,*arguments):
         subprocess.run([lua, TESTS/file, *arguments],check=True)
     vehicles = build()
-    assert len(vehicles) in (3,4)
+    assert len(vehicles) in (4,5)
     seen = set()
     steps = {}
     for path in vehicles:
@@ -149,6 +149,10 @@ def main():
             elif folder.name=='sc_pb600':
                 subprocess.run([sys.executable, TESTS/'pb600.py', folder],check=True)
                 test('groom.lua',folder/'groom.luau')
+            elif folder.name=='sc_d9':
+                subprocess.run([sys.executable, TESTS/'d9.py', folder],check=True)
+                test('d9.lua','D9',folder/'d9.luau')
+                steps['D9']=(folder/'d9.luau').read_bytes()
             elif folder.name=='sc_g14':
                 subprocess.run([sys.executable, TESTS/'grader_spawn.py', folder],check=True)
                 controller = folder/'grader.luau'
@@ -186,7 +190,7 @@ def main():
                 test('knife.lua', controller, boxes)
                 test('cut_load.lua', controller, str(sum(b['mass'] for b in ps['body'])),
                      str(ps['engine'][0]['power']), str(ps['wheel_drive'][0]['rimpull']))
-    assert seen-{'sc_pb600'} == {'sc_prairie', 'sc_g14', 'sc_m800'}
+    assert seen-{'sc_pb600'} == {'sc_prairie', 'sc_g14', 'sc_m800', 'sc_d9'}
     if 'sc_pb600' not in seen:
         with tempfile.TemporaryDirectory() as temp:
             script=Path(temp)/'groom.luau'
@@ -216,7 +220,7 @@ def main():
                 probe=base/'fleet-link'
                 subprocess.run(['c++','-std=c++17','-O2','-Wall','-Wextra','-Werror',
                                 '-DPRAIRIE_LUA',TESTS/'m800_site.cpp',*flags,'-o',probe],check=True)
-                run_native_test(probe,base/'PS14',base/'G14',TESTS/'road.lua')
+                run_native_test(probe,base/'PS14',base/'G14',TESTS/'road.lua',base/'D9',TESTS/'d9.lua')
         else:
             print('Skipping optional native bridge link test (requires pkg-config and Lua headers).')
     print(f'All {len(vehicles)} vehicle archives passed offline checks.')

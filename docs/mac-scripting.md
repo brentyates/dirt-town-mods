@@ -113,13 +113,17 @@ The [loader SDK](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-
 ```sh
 mkdir -p build
 c++ -std=c++17 -arch arm64 -O2 -Wall -Wextra -Werror -fvisibility=hidden -dynamiclib -undefined dynamic_lookup native/m800_monitor.cpp -o build/prairie_fleet.dylib
+codesign --force --sign - build/prairie_fleet.dylib
+codesign --verify --strict build/prairie_fleet.dylib
 ```
 
-With the game closed, place the library at `~/Library/Application Support/Dirt Town/macloader/mods/prairie_fleet/prairie_fleet.dylib` and install PS14 v25 and G14 v10 in the regular vehicle mods folder. Start the signed **Dirt Town Mod Loader** app to activate it. Launch from Steam for the original controller path. Neither vehicle requires the plugin for basic driving or grade control. The loader and its example code are separate from this repository.
+With the game closed, place the library at `~/Library/Application Support/Dirt Town/macloader/mods/prairie_fleet/prairie_fleet.dylib` and install D9 v1, PS14 v25 and G14 v10 in the regular vehicle mods folder. Start the signed **Dirt Town Mod Loader** app to activate it. Launch from Steam for the original controller path. None of the three requires the plugin for basic driving or grade control. The loader and its example code are separate from this repository.
 
 **Controller bridge.** The loader checks the entry signatures for the named lever reader and the input mixer. A failed reader registration leaves both features off. A failed mixer registration leaves terrain available. The private `pf_` names identify one callback's samples and driver input for the selected Prairie vehicle. Other queries use the game's reader. The script checks a version marker before reading the nine measurements. A failed or nonfinite reading causes the whole grid to be discarded. The fallback uses the [earlier local measurements](engineering.md#ps14-v22-and-g14-v9) and historical samples. Neither method changes stakes. The two logs report `grid=9` or `grid=off`.
 
 **Terrain use.** Edge clearance plus target error gives the soil deficit at each station. The centre and end targets come from the held grade and its cross error. After fitting the local design gradient, the controller projects the target 1 m forward and back, then subtracts measured terrain changes. The PS14 uses the median current deficit, the worst clearance, the front row for anticipation and rear row for flow feedback. The G14 uses the outer measurements independently with tilt lock. Steering, a changing grade, an angled blade, slip and articulation can separate a sampled line from actual travel.
+
+For D9 the plugin resolves `delivered_sc_d9`, `tractor` and `blade`. The outer samples use 2.188 m either side of the blade centre. The tracked drive uses its own range selector and bypasses the plugin pedal limiter. A D9 controller trace with `grid=9` indicates a complete profile. With `grid=0` the script can still respond to track speed, forward speed and cutting resistance. [D9 verification](engineering.md#prairie-d9-v1) describes the pending field checks.
 
 ## Speed ranges
 

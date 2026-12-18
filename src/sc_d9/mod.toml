@@ -1,0 +1,9 @@
+format = 2
+id = "sc_d9"
+name = "Prairie D9 - Hillside crawler"
+author = "Shift Change"
+version = 1
+
+[[item]]
+id = "sc_d9"
+file = "d9.toml"

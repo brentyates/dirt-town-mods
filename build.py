@@ -56,6 +56,10 @@ def vehicle(folder):
         stem = f'PistenBully-600-Select-v{version}'
         step = 'groom.luau'
         source += (SRC / step).read_text()
+    elif folder == 'sc_d9':
+        stem = f'Prairie-D9-v{version}'
+        step = 'd9.luau'
+        source += (SRC / step).read_text()
     elif folder == 'sc_g14':
         stem = f'Prairie-Line-G14-v{version}'
         step = 'grader.luau'
@@ -74,7 +78,7 @@ def vehicle(folder):
 
 
 def build():
-    archives = [vehicle('sc_g14'), vehicle('sc_prairie'), vehicle('sc_m800')]
+    archives = [vehicle('sc_g14'), vehicle('sc_prairie'), vehicle('sc_m800'), vehicle('sc_d9')]
     if pb_assets():
         archives.append(vehicle('sc_pb600'))
     return archives

@@ -2,6 +2,7 @@
 
 Unofficial construction mods for the Steam edition of Dirt Town on Mac. The focus is believable machinery, readable controls and the game's existing difficulty.
 
+![Prairie D9 hillside crawler](docs/D9.jpg)
 ![Prairie Breaker M800 forestry mulcher](docs/M800.jpg)
 ![Prairie Line G14 grader](docs/G14.jpg)
 ![Prairie Cut PS14 scraper](docs/PS14.jpg)
@@ -17,7 +18,7 @@ python3 build.py
 python3 verify.py
 ```
 
-With a C++17 compiler available as `c++`, verification also tests the [offline M800 fracture prototype](docs/mac-scripting.md#offline-prototype). The optional Mac fleet plugin supplies nine terrain samples and a forward throttle limiter to both wheeled vehicles. It is excluded from the vehicle ZIPs.
+With a C++17 compiler available as `c++`, verification also tests the [offline M800 fracture prototype](docs/mac-scripting.md#offline-prototype). The optional Mac fleet plugin supplies nine terrain samples to D9, PS14 and G14 and a forward throttle limiter to both wheeled vehicles. It is excluded from the vehicle ZIPs.
 
 The verification command rebuilds the releases, unpacks each ZIP into a temporary directory, checks the models and configuration, and runs offline controller simulations. Set `LUA` to a specific interpreter if needed. The [earlier Flower Hill test](docs/engineering.md#flower-hill-drive-on-mac) covered PS14 driving, grade control, loading and discharge. G14 v10 and PS14 v25 still need live grade checks.
 
@@ -25,12 +26,33 @@ The verification command rebuilds the releases, unpacks each ZIP into a temporar
 
 | ZIP in `dist/` | Contents |
 | --- | --- |
+| Prairie-D9-v1-Mac | High-drive crawler with semi-U blade, automatic bite reduction and three-shank ripper |
 | PistenBully-600-Select-v1-Mac | [Local build](models/README.md#pistenbully-600-select) from the private simulator model with folding blade wings, grade hold and a passive rear finisher |
 | Prairie-Breaker-M800-v4-Mac | Tracked forestry mulcher with a 2.3 m drum, push frame, automatic head height and three speed ranges |
 | Prairie-Line-G14-v10-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
 | Prairie-PS14-v25-Mac | Scraper with powered cross-levelling, a hydraulic paddle elevator, [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
 
 Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
+
+### Prairie D9 v1
+
+![Prairie D9 showing the three-shank ripper and link cylinders](docs/D9-rear.jpg)
+
+Buy the **Prairie D9** at the trailer. For the first hillside pass, leave the ripper up, select **1**, angle the blade to shed spoil downhill and choose a grade. Enable **Tilt lock** and tap **/** to follow the target across both ends. Keep forward power on. When the tracks spin or the machine bogs under cutting load, AUTO reduces the bite and then eases back to grade. Make another pass over high spots.
+
+| Keys | Action |
+| --- | --- |
+| Arrows, Space | Drive and steer, brake |
+| 1 / 2 / 3 | 3.8 / 6.6 / 11.6 km/h nominal ranges |
+| W / S | Raise / lower the blade manually, releasing AUTO |
+| A / D | Raise left / right end, releasing AUTO if tilt is locked |
+| Q / E | Pull left / right end back to angle the blade |
+| Left Shift + S / W | Pitch forward / back |
+| Z / X | Raise / lower all three ripper teeth |
+| Grade hold, comma / period | Toggle AUTO, lower / raise the offset by 2 cm |
+
+Use the [updated fleet plugin](docs/mac-scripting.md#fleet-plugin-on-apple-silicon) for nine-point sensing. Basic AUTO, slip relief and all three ranges work through the vehicle controller without it. The [offline checks](docs/engineering.md#prairie-d9-v1) cover blade, ripper and grade logic. In-game performance is unverified.
+
 
 ### PistenBully 600 Select
 
@@ -58,7 +80,7 @@ The finisher drags over dirt. Its shafts are stationary and it does not generate
 
 Use [Dirt Town Mod Loader for Mac 0.11.0](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-/releases/tag/v0.11.0) with the [fleet plugin](docs/mac-scripting.md#fleet-plugin-on-apple-silicon) on the matching Apple Silicon game build. Open **Dirt Town Mod Loader** to use the plugin. Steam Play runs the regular vehicle scripts without the nine-point measurements or wheeled throttle limiter.
 
-Press **1** for a 4 km/h crawl, **2** for 8 km/h work or **3** for unrestricted travel. A range toast indicates the controller found the plugin. Keep driving with your normal keys. These are forward throttle limits. Use the brake on descents. Reverse and steering remain manual. The range works independently of AUTO.
+On PS14 and G14, press **1** for a 4 km/h crawl, **2** for 8 km/h work or **3** for unrestricted travel. A range toast indicates the controller found the plugin. Keep driving with your normal keys. These are forward throttle limits. Use the brake on descents. Reverse and steering remain manual. The range works independently of AUTO.
 
 Choose a grade and press **/** for automatic tool control. The plugin samples soil under each tip and the centre, plus a metre ahead and behind each point. The scraper looks for a broad hollow. The grader can ease one end before it hits a ridge when tilt lock is engaged. See [offline tests and outstanding checks](docs/engineering.md#ps14-v23-and-g14-v10).
 
@@ -125,7 +147,7 @@ Report issues with a short description and a redacted test case. Keep raw logs, 
 ## Source map
 
 - `src/grade_core.luau` holds the shared grade controller. The build adds the appropriate vehicle script to make each mod self-contained. The PS14 combines cut relief in `src/scraper.luau` with the automatic apron and ejector controls in `src/fill.luau`.
-- `src/sc_g14` and `src/sc_prairie` contain configuration, rigs, model files and thumbnails. Do not install these partial source folders directly.
+- `src/sc_d9`, `src/sc_g14` and `src/sc_prairie` contain configuration, rigs, model files and thumbnails. Do not install these partial source folders directly.
 - `models/` contains the original Blender generators. [Model instructions](models/README.md) explain how to rebuild the meshes.
 - `tests/` contains simulations and older controller snapshots used for comparison.
 - [Mac scripting API and first live checks](docs/mac-scripting.md) · [Engineering notes](docs/engineering.md) · [Published grader comparison](docs/G14-Source-Review.md) · [G14 controls](docs/G14-Field-Card.pdf)
