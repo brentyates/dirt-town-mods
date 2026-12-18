@@ -22,10 +22,10 @@ shape = [
  { box = [1.28,0.17,0.83], at = [0,2.74,-2.45] },
  { box = [0.11,0.92,0.34], at = [1.19,2.50,-3.41] },
  { box = [0.11,0.92,0.34], at = [-1.19,2.50,-3.41] },
- # Open-ended cross trough, top of floor at 0.77 m.
- { box = [1.985,0.055,0.51], at = [0.825,0.715,-2.55], grains = true },
- { box = [1.985,0.29,0.035], at = [0.825,1.06,-2.065], grains = true },
- { box = [0.035,0.28,0.48], at = [-1.16,1.05,-2.55], grains = true }
+ # Open-ended cross trough, top of floor at 1.18 m.
+ { box = [1.985,0.055,0.41], at = [0.825,1.125,-2.45], grains = true },
+ { box = [1.985,0.29,0.035], at = [0.825,1.47,-2.065], grains = true },
+ { box = [0.035,0.28,0.38], at = [-1.16,1.46,-2.45], grains = true }
 ]
 
 # Fixed cutting lip and chain guides. The leading run faces the tractor
@@ -132,21 +132,21 @@ shape = [{ box = [0.985, 0.117, 0.074], at = [0, 2.275, -7.74] }]
 [[body]]
 name = "shuttle"
 part = "shuttle"
-origin = [-1.05, 1.875, -2.43]
+origin = [-1.05, 2.285, -2.43]
 mass = 125
-center_of_mass = [-1.05, 1.875, -2.43]
+center_of_mass = [-1.05, 2.285, -2.43]
 inertia_box = [0.085, 0.09, 0.24]
-shape = [{ box = [0.085, 0.09, 0.24], at = [-1.05, 1.875, -2.43], ground = false }]
+shape = [{ box = [0.085, 0.09, 0.24], at = [-1.05, 2.285, -2.43], ground = false }]
 
 [[body]]
 name = "sweep"
 part = "sweep"
-origin = [-1.05, 1.015, -2.43]
+origin = [-1.05, 1.425, -2.43]
 mass = 140
-center_of_mass = [-1.05, 1.015, -2.43]
+center_of_mass = [-1.05, 1.425, -2.43]
 inertia_box = [0.047, 0.22, 0.315]
 grains = true
-shape = [{ box = [0.047, 0.22, 0.315], at = [-1.05, 1.015, -2.43], ground = false }]
+shape = [{ box = [0.047, 0.22, 0.315], at = [-1.05, 1.425, -2.43], ground = false }]
 
 [[joint]]
 name = "boom"
@@ -244,7 +244,7 @@ name = "cast"
 kind = "slider"
 parent = "carrier"
 child = "shuttle"
-at = [-1.05, 1.875, -2.43]
+at = [-1.05, 2.285, -2.43]
 axis = [1, 0, 0]
 min = 0
 max = 3.85
@@ -254,7 +254,7 @@ name = "clear"
 kind = "slider"
 parent = "shuttle"
 child = "sweep"
-at = [-1.05, 1.015, -2.43]
+at = [-1.05, 1.425, -2.43]
 axis = [0, 1, 0]
 min = 0
 max = 0.52
@@ -499,6 +499,6 @@ frames = [
  { body = "flight3", at = [0, 2.275, -4.36] },
  { body = "runner4", at = [0.41, 1.68, -7.74] },
  { body = "flight4", at = [0, 2.275, -7.74] },
- { body = "shuttle", at = [-1.05, 1.875, -2.43] },
- { body = "sweep", at = [-1.05, 1.015, -2.43] }
+ { body = "shuttle", at = [-1.05, 2.285, -2.43] },
+ { body = "sweep", at = [-1.05, 1.425, -2.43] }
 ]

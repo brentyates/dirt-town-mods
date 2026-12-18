@@ -24,6 +24,14 @@ From the repository root run `python3 verify.py`. Python 3.11+ and a Lua interpr
 
 The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical references. The v9 scraper used the v8 height controller. Keep the comparison stable as new controllers evolve.
 
+## Prairie Channel T320 v2
+
+**Appearance and fit.** The original discharge pan and step treads overlapped the rear track and belt. The arched shoe support lost thickness where its path ran parallel to the old fixed extrusion direction. V2 uses section normals along the arch, adds real support bosses, seats the shoe ribs against its backing plate and puts the ladder outside the shoes. The four travelling rakes have guide rollers on continuous inner rails. The outside pick rows still pitch with the boom and do not circulate. The cab, handrails and frame have new mounts.
+
+**Discharge clearance.** Raised the tray, paddle and guide by 0.41 m and shortened the tray from 1.02 to 0.82 m front to back. The intermediate raised tray overlapped the moving cutter by 48 mm at the lower stop. The shorter tray keeps the 3.85 m cross stroke, 25 mm paddle gap and left outlet. The mesh and soil boxes share the same tray dimensions. No changes to cutter width, boom pivot, rig, hydraulic rates, controller or bindings.
+
+**Validation.** All six archives passed `python3 verify.py`. The [assembly checks](../tests/t320.py) now check the step and pan against track dimensions, compare packed pan corners with collision shapes and check the sweep alignment. Across 71 boom poses the smallest sampled tool clearance to the carrier and discharge assembly was 72 mm. A separate Blender inspection of the packed mesh used six views, including a lowered boom. It checked the track shoes at rest against the carrier and sampled 17 positions of the cutters and discharge mechanism against the carrier, with five checks of the cutters against the bar. No triangle crossings remained in those samples. The T320 v2 installation matched all six packaged files. The game stayed closed. Check material transfer to the raised tray, loose-soil discharge and moving clearances under load in play.
+
 ## Prairie Channel T320 v1
 
 **Design.** A 2 m cutting lip trails a 36,215 kg tracked machine (total including tools). The 2.2 m gap between track inner edges leaves only 10 cm on each side of a centred cut, so watch for collapsed banks. The operator sets depth below the track plane. There is no surveyed fall, terrain edit, grade-stick change or native plugin requirement. The quiet six-cylinder voice uses the same limits as the other five machines.

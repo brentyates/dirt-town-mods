@@ -27,7 +27,7 @@ The verification command rebuilds the releases, unpacks each ZIP into a temporar
 
 | ZIP in `dist/` | Contents |
 | --- | --- |
-| Prairie-Channel-T320-v1-Mac | Rear chain trencher with 2 m lip, four powered cutter bars, trailing shoe and left discharge |
+| Prairie-Channel-T320-v2-Mac | Rear chain trencher with 2 m lip, four powered cutter bars, trailing shoe and left discharge |
 | Prairie-D9-v6-Mac | High-drive crawler with semi-U blade, automatic bite reduction and three-shank ripper |
 | PistenBully-600-Select-v2-Mac | [Local build](models/README.md#pistenbully-600-select) from the private simulator model with folding blade wings, grade hold and a passive rear finisher |
 | Prairie-Breaker-M800-v5-Mac | Tracked forestry mulcher with a 2.3 m drum, push frame, automatic head height and three speed ranges |
@@ -36,7 +36,7 @@ The verification command rebuilds the releases, unpacks each ZIP into a temporar
 
 Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
 
-### Prairie Channel T320 v1
+### Prairie Channel T320 v2
 
 Leave room behind the machine for the long bar and on the left for spoil. Line up on dry ground, select **1**, press **/** once and let the cutters start. Drive forward with the arrows. Start shallow and inspect the first few metres before trying a second pass. The depth follows the tracks over rises and dips. A continuous downhill fall for water requires planning the route and adjusting depth.
 
@@ -48,7 +48,7 @@ Leave room behind the machine for the long bar and on the left for spoil. Line u
 | , / . | Deepen / shallow by 25 cm, from 0.25 to 3 m. Starts at 1 m |
 | W / S | Raise / lower manually, cancelling automatic operation |
 
-Stow before turning tightly or reversing. A reverse command or forward speed above 0.65 m/s cancels digging and requests stow. The tracks can still move while the boom lifts. This first version has only been checked offline. See [engineering notes](docs/engineering.md#prairie-channel-t320-v1) for the mechanism and remaining tests.
+Stow before turning tightly or reversing. A reverse command or forward speed above 0.65 m/s cancels digging and requests stow. The tracks can still move while the boom lifts. This version has only been checked offline. See [engineering notes](docs/engineering.md#prairie-channel-t320-v2) for the mechanism and remaining tests.
 
 ### Prairie D9 v6
 

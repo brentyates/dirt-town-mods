@@ -1,5 +1,5 @@
 """Static T320 assembly checks on the packaged item and mesh, in metres."""
-from math import radians, sin, cos, dist, hypot
+from math import radians, sin, cos, dist, hypot, pi, asin, atan
 from pathlib import Path
 from struct import unpack_from
 import sys
@@ -11,6 +11,7 @@ rig = tomllib.loads((folder/item['model']['rig']).read_text())
 raw = (folder/item['model']['file']).read_bytes()
 _, _, n, groups, nv, ni = unpack_from('<4s5I', raw)
 parts = {}
+carrier_points = set()
 for i in range(n):
     name, parent, *xyzq = unpack_from('<32si7f', raw, 24+i*64)
     parts[name.rstrip(b'\0').decode()] = (parent, xyzq[:3])
@@ -21,8 +22,10 @@ i0 = v0+28*nv
 for i in range(groups):
     part, slot, start, size, base = unpack_from('<5I',raw,first+i*20)
     assert part<n and slot in (5,10) and start+size<=ni and size%3==0
+    if part==0:
+        for k in set(unpack_from(f'<{size}I',raw,i0+start*4)):
+            carrier_points.add(unpack_from('<3f',raw,v0+(base+k)*28))
     assert base+max(unpack_from(f'<{size}I',raw,i0+start*4))<nv
-from math import pi, asin, atan
 bodies={b['name']:b for b in item['body']}
 carrier,bar=item['body'][:2]
 boom=item['joint'][0]
@@ -45,6 +48,24 @@ assert all(e['node'] in parts for e in rig['track']+rig['wheel'])
 assert bar['cut']['face']['width']==2 and bar['cut']['face']['at']==bar['origin']
 assert track['x']-track['width']/2>1.09
 assert len(rig['pinned_ram'])==2
+
+# The carrier collision boxes omit the outer portion of the running tracks.
+# Check the pan and ladder against the full shoe width, including the idler arcs.
+floor,wall,end=carrier['shape'][-3:]
+top=track['axle_y']+track['radius']
+assert floor['at'][1]-floor['box'][1] >= top+.05
+outer=track['x']+track['width']/2
+ladder=[abs(x) for x,y,z in carrier_points if 0<y<top and -1.2<z<-.3 and abs(x)>1.76]
+assert ladder and min(ladder)>outer+.04
+for shape in (floor,wall,end):
+    corner=tuple(a+b for a,b in zip(shape['at'],shape['box']))
+    assert min(dist(p,corner) for p in carrier_points)<1e-5
+paddle=bodies['sweep']['shape'][0]
+assert .02<paddle['at'][1]-paddle['box'][1]-floor['at'][1]-floor['box'][1]<.03
+assert abs(paddle['at'][2]-floor['at'][2])+paddle['box'][2]<floor['box'][2]
+for j in item['joint'][-2:]:
+    child=bodies[j['child']]
+    assert child['origin']==j['at']==child['shape'][0]['at']==child['center_of_mass']
 
 # Standard X-axis rotation around the trailing pivot.
 _,py,pz=boom['at']

@@ -1,16 +1,17 @@
 """Prairie Channel T320. All parts drawn in the level transport pose."""
 import sys
+import bpy
 import tomllib
 from pathlib import Path
 from math import sin, cos, atan2, tau, dist
 from mathutils import Vector as V, Matrix
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from tracked import (X, part, box, plate, hub, tube, logo, rail, finish,
+from tracked import (X, part, box, plate, prism, hub, tube, logo, rail, finish,
                      black, steel, steel2, coal, rim, window, white, red, orange)
 
 # Match the PS14's linear vertex colours after tracked.rgb conversion.
-gold, sun, ochre, shadow = 'EAD51C','F8E535','D6BF1C','B7A01C'
-track, wear, tread = '383738','A7A498','5C564F'
+gold, ochre, shadow = 'EAD51C','D6BF1C','B7A01C'
+track, wear = '383738','B8B8AA'
 light = 'DAF5FF'
 rig=[]
 sides=[(1,'l'),(-1,'r')]
@@ -26,6 +27,15 @@ box(0,1.95,3.012,1.77,.83,.04,black)
 for i in range(10):
     box(0,1.58+i*.08,3.05,1.72,.024,.059,steel2)
 box(0,1.06,3.35,.29,.18,.22,coal)
+box(0,1.50,3.15,2.10,.095,.33,coal)
+box(0,2.397,3.005,1.90,.08,.11,ochre)
+for x in (-.927,.927):
+    box(x,1.966,3.02,.09,.85,.122,ochre)
+    tube((x,.99,3.3),(x,.99,3.352),.051,steel2,8)
+for x in (-.525,.525):
+    box(x,2.652,.971,.68,.044,.41,ochre)
+    box(x,2.68,.971,.63,.028,.36,gold)
+    box(x,2.697,1.081,.17,.03,.047,coal)
 box(0,2.64,1.85,1.75,.044,1.02,coal)
 for i in range(13):
     box(0,2.67,1.4+i*.075,1.65,.015,.027,steel2)
@@ -47,67 +57,121 @@ for s,k in sides:
     box(s*.89,1.31,3.36,.22,.11,.035,light)
     box(s*1.46,.51,0,.38,.35,3.74,coal)
     box(s*1.47,.61,0,.43,.20,3.02,steel2)
+    plate(s*1.698,.071,[(-1.49,.494),(1.49,.494),(1.28,.704),(-1.28,.704)],coal)
+    for j in range(7):
+        hub(s*1.74,.586,(j-3)*.373,.024,.039,steel,6)
     for z in (-1.38,-.57,.57,1.38):
-        box(s*1.14,.74,z,.67,.30,.30,coal)
+        box(s*1.14,.675,z,.67,.269,.30,coal)
     box(s*1.22,1.17,.05,.65,.115,4.32,steel2)
     rail(s*1.50,[(2,1.23),(2,2.08),(1.85,2.22),(1.22,2.22),(1.22,1.23)],.034,gold)
     rail(s*1.5,[(1.22,1.75),(2,1.75)],.024,gold)
+    # Keep the ladder and sill outboard of the moving shoes.
+    box(s*1.65,1.173,-.75,.68,.11,.93,steel2)
     for j in range(3):
-        box(s*1.89,.51+j*.26,-.75,.22,.065,.7,steel)
-    for z in (-1.11,-.39):
-        rail(s*1.92,[(z,.48),(z,1.13)],.029,coal)
-        tube((s*1.92,1.13,z),(s*1.49,1.17,z),.035,coal)
+        box(s*1.981,.429+j*.255,-.75,.217,.065,.693,steel)
+        box(s*2.069,.451+j*.255,-.75,.045,.042,.676,wear)
+    for z in (-1.116,-.384):
+        box(s*1.98,.784,z,.136,.803,.071,coal)
+        hub(s*2.049,1.106,z,.027,.03,wear,8)
+    for z in (-1.131,-.364):
+        box(s*1.72,1.155,z,.42,.145,.097,steel2)
+    for j in range(14):
+        box(s*1.29,1.237,-1.94+j*.282,.43,.015,.041,steel)
 
 # Tall panoramic cab, overhead work lights, side door and grab rails
 box(0,1.66,-.85,1.88,.52,1.86,coal)
 plate(0,1.80,[(-1.62,1.84),(-.075,1.84),(.05,3.57),(-1.79,3.57)],window)
 box(0,3.57,-.87,2,.185,2.03,black)
-box(0,3.72,-.87,2.04,.125,2.06,gold)
+box(0,3.706,-.87,2.04,.115,2.06,gold)
+box(0,3.768,-.87,1.88,.048,1.91,ochre)
+box(0,1.943,-.85,1.87,.132,1.69,coal)
 for s,k in sides:
-    for low,high in [(-1.63,-1.81),(-.08,.065),(-1.22,-1.22)]:
-        rail(s*.89,[(low,1.78),(high,3.62)],.066,coal)
+    # ROPS pillars and sealed side door. Mounts at both ends of each handle.
+    for low,high in [(-1.63,-1.81),(-.08,.065),(-1.25,-1.25)]:
+        plate(s*.897,.121,[(low-.058,1.78),(low+.058,1.78),(high+.058,3.62),(high-.058,3.62)],coal)
     for z in (.15,-1.91):
         box(s*.72,3.61,z,.365,.19,.115,coal)
         box(s*.72,3.61,z+.062*(1 if z>0 else -1),.27,.112,.024,light)
-    box(s*.92,2.37,-.85,.05,.055,1.65,coal)
-    box(s*.93,2.14,-1.09,.045,.185,.05,black)
-    rail(s*1.02,[(-.22,1.52),(-.22,2.7),(-.13,2.81)],.028,gold)
+    for h in (2.38,3.34):
+        box(s*.957,h,-1.238,.044,.121,.08,steel2)
+        hub(s*.984,h,-1.238,.026,.029,wear,8)
+    box(s*.917,2.287,-.85,.055,.068,1.65,coal)
+    box(s*.912,2.123,-.666,.052,.293,1.093,ochre)
+    box(s*.946,2.123,-.666,.019,.249,1.034,gold)
+    box(s*.968,2.149,-1.034,.035,.073,.191,black)
+    for h in (2.416,3.246):
+        box(s*.963,h,-.073,.051,.122,.063,steel2)
+    for z in (-1.331,-.119):
+        rail(s*1.159,[(z,1.226),(z,2.59),(z+.055,2.697)],.03,gold)
+        tube((s*1.159,2.697,z+.055),(s*.913,2.697,z+.055),.031,coal)
     tube((s*.9,3.4,0),(s*1.34,3.4,.16),.027,coal)
     box(s*1.34,3.25,.16,.19,.38,.068,black)
     box(s*1.34,3.25,.12,.157,.341,.021,rim)
-for z in (-1.76,.016):
-    box(0,3.0,z,1.78,.054,.052,coal)
+    box(s*.866,1.695,-1.747,.112,.147,.12,red)
+# Wiper rests below the driver's eye line.
+tube((.63,2.616,.006),(-.12,2.946,.036),.018,black)
+tube((-.58,2.845,.03),(.3,3.024,.046),.022,coal)
+tube((.63,2.616,-.06),(.63,2.616,.02),.046,coal)
 tube((.52,3.76,-1.42),(.52,3.84,-1.42),.115,black)
 tube((.52,3.84,-1.42),(.52,3.99,-1.42),.089,orange)
 
 # A high portal straddles the discharge pan. Both cylinder bases and
 # the fixed chain drive are on the carrier, clear of the moving teeth.
-box(0,2.74,-2.45,2.56,.34,1.66,coal)
-box(0,2.94,-2.45,2.50,.082,1.62,steel2)
+# Portal cross members leave the cab glass and sliding paddle unobstructed.
+for z in (-1.98,-3.134):
+    box(0,2.719,z,2.49,.293,.224,coal)
 for s,k in sides:
     x=s*1.19
-    plate(x,.22,[(-3.70,1.54),(-3.18,1.56),(-1.72,1.96),(-1.72,2.24),(-3.71,1.98)],gold)
+    box(x,2.736,-2.55,.207,.318,1.47,steel2)
+    plate(x,.22,[(-3.70,1.54),(-3.30,1.62),(-2.943,2.58),(-3.12,2.845),(-3.7,2.643)],gold)
     plate(x,.21,[(-3.67,1.61),(-3.35,1.61),(-3.23,3.45),(-3.49,3.60)],ochre)
-    rail(x,[(-1.88,2.30),(-3.34,3.42)],.078,steel2)
-    rail(x,[(-1.86,2.67),(-3.33,3.41)],.055,coal)
+    plate(x,.22,[(-2.067,2.555),(-1.85,1.18),(-1.586,1.18),(-1.70,2.811),(-2.067,2.86)],ochre)
+    rail(x,[(-1.867,2.714),(-3.34,3.42)],.078,steel2)
+    rail(x,[(-1.89,2.907),(-3.33,3.41)],.036,coal)
     for j in range(4):
-        hub(x+s*.11,1.89+j*.045,-3.14+j*.33,.046,.028,steel2,8)
+        hub(x+s*.11,2.731,-3.14+j*.372,.046,.028,wear,8)
     hub(x,1.68,-3.55,.31,.357,coal)
     hub(x+s*.205,1.68,-3.55,.23,.127,steel)
     hub(x+s*.287,1.68,-3.55,.14,.071,gold)
     for j in range(8):
         hub(x+s*.278,1.68+.18*sin(j*tau/8),-3.55+.18*cos(j*tau/8),.023,.048,black,6)
     box(s*1.316,2.42,-3.49,.045,.11,.27,red)
-    rail(x,[(-1.75,1.18),(-1.75,2.73),(-2.16,2.73)],.085,steel2)
-box(.825,.715,-2.55,3.97,.11,1.02,steel)
-box(.825,1.06,-2.065,3.97,.58,.07,ochre)
-box(-1.16,1.05,-2.55,.07,.56,.96,ochre)
-box(.825,.70,-3.055,3.98,.15,.055,gold)
-box(.825,1.875,-2.43,4.22,.081,.116,rim)
-for x in (-1.24,2.90):
-    rail(x,[(-2.05,1.32),(-2.05,1.88),(-2.43,1.88)],.067,coal)
+
+# Pan dimensions and the cross slide use the collision model as the datum.
+# The outside of the rear idler now passes under the trough.
+floor,wall,end=vehicle['body'][0]['shape'][-3:]
+for shape,color in [(floor,steel2),(wall,gold),(end,ochre)]:
+    box(*shape['at'],*(2*d for d in shape['box']),color)
+px,py,pz=floor['at']
+hx,hy,hz=floor['box']
+edge=pz-hz
+for z in (edge,pz+hz):
+    box(px,py,z,2*hx,.149,.065,ochre)
+for x in (-.79,.79):
+    box(x,1.20,-1.951,.19,.182,.23,coal)
+    plate(x,.16,[(-2.816,1.07),(-2.13,.928),(-1.86,.927),(-1.86,1.145),(-2.816,1.122)],steel2)
 for j in range(6):
-    box(1.48+j*.22,.70,-3.087,.097,.142,.018,black,.31)
+    box(1.48+j*.22,py,edge-.037,.097,.142,.018,black,.31)
+for j in range(5):
+    # Painted stripes run in the plane of the wall, clear of the paddle.
+    x=1.73+j*.22
+    outline=[(x-.109,1.28),(x-.025,1.28),(x+.109,1.648),(x+.025,1.648)]
+    prism(*[[V((u,v,z)) for u,v in outline] for z in (-2.103,-2.098)],coal)
+_,gy,gz=frames['shuttle']
+box(.825,gy,gz,4.49,.094,.13,steel)
+for x in (-1.291,3.004):
+    box(x,gy,gz,.156,.207,.173,coal)
+    box(x,gy,-2.254,.128,.14,.475,coal)
+    box(x,1.722,-2.06,.144,1.153,.14,steel2)
+    box(x,1.149,-2.313,.148,.161,.677,steel2)
+    box(x-.13 if x>0 else x+.075,1.131,-2.297,.291,.141,.612,steel2)
+    box(x,1.47,-2.06,.261,.516,.107,steel2)
+    hub(x,gy,gz,.07,.173,ochre,10)
+# Left outfeed, under-bracing and a wear edge at the mouth.
+box(2.79,py,pz,.117,.134,1.03,wear)
+for z in (-2.22,-2.785):
+    box(2.214,py-.078,z,1.161,.125,.127,coal)
+    box(1.715,py-.05,z,.33,.085,.12,steel2)
 part('carrier')
 
 # Long chain bed with paired guide rails, wear strips, pins and idlers.
@@ -119,9 +183,13 @@ for s,k in sides:
     box(x,1.345,-6.03,.42,.086,4.84,steel)
     box(x,2.01,-6.03,.42,.09,4.84,coal)
     box(s*.85,1.68,-6.05,.049,.55,4.41,ochre)
-    box(s*.883,1.68,-7.22,.026,.23,1.50,coal)
-    logo(s,-7.22,1.68,.901,1.26,.104,'T320   /   CHANNEL')
+    box(s*.883,1.68,-7.341,.026,.23,1.32,coal)
+    logo(s,-7.341,1.68,.901,1.17,.104,'T320   /   CHANNEL')
     hub(s*1.012,1.72,-5.55,.18,.395,steel2)
+    for at in (-6.48,-5.99):
+        hub(s*.992,1.71,at,.125,.326,steel2)
+    hub(s*1.14,1.71,-5.99,.098,.117,ochre)
+    hub(s*1.205,1.71,-5.99,.046,.028,wear,8)
     for z in (-8.55,-3.55):
         hub(x,1.68,z,.42,.44,black,24)
         hub(s*.883,1.68,z,.342,.060,steel2)
@@ -132,6 +200,10 @@ for s,k in sides:
             hub(s*.925,1.68+.278*sin(a),z+.278*cos(a),.029,.05,black,8)
     # Fixed side chains outline the full return, including the nose.
     # Transverse rakes pass inside the large outside picks.
+    # Continuous inner race for guide rollers under the moving flights.
+    box(x,1.68,-6.05,.17,.927,5,track)
+    for z in (-8.55,-3.55):
+        hub(x,1.68,z,.464,.168,track,32)
     for d in (-1,1):
         points=[(-8.55+(j+.5)*5/23,1.68+d*.406,0 if d==1 else tau/2) for j in range(23)]
         for j in range(7):
@@ -154,27 +226,55 @@ for s,k in sides:
     for j in range(11):
         hub(s*.896,1.46,-3.98-j*.412,.034,.055,steel2,6)
     # Pinned trailing arch carries the clean-out shoe clear of the cutter.
-    x=s*1.116
+    x=s*1.14
     plate(x,.094,[(-6.58,1.59),(-6.29,1.59),(-6.80,2.78),(-7.07,2.78)],gold)
     hub(x,1.71,-6.48,.142,.15,steel2)
     hub(x+s*.09,1.71,-6.48,.076,.048,wear,10)
-    rail(x,[(-6.86,2.73),(-5.99,1.72)],.047,steel2)
+    rail(x,[(-6.86,2.73),(-5.99,1.71)],.047,steel2)
 tube((-1.16,2.73,-6.91),(1.16,2.73,-6.91),.097,ochre)
 # Rigid, arched crumber. It follows boom pitch and spans the back of the trench.
 arch=[(-6.91,2.73),(-7.47,3.31),(-7.94,3.67),(-8.36,3.81),(-8.74,3.82),
       (-9.10,3.73),(-9.39,3.54),(-9.63,3.24),(-9.79,2.91),(-9.88,2.62)]
-for (z,y),(v,h) in zip(arch,arch[1:]):
-    plate(0,.25,[(z-.055,y+.084),(z+.055,y-.084),(v+.055,h-.084),(v-.055,h+.084)],ochre)
-    plate(0,.18,[(z+.055,y-.084),(z+.088,y-.137),(v+.088,h-.137),(v+.055,h-.084)],steel2)
+def arch_edge(i,offset):
+    p=V(arch[i])
+    tangent=(V(arch[min(i+1,len(arch)-1)])-V(arch[max(i-1,0)])).normalized()
+    return tuple(p+offset*V((tangent.y,-tangent.x)))
+
+for i in range(len(arch)-1):
+    for low,high,width,color in [(-.076,.076,.231,gold),(-.11,-.076,.275,steel2),(.076,.093,.252,ochre)]:
+        plate(0,width,[arch_edge(i,low),arch_edge(i+1,low),
+                       arch_edge(i+1,high),arch_edge(i,high)],color)
+hub(0,2.73,-6.91,.162,.49,steel2)
 for s,k in sides:
-    rail(s*.16,[(-6.91,2.73),(-7.76,3.08),(-8.30,3.78)],.05,coal)
-    rail(s*.16,[(-6.92,2.78),(-7.58,3.07)],.071,gold)
-    rail(s*.16,[(-7.58,3.07),(-8.3,3.78)],.039,white)
-    plate(s*.41,.065,[(-9.99,2.36),(-9.63,2.53),(-9.74,2.87)],gold)
-tube((-.88,2.62,-9.89),(.88,2.62,-9.89),.078,steel2)
-box(0,2.535,-9.88,1.82,.385,.086,steel2,-.24)
-box(0,2.35,-9.835,1.86,.065,.115,wear,-.24)
-box(0,1.425,-8.635,2,.11,.37,wear)
+    x=s*.179
+    # Stiffener ends share actual pin bosses on the curved beam.
+    hub(x,2.73,-6.91,.109,.171,ochre)
+    hub(x,3.67,-7.94,.104,.172,steel2)
+    hub(s*.272,3.67,-7.94,.054,.038,wear,8)
+    rail(x,[(-6.91,2.73),(-7.675,3.098),(-7.94,3.67)],.045,coal)
+    rail(x,[(-6.91,2.73),(-7.675,3.098)],.075,ochre)
+    hub(x,3.098,-7.675,.086,.15,steel2)
+    hub(s*.259,3.098,-7.675,.042,.025,wear)
+# Backing ribs sit on the back of the trailing shoe. Follow its actual pitch.
+shoe=vehicle['body'][1]['shape'][-1]
+_,sy,sz=shoe['at']
+tilt=shoe['rot_deg'][0]*tau/360
+def shoe_point(h,d):
+    return sz+h*sin(tilt)+d*cos(tilt),sy+h*cos(tilt)-d*sin(tilt)
+box(*shoe['at'],*(2*v for v in shoe['box']),steel2,tilt)
+z,y=shoe_point(-.163,.012)
+box(0,y,z,1.86,.064,.121,wear,tilt)
+z,y=shoe_point(.097,.094)
+hub(0,y,z,.078,1.61,steel)
+for x in (-.697,-.29,.29,.697):
+    plate(x,.054,[shoe_point(-.107,.036),shoe_point(.144,.036),shoe_point(.108,.154)],ochre)
+for x in (-.74,-.37,0,.37,.74):
+    z,y=shoe_point(-.163,-.052)
+    tube((x,y,z),(x,y,z-.021),.024,black,6)
+box(0,1.425,-8.635,2,.11,.37,steel2)
+box(0,1.403,-8.797,2,.071,.046,wear)
+for x in (-.923,.923):
+    hub(x,1.427,-8.772,.032,.178,black,8)
 for j in range(20):
     box(0,1.98,-3.79-j*.237,1.38,.092,.105,steel2)
 part('bar',frames['bar'])
@@ -187,18 +287,32 @@ for i in range(1,5):
     part(runner,frames[runner])
     _,h,z=frames[flight]
     box(0,h,z,1.97,.135,.105,track)
+    for sign in (-1,1):
+        hub(sign*.66,h,z,.130,.113,steel,16)
+        hub(sign*.66,h,z,.067,.16,black,10)
     for j in range(12):
         x=(j-5.5)*.162
-        box(x,h,z,.103,.175,.126,steel2)
+        box(x,h,z,.103,.175,.114,steel2)
         for sign in (-1,1):
-            box(x,h+sign*.101,z,.078,.046,.109,wear,sign*.36)
+            box(x,h+sign*.099,z,.078,.034,.057,wear,sign*.15)
     part(flight,frames[flight])
-box(-1.05,1.875,-2.43,.17,.18,.48,coal)
+# Nested sleeves retract with the paddle under the portal cross members.
+sx,sy,sz=frames['shuttle']
+# Split the block around the square rail to leave a through bore.
+for sign in (-1,1):
+    box(sx,sy,sz+sign*.157,.17,.18,.166,coal)
+    box(sx,sy+sign*.072,sz,.17,.036,.148,steel2)
+for z in (sz-.192,sz+.192):
+    tube((sx,sy+.14,z),(sx,sy-.276,z),.055,steel2)
+    tube((sx,sy-.276,z),(sx,sy-.246,z),.064,ochre)
 part('shuttle',frames['shuttle'])
-box(-1.05,1.015,-2.43,.094,.44,.63,gold)
-for z in (-2.64,-2.22):
-    tube((-1.05,1.13,z),(-1.05,1.865,z),.038,steel)
+x,h,z=frames['sweep']
+box(x,h,z,.094,.44,.63,gold)
+box(x+.042,h-.181,z,.032,.059,.616,wear)
+for j in (z-.192,z+.192):
+    tube((x,h+.164,j),(x,h+.61,j),.033,wear)
 part('sweep',frames['sweep'])
+
 def cylinder(key,frame,rod,a,b,length,shaft,r,overhang=0):
     a,b=V(a),V(b)
     for parent,p,q,name in [(frame,a,b,'case'),(rod,b,a,'rod')]:
@@ -260,6 +374,14 @@ for s,label in ((1,'l'),(-1,'r')):
                 hub(s*1.783,y+.19*cos(k*tau/10),z+.19*sin(k*tau/10),.022,.03,wear,6)
         part(name,(s*1.46,y,z))
         rig.append(f'[[wheel]]\nnode = "{name}"\nside = {s}\nradius_m = {r}\n')
+
+# Fill light on the rear tool and the outfeed.
+bpy.ops.object.light_add(type='AREA',location=(4.6,8.75,6.7))
+lamp=bpy.context.object
+lamp.data.energy=940
+lamp.data.shape='DISK'
+lamp.data.size=5
+lamp.rotation_euler=(V((0,6.8,1.68))-lamp.location).to_track_quat('-Z','Y').to_euler()
 
 finish(rig,'t320_rig.toml','t320.mesh','T320.jpg','sc_t320.jpg',
        (17.65,13.0,8.63),(0,3.84,1.86))
