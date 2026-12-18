@@ -33,17 +33,23 @@ shape = [
 [[body]]
 name = "bar"
 part = "bar"
-origin = [0,1.37,-8.82]
+origin = [0,1.27,-8.685]
 mass = 4750
 center_of_mass = [0,1.68,-5.82]
 inertia_box = [0.96,0.46,2.92]
-cut = { sharpness = 0.017, face = { width = 2.00, height = 0.31, thickness = 0.065, at = [0,1.37,-8.82] } }
+cut = { sharpness = 0.017, face = { width = 2.00, height = 0.31, thickness = 0.065, at = [0,1.27,-8.685] } }
 grains = true
 shape = [
  { box = [0.20,0.32,2.56], at = [0,1.68,-6.05] },
- { box = [1.00,0.055,0.185], at = [0,1.425,-8.635] },
+ { box = [1.00,0.105,0.1175], at = [0,1.375,-8.5675] },
  { box = [0.88,0.043,2.42], at = [0,1.345,-6.03] },
- { box = [0.88,0.045,2.42], at = [0,2.01,-6.03] },
+ # Continuous carrying deck. The upper flights scrape toward the cross trough.
+ { box = [0.98,0.055,2.50], at = [0,2.075,-6.05] },
+ # Keep loose spoil inside the rising turn. Leave the lower intake open.
+ { box = [0.98,0.16,0.024], at = [0,1.87233,-9.32139], rot_deg = [14,0,0], ground = false },
+ { box = [0.98,0.16,0.024], at = [0,2.14729,-9.19317], rot_deg = [36,0,0], ground = false },
+ { box = [0.98,0.16,0.024], at = [0,2.35420,-8.97129], rot_deg = [58,0,0], ground = false },
+ { box = [0.98,0.16,0.024], at = [0,2.46292,-8.68805], rot_deg = [80,0,0], ground = false },
  # Trailing shoe. The arch is carried rigidly by the bar.
  { box = [0.92,0.18,0.044], at = [0,2.535,-9.88], rot_deg = [-13.75,0,0] }
 ]
@@ -279,7 +285,7 @@ start_s = 2.0
 [[control]]
 name = "travel"
 kind = "axis"
-label = "Travel"
+label = "Travel (hood forward, boom behind)"
 ends = ["reverse","forward"]
 key = "Up / Down"
 pad = "-LS y"
@@ -310,7 +316,6 @@ name = "dig"
 kind = "toggle"
 label = "Dig without grade sticks / stow"
 key = "M"
-pad = "LB + X"
 
 [[control]]
 name = "lift"
@@ -518,7 +523,7 @@ file = "t320.mesh"
 rig = "t320_rig.toml"
 frames = [
  { body = "carrier", at = [0, 0, 0] },
- { body = "bar", at = [0, 1.37, -8.82] },
+ { body = "bar", at = [0, 1.27, -8.685] },
  { body = "runner1", at = [-0.41, 1.68, -7.74] },
  { body = "flight1", at = [0, 1.085, -7.74] },
  { body = "runner2", at = [-0.28, 1.68, -4.36] },

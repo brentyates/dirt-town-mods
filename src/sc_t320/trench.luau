@@ -1,5 +1,6 @@
 -- T320. Distances are metres along the bar in its neutral pose.
 local R = .595
+local chainSpeed = 2.20 -- leave correction headroom below the 2.45 m/s valve limit
 local turn = math.pi * R
 local circuit = 10 + 2*turn
 local flights = {}
@@ -36,10 +37,12 @@ local function unit(v)
 end
 
 -- (Up, forward, half height, half length, pitch) from the pivot.
--- Keep all five centre planes, including the shoe on a steep plunge.
+-- Include the pickup hood and the shoe on a steep plunge.
 local sections={
-    {0,-2.5,.32,2.56,0}, {-.255,-5.085,.055,.185,0},
-    {-.335,-2.48,.043,2.42,0}, {.33,-2.48,.045,2.42,0},
+    {0,-2.5,.32,2.56,0}, {-.305,-5.0175,.105,.1175,0},
+    {-.335,-2.48,.043,2.42,0}, {.395,-2.5,.055,2.5,0},
+    {.19233,-5.77139,.16,.024,math.rad(14)}, {.46729,-5.64317,.16,.024,math.rad(36)},
+    {.67420,-5.42129,.16,.024,math.rad(58)}, {.78292,-5.13805,.16,.024,math.rad(80)},
     {.855,-6.33,.18,.044,math.rad(-13.75)}
 }
 for _,s in ipairs(sections) do s.c,s.s=math.cos(s[5]),math.sin(s[5]) end
@@ -145,24 +148,31 @@ local function stopTools()
     elapsed,bog,jam,stuck,trace=0,0,0,0,0
 end
 
-local function measure()
+local function measure(dt)
     local lag=0
+    local upper
     for _,f in ipairs(flights) do
         local x,y=machine.joint(f.feed),machine.joint(f.rise)
         if not valid(x) or not valid(y) then return nil end
+        local last=f.x
         f.x,f.y=f.u+x,f.h+y
+        if last and elapsed>0 and f.y>0 and f.x>.3 and f.x<4.7 then
+            upper=(f.x-last)/dt
+        end
         if not phase then phase=locate(f.x,f.y)-f.start end
         local u,h=path(phase+f.start)
         lag=math.max(lag,math.sqrt((u-f.x)^2+(h-f.y)^2))
     end
-    return lag
+    return lag,upper
 end
 
 -- All flights wait for the slowest one. Don't drive the other three
 -- through a stalled tooth or advance a virtual chain through the soil.
 local function drive(dt,lag)
     local response=math.max(dt,.045)
-    phase=(phase+1.95*dt*clamp((.20-lag)/.10,0,1))%circuit
+    -- Decreasing phase digs aft underneath, lifts at the buried tip
+    -- and pushes loose spoil forward over the deck toward the tray.
+    phase=(phase-chainSpeed*dt*clamp((.20-lag)/.10,0,1))%circuit
     for _,f in ipairs(flights) do
         local u,h=path(phase+f.start)
         f.along:ask(clamp((u-f.x)/(2.45*response),-1,1),1)
@@ -203,6 +213,26 @@ local function compensate(dt,pitch,height,reach)
 end
 
 local lastSweep,previous
+local travelTrace,lastDirection,peakCut=0,0,0
+-- Observe travel while stowed too. The signed pedal, belts and ground
+-- speed distinguish a reverse request from downhill drift under power.
+local function reportDrive(dt,pedal,v,mode)
+    local direction=pedal>.1 and 1 or pedal<-.1 and -1 or 0
+    if mode then
+        local force=machine.cut_force()
+        if valid(force) then peakCut=math.max(peakCut,abs(force)) end
+    end
+    travelTrace=travelTrace-dt
+    if travelTrace<=0 or direction~=lastDirection then
+        travelTrace,lastDirection=1,direction
+        if mode or direction~=0 or abs(v)>.02 then
+            local left,right=machine.track_speed()
+            print(string.format("T320 travel=%s pedal=%.2f speed=%.3f tracks=%.3f,%.3f brake=%s load=%.2f peakCut=%.0f",
+                mode or "manual",pedal,v,left,right,tostring(machine.braking()),machine.drive_load(),peakCut))
+        end
+        peakCut=0
+    end
+end
 local function notice()
     machine.toast(string.format("T320   Free cut %.2f m below track centre",depth))
 end
@@ -221,11 +251,11 @@ end
 function step(dt)
     local angle,bank=machine.joint("boom.lift"),machine.joint("boom.bank")
     local manual,tilt=machine.lever("lift"),machine.lever("bank")
-    local v=machine.forward_speed()
+    local v,pedal=machine.forward_speed(),machine.lever("travel")
     local graded=hold:engaged()
     local free=machine.lever("dig")>.5
     if not (machine.occupied() and machine.running() and valid(dt) and dt>0 and dt<=.12
-        and valid(angle) and valid(bank) and valid(manual) and valid(tilt) and valid(v)) then
+        and valid(angle) and valid(bank) and valid(manual) and valid(tilt) and valid(v) and valid(pedal)) then
         release()
         stowing,phase,sweep=false,nil,nil
         reset()
@@ -233,6 +263,7 @@ function step(dt)
         bankRam:ask(0,1)
         return
     end
+    pcall(reportDrive,dt,pedal,v,graded and "grade" or free and "depth" or nil)
     if abs(manual)>.06 or abs(tilt)>.06 then
         release()
         reset()
@@ -252,7 +283,7 @@ function step(dt)
         end
     end
     local mode=graded and "grade" or free and "depth" or nil
-    local x,y,lag,err,lean,floor,pitch,height,reach
+    local x,y,lag,upper,err,lean,floor,pitch,height,reach
     if mode then
         if previousMode~=mode then
             baseline,fall,limited=nil,nil,false
@@ -260,14 +291,17 @@ function step(dt)
             lastPitch,lastHeight,assist=nil,nil,0
         end
         x,y=machine.joint("cast"),machine.joint("clear")
-        lag=measure()
-        local unsafe=machine.lever("travel")<-.1 or v<-.12 or v>.65
+        lag,upper=measure(dt)
+        local unsafe=pedal<-.1 or v<-.12 or v>.65
         local ok
         ok,err,lean,floor,pitch,height,reach=pcall(survey,graded)
         if unsafe or not lag or not valid(x) or not valid(y) or not ok
             or not valid(err) or not valid(lean) then
             release()
-            machine.toast(unsafe and "T320   Stowing, use 1 or 2 forward" or "T320   Lost grade or tool feedback, stowing")
+            if pedal<-.1 then machine.toast("T320   Reverse selected, stowing")
+            elseif v<-.12 then machine.toast("T320   Rolling backward, stowing")
+            elseif v>.65 then machine.toast("T320   Stowing, use 1 or 2 forward")
+            else machine.toast("T320   Lost grade or tool feedback, stowing") end
             mode,stowing=nil,true
         end
     end
@@ -277,9 +311,10 @@ function step(dt)
             else notice() end
         end
         elapsed=elapsed+dt
-        local pushing=machine.lever("travel")>.65 and v<.055 and not machine.braking()
+        local pushing=pedal>.65 and v<.055 and not machine.braking()
         local load=machine.drive_load()
-        bog=pushing and valid(load) and load>.80 and bog+dt or 0
+        -- Rollback can unload the transmission even with forward held.
+        bog=pushing and (v<-.025 or (valid(load) and load>.80)) and bog+dt or 0
         jam=lag>=.18 and jam+dt or 0
         if jam>2 or stuck>2 then
             release()
@@ -320,7 +355,8 @@ function step(dt)
     trace=trace-dt
     if trace<=0 then
         trace=2
-        print(string.format("T320 mode=%s floor=%.3f err=%.3f pitch=%.2f bank=%.2f cross=%.3f limit=%s boom=%.2f speed=%.2f phase=%.2f lag=%.3f sweep=%s x=%.2f y=%.2f bog=%.2f lift=%.2f",
-            mode,floor,err,math.deg(math.asin(clamp(pitch,-1,1))),bank,2*lean,tostring(limited),angle,v,phase,lag,sweep,x,y,bog,demand))
+        print(string.format("T320 mode=%s floor=%.3f err=%.3f pitch=%.2f bank=%.2f cross=%.3f limit=%s boom=%.2f speed=%.2f phase=%.2f lag=%.3f upper=%s sweep=%s x=%.2f y=%.2f bog=%.2f lift=%.2f",
+            mode,floor,err,math.deg(math.asin(clamp(pitch,-1,1))),bank,2*lean,tostring(limited),angle,v,phase,lag,
+            upper and string.format("%.2f",upper) or "?",sweep,x,y,bog,demand))
     end
 end

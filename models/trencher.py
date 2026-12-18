@@ -176,7 +176,15 @@ part('carrier')
 
 # Long chain bed with paired guide rails, wear strips, pins and idlers.
 box(0,1.68,-6.05,.4,.64,5.12,steel2)
-# Recessed web with open chain windows and twin replaceable wear rails.
+# The steel deck and nose hood follow the actual grain surfaces.
+shapes=vehicle['body'][1]['shape']
+for section in shapes[3:-1]:
+    angle=section.get('rot_deg',[0])[0]*tau/360
+    box(*section['at'],*(2*v for v in section['box']),steel2,angle)
+for x in (-.32,.32):
+    box(x,2.133,-6.05,.086,.006,4.99,steel)
+    # Tie the pickup hood into the back of the clean-out shoe.
+    rail(x,[(-9.17,2.14),(-9.86,2.48)],.047,ochre)
 for s,k in sides:
     x=s*.66
     box(x,1.68,-6.05,.35,.68,4.87,gold)
@@ -218,7 +226,7 @@ for s,k in sides:
             box(s*.952,y,z,.114,.10,.185,track,a)
             hub(s*1.017,y,z,.039,.042,wear,8)
             # Staggered pointed tungsten inserts on angled holders.
-            t=a-.47
+            t=a+.47
             ox=s*1.032
             base=(ox,y+.033*cos(a),z+.033*sin(a))
             root=V(base)
@@ -275,10 +283,10 @@ for x in (-.697,-.29,.29,.697):
 for x in (-.74,-.37,0,.37,.74):
     z,y=shoe_point(-.163,-.052)
     tube((x,y,z),(x,y,z-.021),.024,black,6)
-box(0,1.425,-8.635,2,.11,.37,steel2)
-box(0,1.403,-8.797,2,.071,.046,wear)
+box(*shapes[1]['at'],*(2*v for v in shapes[1]['box']),steel2)
+box(0,1.303,-8.662,2,.066,.047,wear)
 for x in (-.923,.923):
-    hub(x,1.427,-8.772,.032,.178,black,8)
+    hub(x,1.411,-8.635,.032,.178,black,8)
 for j in range(20):
     box(0,1.98,-3.79-j*.237,1.38,.092,.105,steel2)
 part('bar',frames['bar'])

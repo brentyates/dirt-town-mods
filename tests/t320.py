@@ -1,5 +1,6 @@
 """Static T320 assembly checks on the packaged item and mesh, in metres."""
-from math import radians, sin, cos, dist, hypot, pi, asin, atan
+from math import radians, sin, cos, dist, hypot, pi, asin, atan, sqrt
+import re
 from pathlib import Path
 from struct import unpack_from
 import sys
@@ -51,6 +52,9 @@ control={c['name']:c for c in item['control']}
 assert control['speed']==dict(name='speed',kind='select',positions=[.05,.14,1.],start=1)
 assert drive['range']=={'share':'speed.value'} and drive['top_speed']==2.5
 assert control['dig']['key']=='M' and control['dig']['kind']=='toggle'
+assert control['travel']['key']=='Up / Down' and control['travel']['ends']==['reverse','forward']
+assert item['filter'][0]['throttle']=='travel.value'
+assert (drive['left'],drive['right'])==('mixer.left','mixer.right')
 assert control['bank']['key']=='A / D'
 assert not {c.get('key') for c in item['control']} & {'/',',','.'}
 hold,=item['grade_hold']
@@ -140,6 +144,16 @@ for k in range(51):
         path.append(dict(at=[0,y,-8.55+k*.1],box=path[0]['box']))
 lip=min(gap(b,a) for b in bar['shape'] for a in path)
 assert lip>.012,lip
+deck=bar['shape'][3]
+upper=bodies['flight3']['shape'][0]
+deck_y=deck['at'][1]+deck['box'][1]
+assert .02<upper['at'][1]-upper['box'][1]-deck_y<.03
+assert deck['box'][0]>=upper['box'][0]-.01 and bar['grains']
+assert deck['at'][2]-deck['box'][2]<=-8.55 and deck['at'][2]+deck['box'][2]>=pz
+assert floor['grains'] and bodies['sweep']['grains']
+script=(folder/'trench.luau').read_text()
+speed=float(re.search(r'local chainSpeed = ([0-9.]+)',script)[1])
+assert speed<min(rams[f'feed{i}_ram']['rate'] for i in range(1,5))
 clearance=100
 poses=0
 # Rolling around Z preserves Z separation. Include the full drive arc
@@ -168,4 +182,13 @@ for i in range(1,13):
     tilt=t+radians(shoe['rot_deg'][0])
     shoe_y=rotate(shoe['at'],t)[1]-shoe['box'][1]*abs(cos(tilt))-shoe['box'][2]*abs(sin(tilt))
     assert shoe_y>lowest,(depth,shoe_y)
+    # Ideal ballistic reach only. A point leaves the front of a rake on
+    # the deck tangent, with no slip, drag, other grains or impacts.
+    if depth<=2:
+        _,y,z=rotate([0,deck_y,pz+upper['box'][2]],t)
+        vy=-speed*sin(t)
+        drop=y-floor['at'][1]-floor['box'][1]
+        time=(vy+sqrt(vy**2+2*9.81*drop))/9.81
+        landing=z+speed*cos(t)*time
+        assert abs(landing-paddle['at'][2])<paddle['box'][2],(depth,landing)
 print('T320 nominal depths and',poses,'boom poses passed, clearances in mm',round(lip*1000),round(clearance*1000))

@@ -1,14 +1,17 @@
 -- Closed-loop tests with ideal rate-limited hydraulics. No simulated soil.
 local script=arg[1]
 local write=print
-print=function() end
+local telemetry
+print=function(msg)
+    if msg:find("T320 travel=") then telemetry=msg end
+end
 math.clamp=function(x,a,b) return math.max(a,math.min(b,x)) end
 local rates={boom=8,bank=6,cast=2.25,clear=1.65}
 for i=1,4 do rates["feed"..i]=2.45 rates["rise"..i]=2.45 end
 for _,hz in ipairs({30,60,120}) do
     local dt=1/hz
     local j,ask,key,freeze={},{},{dig=1,lift=0,bank=0,travel=0},{}
-    local seated,running,speed,load=true,true,0,0
+    local seated,running,speed,load,brake=true,true,0,0,false
     for k in pairs(rates) do j[k]=0 end
     -- Synthetic chassis pitch and roll. Independent XYZ transforms for the
     -- gimbal, collision points and native grade feedback at the bar.
@@ -39,8 +42,11 @@ for _,hz in ipairs({30,60,120}) do
         return height+1.68*u.y-3.55*f.y+y*a.y+z*b.y,station+1.68*u.z-3.55*f.z+y*a.z+z*b.z
     end
     local corners={}
-    for _,s in ipairs({{1.68,-6.05,.32,2.56},{1.425,-8.635,.055,.185},
-        {1.345,-6.03,.043,2.42},{2.01,-6.03,.045,2.42},{2.535,-9.88,.18,.044,-13.75}}) do
+    for _,s in ipairs({{1.68,-6.05,.32,2.56},{1.375,-8.5675,.105,.1175},
+        {1.345,-6.03,.043,2.42},{2.075,-6.05,.055,2.50},
+        {1.87233,-9.32139,.16,.024,14},{2.14729,-9.19317,.16,.024,36},
+        {2.35420,-8.97129,.16,.024,58},{2.46292,-8.68805,.16,.024,80},
+        {2.535,-9.88,.18,.044,-13.75}}) do
         local t=rad(s[5] or 0)
         for _,h in ipairs({-s[3],s[3]}) do
             for _,d in ipairs({-s[4],s[4]}) do
@@ -86,12 +92,13 @@ for _,hz in ipairs({30,60,120}) do
         joint=function(k) return j[({["boom.lift"]="boom",["boom.bank"]="bank"})[k] or k] end,
         occupied=function() return seated end, running=function() return running end,
         forward_speed=function() return speed end, drive_load=function() return load end,
-        braking=function() return false end, lever=function(k)return assert(key[k]) end,
+        track_speed=function()return key.travel*.125,key.travel*.125 end,cut_force=function()return 1200 end,
+        braking=function() return brake end, lever=function(k)return assert(key[k]) end,
         release=function(k)key[k]=0 end, pressed=function(k)return key[k]==1 end,
         toast=function(msg) assert(msg:find("T320")) end
     }
     dofile(script)
-    local bottom,top,casts,prev=0,0,0,0
+    local bottom,top,casts,prev,nose,head=0,0,0,0,0,0
     local function tick()
         ask={}
         step(dt)
@@ -111,8 +118,14 @@ for _,hz in ipairs({30,60,120}) do
             local r=math.sqrt(h*h+(u-math.clamp(u,0,5))^2)
             assert(r<.61 and r>.56, r)
             if i==1 and u>2 and u<3 then
-                if h<0 then assert(ask.feed1>=0) bottom=bottom+1
-                else assert(ask.feed1<=0) top=top+1 end
+                if h<0 then assert(ask.feed1<=0) bottom=bottom+1
+                else assert(ask.feed1>=0) top=top+1 end
+            elseif u<-.52 then
+                assert(ask['rise'..i]>=0)
+                if ask['rise'..i]>.5 then nose=nose+1 end
+            elseif u>5.52 then
+                assert(ask['rise'..i]<=0)
+                if ask['rise'..i]<-.5 then head=head+1 end
             end
         end
     end
@@ -127,9 +140,9 @@ for _,hz in ipairs({30,60,120}) do
         key[k]=0
     end
     tick()
-    assert(ask.feed1>0 and ask.feed3<0 and ask.boom==0)
+    assert(ask.feed1<0 and ask.feed3>0 and ask.boom==0)
     run(16)
-    assert(bottom>hz*.75 and top>hz*.75 and casts>=3)
+    assert(bottom>hz*.75 and top>hz*.75 and casts>=3 and nose>hz and head>hz)
     assert(math.abs(depth()-1)<.01)
     adjust("lower",10)
     run(10)
@@ -139,7 +152,23 @@ for _,hz in ipairs({30,60,120}) do
     adjust("higher",12)
     run(9)
     assert(math.abs(depth()-.25)<.01)
-    key.travel,load=1,.95
+    speed=-.06
+    run(.8)
+    assert(math.abs(ask.boom)<.01)
+    key.travel,brake=1,true
+    run(.8)
+    assert(math.abs(ask.boom)<.01)
+    brake=false
+    run(.25)
+    assert(math.abs(ask.boom)<.01)
+    run(.35)
+    assert(ask.boom>0 and key.dig==1)
+    assert(telemetry:find("pedal=1.00 speed=-0.060 tracks=0.125,0.125",1,true))
+    assert(telemetry:find("peakCut=1200",1,true))
+    speed=.11
+    run(2)
+    assert(math.abs(depth()-.25)<.01)
+    speed,load=0,.95
     run(1)
     assert(ask.boom>0)
     key.travel,load=0,0
@@ -154,6 +183,7 @@ for _,hz in ipairs({30,60,120}) do
     key.travel=-1
     run(5)
     assert(key.dig==0 and math.abs(j.boom)<.11)
+    assert(telemetry:find("travel=manual pedal=-1.00",1,true))
     key.travel,key.dig=0,1
     run(4)
     key.dig=0
@@ -259,6 +289,10 @@ for _,hz in ipairs({30,60,120}) do
     assert(not enabled and ask.bank==0 and ask.feed1==0)
     roll=0
     enabled=true
+    pitch,height,gradient,offset=0,0,0,0
+    grade=-2.5
+    run(14)
+    assert(math.abs(floorError())<.02)
     grade=-9
     run(18)
     assert(j.boom<=-62.95 and j.boom>=-63)
