@@ -3,9 +3,9 @@
 local hold=machine.grade("grade")
 local hoist,roll,rack=machine.ram("hoist"),machine.ram("roll"),machine.ram("rip_pitch")
 local abs,max,min,clamp=math.abs,math.max,math.min,math.clamp
-local slow,relief,recovery,ceiling,trace=0,0,0,0,0
+local slow,relief,recovery,ceiling,peak=0,0,0,0,0
 local function resetPush()
-    slow,relief,recovery,ceiling=0,0,0,0
+    slow,relief,recovery,ceiling,peak=0,0,0,0,0
 end
 local function reset()
     forgetGrade()
@@ -28,51 +28,67 @@ local function teeth(dt)
     rack:ask(valve(command,b,-20,45,15,dt),1)
 end
 
--- Only compare speeds while driving fairly straight. Use the slower
--- belt to reject a pivot or a single free-spinning track on a shoulder.
-local function slipping(v)
+-- A slipping belt is a speed measurement, independent of cut_force.
+-- Use the slower belt to reject a pivot or a single unloaded track.
+local function observe()
+    local s={v=machine.forward_speed(),pedal=machine.lever("travel"),
+        steer=machine.lever("steering"),load=machine.drive_load(),
+        brake=machine.braking() or machine.lever("brake")>.05,preview=0}
+    local read,cut=pcall(machine.cut_force)
+    if read and type(cut)=="number" and usable(cut/1000) then s.cut=abs(cut) end
     local ok,l,r=pcall(machine.track_speed)
-    if not ok or not usable(l) or not usable(r) then return false end
-    local belt=min(l,r)
-    return belt>.32 and belt<5 and belt-v>max(.26,.36*belt)
+    if ok and usable(l) and usable(r) then s.l,s.r=l,r end
+    if not usable(s.v) or not usable(s.pedal) or not usable(s.steer)
+        or not usable(s.load) then return end
+    if s.brake then s.skip="brake"
+    elseif s.pedal<0 or s.v<-.12 then s.skip="reverse"
+    elseif abs(s.steer)>.45 then s.skip="turn"
+    elseif s.pedal<.6 then s.skip="coast" end
+    if not s.skip then
+        local belt=s.l and min(s.l,s.r)
+        s.spin=belt and belt>.32 and belt<5 and belt-s.v>max(.24,.34*belt)
+        s.stall=s.load>=.86 and s.v<.31
+    end
+    return s
 end
 
-local function push(dt,err)
-    local pedal=machine.lever("travel")
-    local v,cut,load=machine.forward_speed(),machine.cut_force(),machine.drive_load()
-    if not usable(v) or not usable(pedal) or not usable(load) or type(cut)~="number" or not usable(cut/1000) then
-        resetPush()
-        resetRoad()
-        return 0
-    end
-    if machine.braking() or machine.lever("brake")>.05 then
+local function push(dt,err,a,s)
+    if s.brake then
         brakeRoad(dt)
         resetPush()
         return 0
     end
-    local force=abs(cut)
-    local road=scanRoad(hold,dt,"blade","tractor",2.188,.16,4.02,err,v,pedal,force)
-    if pedal<.6 or v<-.12 or abs(machine.lever("steering"))>.45 then
-        resetPush()
-        return 0
-    end
+    local v,force=s.v,s.cut or 0
+    local road=scanRoad(hold,dt,"blade","tractor",2.188,.16,4.02,err,v,s.pedal,force)
     local grid=road and road.grid
-    -- Cut force covers both implements. With teeth down, require a buried
-    -- blade sample or actual blade contact before acting on that load.
-    if machine.joint("boom") < -10 and not ((grid and grid.clearance<-.02)
-            or (road and (road.left>0 or road.right>0))) then
+    s.grid=grid
+    if s.skip then resetPush() return 0 end
+
+    -- The rear teeth contribute to cut_force too. With the ripper down
+    -- require evidence at the cutting edge itself.
+    local contact=road and (road.left>0 or road.right>0)
+    local buried=grid and grid.clearance<-.02
+    if machine.joint("boom") < -10 and not (buried or contact) then
+        s.skip="ripper"
         resetPush()
         return 0
     end
-    local spin=slipping(v)
-    local loaded=force>=50000 and (load>.58 or force>=130000)
-    local losing=loaded and (spin or v<.31 or (road and road.strain and v<.85))
+    -- Flower Hill: 773 at a near stall, 1764 while progressing normally.
+    -- Use the closest corner, since a side cut can leave the centre clear.
+    -- Without a profile require stronger evidence from the implement.
+    local near=grid and grid.clearance<=.045
+    local cutting=contact or buried or (near and force>=150) or (not grid and force>=500)
+    local heavy=s.load>=.86
+    local biting=a<14 and (cutting or (near and s.spin))
+    local loaded=biting and (heavy or (s.load>.58 and (s.spin or force>=500)))
+    peak=max(v,peak-.55*dt)
+    local fading=v<.90 and peak-v>.18
+    local losing=loaded and (s.spin or v<.31 or fading)
     slow=losing and min(.5,slow+dt) or max(0,slow-2*dt)
     if losing and slow>=.16 then
-        -- Reference the current blade when the target is buried. Store a
-        -- fixed ceiling for this push so a jam cannot ratchet to full lift.
+        -- Fix the ceiling once so a long jam cannot ratchet to full lift.
         if ceiling==0 then ceiling=clamp(-err,0,.65)+.42 end
-        relief=min(ceiling,max(relief,-err)+(spin and .285 or .205)*dt)
+        relief=min(ceiling,max(relief,-err)+(s.spin and .285 or .205)*dt)
         recovery=.35
     else
         recovery=max(0,recovery-dt)
@@ -84,47 +100,35 @@ local function push(dt,err)
 
     -- A growing ridge ahead can soften an already loaded bite. The rear
     -- row limits this allowance if the previous metre is still high.
-    local anticipation=0
     if grid and grid.front and grid.rear and loaded and v>.2 and v<2.1 then
         local ridge=max(grid.left-grid.frontL,grid.right-grid.frontR,grid.gap-grid.front)
         if grid.clearance<-.04 then
-            anticipation=clamp((ridge-.05)*.25,0,.06)*clamp(1+grid.rear*4,.25,1)
+            s.preview=clamp((ridge-.05)*.25,0,.06)*clamp(1+grid.rear*4,.25,1)
         end
     end
-    trace=trace-dt
-    if trace<=0 and type(print)=="function" then
-        trace=1
-        print(string.format("D9 grid=%d v=%.2f spin=%d load=%.2f cut=%.0f relief=%.3f preview=%.3f err=%.3f",
-            grid and 9 or 0,v,spin and 1 or 0,load,force,relief,anticipation,err))
-    end
-    return max(relief,anticipation)
+    return max(relief,s.preview)
 end
 
-function step(dt)
-    if not usable(dt) or dt<=0 or dt>.12 or not machine.running() or not machine.occupied() then
-        reset()
-        return
-    end
-    teeth(dt)
-    if not hold:engaged() then reset() return end
+local function bladeStep(dt,s)
+    if not hold:engaged() then reset() return "manual" end
     local locked=hold:locked()
     if abs(machine.lever("lift"))>.06 or (locked and abs(machine.lever("bank"))>.06) then
         hold:let_go()
         reset()
-        return
+        return "override"
     end
     local a=machine.joint("lift_pin")
     local b=0
     if locked then b=machine.joint("ball.tilt") end
     local cmd,err,cross=gradeDemand(hold,locked,dt,6)
-    if not cmd then reset() return end
+    if not cmd then reset() return "sensor" end
     if not usable(a) or (locked and not usable(b)) or abs(cross)>4.5 then
         hold:let_go()
         reset()
-        return
+        return "sensor"
     end
-    pcall(fleetInput,dt)
-    local ok,ease=pcall(push,dt,err)
+    local ok,ease=false,0
+    if s then ok,ease=pcall(push,dt,err,a,s) end
     if not ok then resetPush() resetRoad() ease=0 end
     if ease>0 then cmd=clamp((err+ease)*6,-1,1) end
     if locked then
@@ -135,5 +139,45 @@ function step(dt)
         local bank=abs(cross)>.006 and clamp(-5*cross,-1,1) or 0
         roll:ask(valve(bank,b,-12.4,12.4,6,dt),1)
     end
-    hoist:ask(valve(cmd,a,-9.65,15.6,7,dt),1)
+    cmd=valve(cmd,a,-9.65,15.6,7,dt)
+    hoist:ask(cmd,1)
+    return ok and (s.skip or "auto") or "sensor",cmd,err
+end
+
+-- Keep recording even if AUTO lets go. No grade query or hydraulic demand
+-- is needed for manual diagnostics. Record a takeover immediately.
+local elapsed,lastMode,lastLoss=1,nil,0
+local function report(dt,s,mode,cmd,err)
+    elapsed=elapsed+dt
+    local loss=(s.spin and 1 or 0)+(s.stall and 2 or 0)+(relief>0 and 4 or 0)
+    if mode~="override" and elapsed<1 and (elapsed<.25 or (mode==lastMode and loss==lastLoss)) then return end
+    elapsed,lastMode,lastLoss=0,mode,loss
+    local gap=s.grid and s.grid.clearance
+    if not gap and linked then
+        local l,m,r=machine.lever("pf_map1"),machine.lever("pf_map2"),machine.lever("pf_map3")
+        if usable(l) and usable(m) and usable(r) and max(abs(l),abs(m),abs(r))<=3 then
+            gap=min(l,m,r)
+        end
+    end
+    local angle=math.acos(clamp(machine.body("tractor"):up().y,-1,1))*57.29578
+    print(string.format("D9 mode=%s grid=%d v=%.2f tracks=%s spin=%d stall=%d load=%.2f cut=%s min=%s lift=%.1f rip=%.1f lean=%.1f pedal=%.2f steer=%.2f relief=%.3f preview=%.3f err=%s cmd=%s",
+        mode,s.grid and 9 or 0,s.v,s.l and string.format("%.2f,%.2f",s.l,s.r) or "?",
+        s.spin and 1 or 0,s.stall and 1 or 0,s.load,s.cut and string.format("%.0f",s.cut) or "?",
+        gap and string.format("%.3f",gap) or "?",machine.joint("lift_pin"),machine.joint("boom"),
+        angle,s.pedal,s.steer,relief,s.preview,err and string.format("%.3f",err) or "?",
+        cmd and string.format("%.2f",cmd) or "?"))
+end
+
+function step(dt)
+    if not usable(dt) or dt<=0 or dt>.12 or not machine.running() or not machine.occupied() then
+        reset()
+        elapsed=1
+        return
+    end
+    teeth(dt)
+    pcall(fleetInput,dt)
+    local ok,s=pcall(observe)
+    if not ok then s=nil end
+    local mode,cmd,err=bladeStep(dt,s)
+    if s and type(print)=="function" then pcall(report,dt,s,mode,cmd,err) end
 end

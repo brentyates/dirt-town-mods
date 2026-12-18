@@ -32,6 +32,8 @@ for i in range(g):
     extents[node]=low,high
     drawn+=size
 assert drawn==ni
+assert sum(1 for r,g,b,a in iter_unpack('<24x4B',memoryview(mesh)[v:idx])
+           if r==210 and 169<=g<=170 and b==3 and a==255)>5000, 'fleet yellow missing'
 for x,y,z,a,b,c in iter_unpack('<6f4x',memoryview(mesh)[v:idx]):
     assert hypot(x,y,z)<20 and abs(hypot(a,b,c)-1)<.001
 assert (root/'sc_d9.jpg').read_bytes().startswith(b'\xff\xd8')
@@ -42,6 +44,27 @@ for body,frame in zip(bodies,item['model']['frames'],strict=True):
     assert dist(frame['at'],body.get('origin',[0,0,0]))<.0001
 
 assert sum(b['mass'] for b in bodies)==50684
+height=sum(b['mass']*b['center_of_mass'][1] for b in bodies)/50684
+assert 1.14<height<1.15
+belly,rear,front,left,right=bodies[0]['shape'][:5]
+floor=belly['at'][1]-belly['box'][1]
+assert isclose(floor,.459)
+for side,ramp,minimum in [(-1,rear,.80),(1,front,.87)]:
+    angle=radians(ramp['rot_deg'][0])
+    _,cy,cz=ramp['at']
+    _,dy,dz=ramp['box']
+    def bottom(z):
+        return cy-dy*cos(angle)-z*sin(angle),cz-dy*sin(angle)+z*cos(angle)
+    inner,seam=bottom(-side*dz)
+    outer,end=bottom(side*dz)
+    assert abs(inner-floor)<.001 and abs(seam-belly['at'][2]-side*belly['box'][2])<.001
+    assert outer>minimum and (end-seam)*side>.55
+track,=item['track_pair']
+for truck in (left,right):
+    assert abs(truck['at'][0])==track['x'] and truck['box'][0]<track['width']/2
+    assert isclose(truck['at'][1]-truck['box'][1],.260)
+assert track['radius']==track['axle_y'] and track['width']==.610
+print('D9 neutral mass centre height and belly clearance (m)',round(height,4),floor)
 assert item['engine'][0]['power']==328000
 assert sum(radians(r['rate_deg'])*r['relief'] for r in item['ram'])<328000
 assert [b['name'] for b in bodies]==['tractor','push','blade','links','ripper']
@@ -111,6 +134,7 @@ for s in (-1,1):
         assert parts[row['node']][0]==-1 and abs(parts[row['node']][1][0]-s*1.125)<1e-6
 assert len({r['node'] for r in rig['track']+rig['wheel']})==108
 drive,=item['hydrostatic_drive']
+assert drive['rimpull']==540000
 assert drive['range']['share']=='speed.value'
 selector,=(c for c in item['control'] if c['kind']=='select')
 assert [round(drive['top_speed']*3.6*f,1) for f in selector['positions']]==[3.8,6.6,11.6]
