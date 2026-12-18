@@ -29,12 +29,20 @@ for i in range(groups):
 bodies={b['name']:b for b in item['body']}
 carrier,bar=item['body'][:2]
 boom=item['joint'][0]
-assert boom['axis']==[1,0,0] and boom['child']=='bar'
-assert len(item['joint'])==len(item['ram'])==len(bodies)-1==11
+assert boom['kind']=='gimbal' and boom['parent']=='carrier' and boom['child']=='bar'
+roll,lift=boom['axes']
+assert roll==dict(name='bank',axis=[0,0,1],min_deg=-6,max_deg=6)
+assert lift==dict(name='lift',axis=[1,0,0],min_deg=-63,max_deg=7)
+assert len(item['joint'])==len(bodies)-1==11
+assert len(item['ram'])==12
 for b,f in zip(item['body'],item['model']['frames'],strict=True):
     assert b['name']==f['body'] and dist(parts[b['part']][1],f['at'])<.0001
     assert f['at']==b.get('origin',[0,0,0])
-assert {j['name'] for j in item['joint']}=={r['joint'] for r in item['ram']}
+axes={j['name'] for j in item['joint'][1:]} | {'boom.bank','boom.lift'}
+assert axes=={r['joint'] for r in item['ram']}
+rams={r['name']:r for r in item['ram']}
+for key,axis,rate in [('roll','bank',6),('hoist','lift',8)]:
+    assert rams[key]['joint']=='boom.'+axis and rams[key]['rate_deg']==rate
 peak=sum(r['relief']*(r['rate'] if 'rate' in r else radians(r['rate_deg'])) for r in item['ram'])
 assert peak<=item['engine'][0]['power']
 track,=item['track_pair']
@@ -42,7 +50,12 @@ drive,=item['hydrostatic_drive']
 control={c['name']:c for c in item['control']}
 assert control['speed']==dict(name='speed',kind='select',positions=[.05,.14,1.],start=1)
 assert drive['range']=={'share':'speed.value'} and drive['top_speed']==2.5
-assert control['dig']['key']=='/' and control['dig']['kind']=='toggle'
+assert control['dig']['key']=='M' and control['dig']['kind']=='toggle'
+assert control['bank']['key']=='A / D'
+assert not {c.get('key') for c in item['control']} & {'/',',','.'}
+hold,=item['grade_hold']
+assert hold['name']=='drain' and hold['body']=='carrier' and hold['edge']['body']=='bar'
+assert hold['step']==.02 and hold['offset_max']==3 and not hold['tilt_lock']
 assert len(rig['track'])==96 and len(rig['wheel'])==22
 assert all(e['node'] in parts for e in rig['track']+rig['wheel'])
 assert bar['cut']['face']['width']==2 and bar['cut']['face']['at']==bar['origin']
@@ -67,25 +80,32 @@ for j in item['joint'][-2:]:
     child=bodies[j['child']]
     assert child['origin']==j['at']==child['shape'][0]['at']==child['center_of_mass']
 
-# Standard X-axis rotation around the trailing pivot.
+# Apply the bar pitch around X then the outer yoke bank around Z.
 _,py,pz=boom['at']
-def rotate(pt,t):
+def rotate(pt,t,bank=0):
     x,y,z=pt
     y,z=y-py,z-pz
-    return x,py+y*cos(t)-z*sin(t),pz+z*cos(t)+y*sin(t)
+    h=y*cos(t)-z*sin(t)
+    return x*cos(bank)-h*sin(bank),py+x*sin(bank)+h*cos(bank),pz+z*cos(t)+y*sin(t)
 
-def gap(a,b,t=0):
-    x,y,z=rotate(a['at'],t)
+def gap(a,b,t=0,bank=0):
+    x,y,z=rotate(a['at'],t,bank)
     u,v,w=b['at']
     i,j,k=a['box']
     l,m,n=b['box']
     t+=radians(a.get('rot_deg',[0])[0])
     c,s=cos(t),sin(t)
-    dy,dz=y-v,z-w
-    return max(abs(x-u)-i-l,abs(dy)-abs(c)*j-abs(s)*k-m,
+    cb,sb=cos(bank),sin(bank)
+    dx,dy,dz=x-u,y-v,z-w
+    # Face normals alone give a conservative separating-axis test.
+    h=abs(c)*j+abs(s)*k
+    flat=abs(sb)*l+cb*m
+    vertical=cb*dy-sb*dx
+    return max(abs(dx)-cb*i-abs(sb)*h-l, abs(dy)-abs(sb)*i-cb*h-m,
                abs(dz)-abs(s)*j-abs(c)*k-n,
-               abs(c*dy+s*dz)-j-abs(c)*m-abs(s)*n,
-               abs(-s*dy+c*dz)-k-abs(s)*m-abs(c)*n)
+               abs(cb*dx+sb*dy)-i-cb*l-abs(sb)*m,
+               abs(c*vertical+s*dz)-j-abs(c)*flat-abs(s)*n,
+               abs(-s*vertical+c*dz)-k-abs(s)*flat-abs(c)*n)
 
 # Full cross-slide envelope includes the raised return.
 fixed=carrier['shape'][:]
@@ -121,18 +141,24 @@ for k in range(51):
 lip=min(gap(b,a) for b in bar['shape'] for a in path)
 assert lip>.012,lip
 clearance=100
-for deg in range(boom['min_deg'],boom['max_deg']+1):
+poses=0
+# Rolling around Z preserves Z separation. Include the full drive arc
+# and the nearby straight run at both roll stops and at intermediate banks.
+tools=bar['shape']+[p for p in path if p['at'][2]>-5.15]
+for deg in range(lift['min_deg'],lift['max_deg']+1):
     a=radians(deg)
-    for ram in rig['pinned_ram']:
-        p,base=parts[ram['barrel']]
-        q,pin=parts[ram['rod']]
-        assert (p,q)==(0,1)
-        far=rotate([u+v for u,v in zip(pin,bar['origin'])],a)
-        assert 2.25<dist(base,far)<3.98
-    # Beyond 1.6 m down the bar no part reaches the carrier at these angles.
-    for tool in bar['shape']+[p for p in path if p['at'][2]>-5.15]:
-        clearance=min(clearance,min(gap(tool,other,a) for other in fixed))
-assert clearance>.01,clearance
+    for bank in (-6,-3,0,3,6):
+        poses+=1
+        r=radians(bank)
+        for ram in rig['pinned_ram']:
+            p,base=parts[ram['barrel']]
+            q,pin=parts[ram['rod']]
+            assert (p,q)==(0,1)
+            far=rotate([u+v for u,v in zip(pin,bar['origin'])],a,r)
+            assert 2.25<dist(base,far)<3.98
+        for tool in tools:
+            clearance=min(clearance,min(gap(tool,other,a,r) for other in fixed))
+assert clearance>.04,clearance
 shoe=bar['shape'][-1]
 for i in range(1,13):
     depth=i*.25
@@ -142,4 +168,4 @@ for i in range(1,13):
     tilt=t+radians(shoe['rot_deg'][0])
     shoe_y=rotate(shoe['at'],t)[1]-shoe['box'][1]*abs(cos(tilt))-shoe['box'][2]*abs(sin(tilt))
     assert shoe_y>lowest,(depth,shoe_y)
-print('T320 nominal depths and 71 boom poses passed, clearances in mm',round(lip*1000),round(clearance*1000))
+print('T320 nominal depths and',poses,'boom poses passed, clearances in mm',round(lip*1000),round(clearance*1000))

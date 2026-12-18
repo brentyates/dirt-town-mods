@@ -11,16 +11,108 @@ for i,start in ipairs({.81,4.19,5+turn+.81,5+turn+4.19}) do
 end
 local lift,cast,clear = machine.ram("hoist"),machine.ram("cast_ram"),machine.ram("clear_ram")
 local clamp,abs = math.clamp,math.abs
-local depth,stowing,active = 1,false,false
+local depth,stowing = 1,false
 local phase,sweep,elapsed,bog,jam,trace,stuck = nil,nil,0,0,0,0,0
 local function valid(x)
     return type(x)=="number" and x==x and abs(x)<1000000
 end
 
--- The lowest point is the outside corner of a moving tooth on the
--- tail arc. The reference plane is the underside of the tracks.
-local function target(d)
-    return math.deg(math.atan(.117/5.074)-math.asin((1.68+d-R)/math.sqrt(5.074^2+.117^2)))
+-- Native hold already includes the player's offset. It belongs to the
+-- fixed cutting body. Moving rakes can reach below that reference.
+local hold=machine.grade("drain")
+local bankRam=machine.ram("roll")
+local carrier,bar=machine.body("carrier"),machine.body("bar")
+local previousMode,baseline,fall,limited=nil,nil,nil,false
+
+local function bounded(cmd,a,low,high,rate,dt)
+    local span=rate*math.max(.08,dt)
+    return clamp(cmd,math.max(-1,math.min(0,(low-a)/span)),
+                     math.min(1,math.max(0,(high-a)/span)))
+end
+
+local function unit(v)
+    return v and valid(v.x) and valid(v.y) and valid(v.z)
+        and abs(v.x*v.x+v.y*v.y+v.z*v.z-1)<.015
+end
+
+-- (Up, forward, half height, half length, pitch) from the pivot.
+-- Keep all five centre planes, including the shoe on a steep plunge.
+local sections={
+    {0,-2.5,.32,2.56,0}, {-.255,-5.085,.055,.185,0},
+    {-.335,-2.48,.043,2.42,0}, {.33,-2.48,.045,2.42,0},
+    {.855,-6.33,.18,.044,math.rad(-13.75)}
+}
+for _,s in ipairs(sections) do s.c,s.s=math.cos(s[5]),math.sin(s[5]) end
+
+local function reference(a,b)
+    local height,y,z,index=math.huge
+    for i,s in ipairs(sections) do
+        local h=(a*s.c+b*s.s>=0 and -1 or 1)*s[3]
+        local d=(b*s.c-a*s.s>=0 and -1 or 1)*s[4]
+        local u=s[1]+h*s.c-d*s.s
+        local f=s[2]+h*s.s+d*s.c
+        local v=u*a+f*b
+        if v<height then height,y,z,index=v,u,f,i end
+    end
+    return height,y,z,index
+end
+
+-- Recover local longitudinal fall from successive design elevations.
+-- Ignore turns, jumps, offset edits and switches of the supporting box.
+-- This only corrects the short horizontal distance from bar to teeth.
+local function slopeAt(x,y,z,hx,hz,index)
+    if baseline then
+        local dx,dz=x-baseline.x,z-baseline.z
+        local run=dx*hx+dz*hz
+        local rise=y-baseline.y
+        if abs(dx*hz-dz*hx)>.14 or abs(run)>2 or baseline.index~=index
+            or abs(rise)>.35*abs(run)+.012 then
+            baseline,fall=nil,nil
+        elseif abs(run)>=.55 then
+            fall=clamp(rise/run,-.35,.35)
+            baseline=nil
+        end
+    end
+    if not baseline then baseline={x=x,y=y,z=z,index=index} end
+    return fall or 0
+end
+
+local function survey(graded)
+    local u,f=bar:up(),bar:forward()
+    local cu,cf=carrier:up(),carrier:forward()
+    if not unit(u) or not unit(f) or not unit(cu) or not unit(cf)
+        or abs(u.x*f.x+u.y*f.y+u.z*f.z)>.015 or cu.y<.68 then return end
+    local a,b=u.y,f.y
+    -- Local +X points left. Vertical component of up cross forward
+    -- measures actual cutter bank even when the carrier is pitching.
+    local lean=u.z*f.x-u.x*f.z
+    local span=math.sqrt(a*a+b*b)
+    if span<.70 or abs(lean)>.60 then return end
+    local pivot=1.68*cu.y-3.55*cf.y
+    local low,sy,sz,index=reference(a,b)
+    -- Continuous swept envelope, independent of the instantaneous phase
+    -- of the four rakes. Use the low end while levelling on a side slope.
+    local ty=-R*a/span-(a>=0 and .117 or -.117)
+    local tz=-5-R*b/span-(b>=0 and .074 or -.074)
+    local tooth=ty*a+tz*b-.985*abs(lean)
+    local bottom=math.min(tooth,low-.92*abs(lean))
+    local err=-depth-pivot-bottom
+    local heave=0
+    if graded then
+        local native=readGrade(hold,false)
+        local p=carrier:position()
+        if not valid(native) or abs(native)>12 or not p
+            or not valid(p.x) or not valid(p.y) or not valid(p.z) then return end
+        heave=p.y
+        local x=p.x+1.68*cu.x-3.55*cf.x+sy*u.x+sz*f.x
+        local z=p.z+1.68*cu.z-3.55*cf.z+sy*u.z+sz*f.z
+        local hx,hz=(a*f.x-b*u.x)/span,(a*f.z-b*u.z)/span
+        local slope=slopeAt(x,p.y+pivot+low+native,z,hx,hz,index)
+        local shift=((tz-sz)*a-(ty-sy)*b)/span
+        local design=native+low
+        err=math.max(design-low+.92*abs(lean),design+slope*shift-tooth)
+    end
+    return err,lean,pivot+bottom,cf.y,heave,ty*b-tz*a
 end
 
 local function path(s)
@@ -94,68 +186,116 @@ local function discharge(dt,x,y)
     return progress
 end
 
+-- Compensate for chassis motion without differentiating noisy grade
+-- errors or reacting to valve lag. An offset edit is not a chassis bump.
+local lastPitch,lastHeight,assist=nil,nil,0
+local function compensate(dt,pitch,height,reach)
+    local delta=0
+    if lastPitch and dt>.0001 and reach>1 then
+        local change=(pitch-lastPitch)*(3.55+reach)-(height-lastHeight)
+        if abs(change)<.10 then
+            delta=clamp(change/(dt*reach*math.rad(8)),-.44,.72)
+        end
+    end
+    lastPitch,lastHeight=pitch,height
+    assist=assist+math.min(1,dt/.09)*(delta-assist)
+    return assist
+end
+
 local lastSweep,previous
 local function notice()
-    machine.toast(string.format("T320   %.2f m below tracks",depth))
+    machine.toast(string.format("T320   Free cut %.2f m below track centre",depth))
+end
+
+local function release()
+    if hold:engaged() then hold:let_go() end
+    if machine.lever("dig")>.5 then machine.release("dig") end
+end
+
+local function reset()
+    previousMode,baseline,fall,limited=nil,nil,nil,false
+    lastSweep,previous=nil,nil
+    stopTools()
 end
 
 function step(dt)
-    local angle,manual=machine.joint("boom"),machine.lever("lift")
+    local angle,bank=machine.joint("boom.lift"),machine.joint("boom.bank")
+    local manual,tilt=machine.lever("lift"),machine.lever("bank")
     local v=machine.forward_speed()
-    local on=machine.lever("dig")>.5
+    local graded=hold:engaged()
+    local free=machine.lever("dig")>.5
     if not (machine.occupied() and machine.running() and valid(dt) and dt>0 and dt<=.12
-        and valid(angle) and valid(manual) and valid(v)) then
-        if on then machine.release("dig") end
-        active,stowing,phase,sweep=false,false,nil,nil
-        stopTools()
+        and valid(angle) and valid(bank) and valid(manual) and valid(tilt) and valid(v)) then
+        release()
+        stowing,phase,sweep=false,nil,nil
+        reset()
         lift:ask(0,1)
+        bankRam:ask(0,1)
         return
     end
-    local up,down=machine.pressed("higher"),machine.pressed("lower")
-    if up~=down then
-        depth=clamp(depth+(up and -.25 or .25),.25,3)
-        notice()
-    end
-    if abs(manual)>.06 then
-        if on then machine.release("dig") end
-        active,stowing=false,false
-        stopTools()
-        lift:ask(manual,1)
+    if abs(manual)>.06 or abs(tilt)>.06 then
+        release()
+        reset()
+        stowing=false
+        lift:ask(bounded(manual,angle,-63,7,8,dt),1)
+        bankRam:ask(bounded(tilt,bank,-6,6,6,dt),1)
         return
     end
-    local x,y,lag
-    if on then
+    -- A grade always has priority. Losing it must never resume a hidden
+    -- depth command, even if the other toggle was pressed while grading.
+    if graded and free then machine.release("dig") free=false end
+    if not graded then
+        local up,down=machine.pressed("higher"),machine.pressed("lower")
+        if up~=down then
+            depth=clamp(depth+(up and -.25 or .25),.25,3)
+            notice()
+        end
+    end
+    local mode=graded and "grade" or free and "depth" or nil
+    local x,y,lag,err,lean,floor,pitch,height,reach
+    if mode then
+        if previousMode~=mode then
+            baseline,fall,limited=nil,nil,false
+            elapsed,trace=0,0
+            lastPitch,lastHeight,assist=nil,nil,0
+        end
         x,y=machine.joint("cast"),machine.joint("clear")
         lag=measure()
         local unsafe=machine.lever("travel")<-.1 or v<-.12 or v>.65
-        if unsafe or not lag or not valid(x) or not valid(y) then
-            machine.release("dig")
-            machine.toast(unsafe and "T320   Stowing, use 1 or 2 forward" or "T320   Check tool feedback")
-            on,stowing=false,true
+        local ok
+        ok,err,lean,floor,pitch,height,reach=pcall(survey,graded)
+        if unsafe or not lag or not valid(x) or not valid(y) or not ok
+            or not valid(err) or not valid(lean) then
+            release()
+            machine.toast(unsafe and "T320   Stowing, use 1 or 2 forward" or "T320   Lost grade or tool feedback, stowing")
+            mode,stowing=nil,true
         end
     end
-    if on then
-        if not active then notice() end
+    if mode then
+        if previousMode~=mode then
+            if graded then machine.toast("T320   Following grade, cutter level across")
+            else notice() end
+        end
         elapsed=elapsed+dt
         local pushing=machine.lever("travel")>.65 and v<.055 and not machine.braking()
         local load=machine.drive_load()
         bog=pushing and valid(load) and load>.80 and bog+dt or 0
         jam=lag>=.18 and jam+dt or 0
         if jam>2 or stuck>2 then
-            machine.release("dig")
+            release()
             machine.toast("T320   Blocked, lifting clear")
-            on,stowing=false,true
+            mode,stowing=nil,true
         end
     end
-    if not on then
-        stowing=stowing or active
-        active=false
-        stopTools()
-        if abs(angle)<.1 then stowing=false end
+    if not mode then
+        stowing=stowing or previousMode~=nil
+        reset()
+        if abs(angle)<.1 and abs(bank)<.1 then stowing=false end
         lift:ask(stowing and clamp(-angle*.6,-1,1) or 0,1)
+        bankRam:ask(stowing and clamp(-bank,-1,1) or 0,1)
         return
     end
-    active,stowing=true,false
+    previousMode,stowing=mode,false
     drive(dt,lag)
     local progress=discharge(dt,x,y)
     if lastSweep~=sweep or not previous or progress>previous+.012 then
@@ -163,15 +303,24 @@ function step(dt)
     else
         stuck=stuck+dt
     end
-    local error=target(depth)-angle
-    local demand=abs(error)>.06 and clamp(error*.5,-.58,1) or 0
+
+    local roll=abs(lean)>.0015 and clamp(-55*lean,-1,1) or 0
+    local correction=compensate(dt,pitch,height,reach)
+    -- Never let a falling chassis-rate estimate override a low cutting edge.
+    if err>.012 then correction=math.max(0,correction) end
+    local demand=clamp((abs(err)>.003 and 9*err or 0)+correction,-.58,1)
     if elapsed<.4 or lag>.14 or stuck>.25 then demand=math.max(0,demand) end
     if jam>.3 or bog>.45 or stuck>.5 then demand=angle<0 and 1 or 0 end
-    lift:ask(demand,1)
+    local atLimit=(abs(bank)>5.92 and bank*lean<0 and abs(lean)>.004)
+        or (angle< -62.92 and err<-.02) or (angle>6.92 and err>.02)
+    if atLimit and not limited then machine.toast("T320   Levelling or depth limit") end
+    limited=atLimit
+    lift:ask(bounded(demand,angle,-63,7,8,dt),1)
+    bankRam:ask(bounded(roll,bank,-6,6,6,dt),1)
     trace=trace-dt
     if trace<=0 then
         trace=2
-        print(string.format("T320 depth=%.2f boom=%.2f speed=%.2f phase=%.2f lag=%.3f sweep=%s x=%.2f y=%.2f bog=%.2f lift=%.2f",
-            depth,angle,v,phase,lag,sweep,x,y,bog,demand))
+        print(string.format("T320 mode=%s floor=%.3f err=%.3f pitch=%.2f bank=%.2f cross=%.3f limit=%s boom=%.2f speed=%.2f phase=%.2f lag=%.3f sweep=%s x=%.2f y=%.2f bog=%.2f lift=%.2f",
+            mode,floor,err,math.deg(math.asin(clamp(pitch,-1,1))),bank,2*lean,tostring(limited),angle,v,phase,lag,sweep,x,y,bog,demand))
     end
 end

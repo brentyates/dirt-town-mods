@@ -3,23 +3,87 @@ local script=arg[1]
 local write=print
 print=function() end
 math.clamp=function(x,a,b) return math.max(a,math.min(b,x)) end
-local rates={boom=8,cast=2.25,clear=1.65}
+local rates={boom=8,bank=6,cast=2.25,clear=1.65}
 for i=1,4 do rates["feed"..i]=2.45 rates["rise"..i]=2.45 end
 for _,hz in ipairs({30,60,120}) do
     local dt=1/hz
-    local j,ask,key,freeze={},{},{dig=1,lift=0,travel=0},{}
+    local j,ask,key,freeze={},{},{dig=1,lift=0,bank=0,travel=0},{}
     local seated,running,speed,load=true,true,0,0
     for k in pairs(rates) do j[k]=0 end
+    -- Synthetic chassis pitch and roll. Independent XYZ transforms for the
+    -- gimbal, collision points and native grade feedback at the bar.
+    local rad,sin,cos=math.rad,math.sin,math.cos
+    local pitch,roll,height,station=0,0,0,0
+    local grade,offset,gradient,enabled,broken=-1.1,0,0,false,false
+    local function axes(moving)
+        local p=rad(pitch)
+        local r=rad(roll+(moving and j.bank or 0))
+        local a=moving and rad(j.boom) or 0
+        local function world(x,y,z)
+            local u,v=y*cos(a)-z*sin(a),y*sin(a)+z*cos(a)
+            local h=x*sin(r)+u*cos(r)
+            return {x=x*cos(r)-u*sin(r),y=h*cos(p)+v*sin(p),z=v*cos(p)-h*sin(p)}
+        end
+        return world(0,1,0),world(0,0,1),world(1,0,0)
+    end
+    local carrier={
+        position=function() return {x=0,y=height,z=station} end,
+        up=function()return (axes(false)) end,forward=function()return (select(2,axes(false))) end
+    }
+    local bar={
+        up=function()return (axes(true)) end,forward=function()return (select(2,axes(true))) end
+    }
+    local function worldPoint(y,z)
+        local u,f=axes(false)
+        local a,b=axes(true)
+        return height+1.68*u.y-3.55*f.y+y*a.y+z*b.y,station+1.68*u.z-3.55*f.z+y*a.z+z*b.z
+    end
+    local corners={}
+    for _,s in ipairs({{1.68,-6.05,.32,2.56},{1.425,-8.635,.055,.185},
+        {1.345,-6.03,.043,2.42},{2.01,-6.03,.045,2.42},{2.535,-9.88,.18,.044,-13.75}}) do
+        local t=rad(s[5] or 0)
+        for _,h in ipairs({-s[3],s[3]}) do
+            for _,d in ipairs({-s[4],s[4]}) do
+                table.insert(corners,{s[1]-1.68+h*cos(t)-d*sin(t),s[2]+3.55+h*sin(t)+d*cos(t)})
+            end
+        end
+    end
+    local function native()
+        assert(enabled)
+        if broken then return 0/0 end
+        local min,z=math.huge
+        for _,c in ipairs(corners) do
+            local y,s=worldPoint(c[1],c[2])
+            if y<min then min,z=y,s end
+        end
+        return grade+gradient*z+offset-min
+    end
+    -- Sample the whole nose arc independently of the controller formula.
+    local function floorError()
+        local low,z=math.huge
+        local u,f,l=axes(true)
+        for i=0,180 do
+            local y,s=worldPoint(-.595*cos(rad(i))-.117,-5.074-.595*sin(rad(i)))
+            if y<low then low,z=y,s end
+        end
+        local design=grade+offset+gradient*z
+        return low-design,2*l.y
+    end
     machine={
+        body=function(n) return assert(({bar=bar,carrier=carrier})[n]) end,
+        grade=function(n)
+            assert(n=="drain")
+            return {engaged=function()return enabled end,error=native,let_go=function()enabled=false end}
+        end,
         ram=function(n)
-            local k=n=="hoist" and "boom" or n:match("^(.-)_ram$")
+            local k=n=="hoist" and "boom" or n=="roll" and "bank" or n:match("^(.-)_ram$")
             assert(rates[k],n)
             return {ask=function(_,v,p)
                 assert(p==1 and ask[k]==nil and math.abs(v)<=1,k)
                 ask[k]=v
             end}
         end,
-        joint=function(k) return j[k] end,
+        joint=function(k) return j[({["boom.lift"]="boom",["boom.bank"]="bank"})[k] or k] end,
         occupied=function() return seated end, running=function() return running end,
         forward_speed=function() return speed end, drive_load=function() return load end,
         braking=function() return false end, lever=function(k)return assert(key[k]) end,
@@ -35,6 +99,7 @@ for _,hz in ipairs({30,60,120}) do
             local cmd=assert(ask[k],k)
             if not freeze[k] then j[k]=j[k]+cmd*r*dt end
         end
+        assert(j.bank>=-6 and j.bank<=6)
         assert(j.boom>=-63 and j.boom<=7)
         assert(j.cast>=-1e-6 and j.cast<=3.851 and j.clear>=-1e-6 and j.clear<=.521)
         if j.cast>3.80 and prev<=3.80 then casts=casts+1 end
@@ -114,5 +179,94 @@ for _,hz in ipairs({30,60,120}) do
         assert(key.dig==0)
         for _,v in pairs(ask) do assert(v==0) end
     end
+    running,seated=true,true
+    key.dig=1
+    dofile(script)
+    for _,angle in ipairs({4,-4,0}) do
+        pitch,roll=angle,-angle
+        run(10)
+        local err,cross=floorError()
+        assert(math.abs(err-.10)<.012 and math.abs(cross)<.005,err)
+    end
+    enabled=true
+    gradient=-.02
+    height=.25
+    roll=5
+    pitch=-3
+    run(10)
+    assert(key.dig==0 and enabled)
+    local err,cross=floorError()
+    assert(math.abs(err)<.02 and math.abs(cross)<.005,err)
+    speed,key.travel=.35,1
+    local worst,bankError=0,0
+    for i=1,80*hz do
+        local t=i*dt
+        station=station+dt*speed
+        pitch=-3*cos(t*.4)
+        roll=5*cos(t*.32)
+        height=.25*cos(t*.4)
+        tick()
+        assert(enabled)
+        if i%math.floor(hz/5)==0 then
+            local e,c=floorError()
+            worst=math.max(worst,math.abs(e))
+            bankError=math.max(bankError,math.abs(c))
+        end
+    end
+    write('T320 simulated 28 m at 2% fall, Hz, worst centre and cross errors (m)',hz,worst,bankError)
+    assert(worst<.025 and bankError<.012)
+    speed,key.travel,roll,pitch=0,0,0,0
+    offset=-.20
+    run(5)
+    assert(math.abs(floorError())<.02)
+    roll=10
+    run(3)
+    assert(j.bank< -5.95 and j.bank>=-6)
+    roll=-10
+    run(4)
+    assert(j.bank>5.95 and j.bank<=6)
+    key.bank=-1
+    tick()
+    assert(not enabled and ask.bank==-1 and ask.boom==0 and ask.feed1==0)
+    key.bank,roll=0,0
+    enabled=true
+    run(4)
+    key.lift=1
+    tick()
+    assert(not enabled and ask.boom==1 and ask.feed1==0)
+    key.lift=0
+    enabled=true
+    run(4)
+    broken=true
+    tick()
+    assert(not enabled and ask.boom>0 and ask.feed1==0)
+    broken=false
+    run(10)
+    assert(math.abs(j.bank)<.11 and math.abs(j.boom)<.11)
+    -- Disengaging the native hold stows even after a competing toggle.
+    enabled=true
+    run(4)
+    key.dig=1
+    tick()
+    assert(key.dig==0 and enabled)
+    enabled=false
+    tick()
+    assert(ask.boom>0 and ask.feed1==0)
+    run(10)
+    enabled=true
+    roll=0/0
+    tick()
+    assert(not enabled and ask.bank==0 and ask.feed1==0)
+    roll=0
+    enabled=true
+    grade=-9
+    run(18)
+    assert(j.boom<=-62.95 and j.boom>=-63)
+    key.travel,load=1,.98
+    run(1)
+    assert(ask.boom>0)
+    key.travel=-1
+    tick()
+    assert(not enabled and ask.boom>0 and ask.feed1==0)
     write('T320 cutter circuits, sweep, depth, restart, takeover, relief and blocked tools passed',hz)
 end

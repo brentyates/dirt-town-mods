@@ -119,9 +119,9 @@ tube((.52,3.84,-1.42),(.52,3.99,-1.42),.089,orange)
 # the fixed chain drive are on the carrier, clear of the moving teeth.
 # Portal cross members leave the cab glass and sliding paddle unobstructed.
 for z in (-1.98,-3.134):
-    box(0,2.719,z,2.49,.293,.224,coal)
+    box(0,2.719,z,2.83,.293,.224,coal)
 for s,k in sides:
-    x=s*1.19
+    x=s*1.36
     box(x,2.736,-2.55,.207,.318,1.47,steel2)
     plate(x,.22,[(-3.70,1.54),(-3.30,1.62),(-2.943,2.58),(-3.12,2.845),(-3.7,2.643)],gold)
     plate(x,.21,[(-3.67,1.61),(-3.35,1.61),(-3.23,3.45),(-3.49,3.60)],ochre)
@@ -135,7 +135,7 @@ for s,k in sides:
     hub(x+s*.287,1.68,-3.55,.14,.071,gold)
     for j in range(8):
         hub(x+s*.278,1.68+.18*sin(j*tau/8),-3.55+.18*cos(j*tau/8),.023,.048,black,6)
-    box(s*1.316,2.42,-3.49,.045,.11,.27,red)
+    box(s*1.486,2.42,-3.49,.045,.11,.27,red)
 
 # Pan dimensions and the cross slide use the collision model as the datum.
 # The outside of the rear idler now passes under the trough.
@@ -145,13 +145,13 @@ for shape,color in [(floor,steel2),(wall,gold),(end,ochre)]:
 px,py,pz=floor['at']
 hx,hy,hz=floor['box']
 edge=pz-hz
-for z in (edge,pz+hz):
+for z in (edge+.032,pz+hz):
     box(px,py,z,2*hx,.149,.065,ochre)
 for x in (-.79,.79):
     box(x,1.20,-1.951,.19,.182,.23,coal)
-    plate(x,.16,[(-2.816,1.07),(-2.13,.928),(-1.86,.927),(-1.86,1.145),(-2.816,1.122)],steel2)
+    plate(x,.16,[(-2.792,1.07),(-2.13,.928),(-1.86,.927),(-1.86,1.145),(-2.792,1.122)],steel2)
 for j in range(6):
-    box(1.48+j*.22,py,edge-.037,.097,.142,.018,black,.31)
+    box(1.48+j*.22,py,edge-.004,.097,.142,.018,black,.31)
 for j in range(5):
     # Painted stripes run in the plane of the wall, clear of the paddle.
     x=1.73+j*.22
@@ -168,8 +168,8 @@ for x in (-1.291,3.004):
     box(x,1.47,-2.06,.261,.516,.107,steel2)
     hub(x,gy,gz,.07,.173,ochre,10)
 # Left outfeed, under-bracing and a wear edge at the mouth.
-box(2.79,py,pz,.117,.134,1.03,wear)
-for z in (-2.22,-2.785):
+box(2.79,py,pz,.117,.134,2*hz,wear)
+for z in (-2.22,-2.727):
     box(2.214,py-.078,z,1.161,.125,.127,coal)
     box(1.715,py-.05,z,.33,.085,.12,steel2)
 part('carrier')
@@ -185,7 +185,11 @@ for s,k in sides:
     box(s*.85,1.68,-6.05,.049,.55,4.41,ochre)
     box(s*.883,1.68,-7.341,.026,.23,1.32,coal)
     logo(s,-7.341,1.68,.901,1.17,.104,'T320   /   CHANNEL')
-    hub(s*1.012,1.72,-5.55,.18,.395,steel2)
+    # Wider clevis and a mounting journal at the centre of each drive.
+    # The two pinned rods now move differentially on a side slope.
+    hub(s*1.106,1.72,-5.55,.18,.56,steel2)
+    hub(s*1.038,1.68,-3.55,.134,.252,steel2)
+    hub(s*1.142,1.68,-3.55,.151,.044,rim)
     for at in (-6.48,-5.99):
         hub(s*.992,1.71,at,.125,.326,steel2)
     hub(s*1.14,1.71,-5.99,.098,.117,ochre)
@@ -332,7 +336,7 @@ def cylinder(key,frame,rod,a,b,length,shaft,r,overhang=0):
     rig.append(f'[[pinned_ram]]\nframe = {frame}\nup = "x"\nbarrel = "{key}_case"\nrod = "{key}_rod"\n')
 
 for s,k in sides:
-    cylinder('lift_'+k,0,1,(s*1.19,3.42,-3.42),(s*1.19,1.72,-5.55),2.20,1.81,.122)
+    cylinder('lift_'+k,0,1,(s*1.36,3.42,-3.42),(s*1.36,1.72,-5.55),2.20,1.81,.122)
 
 # Shoe centres run from the toe to the heel along the ground.
 path=[]

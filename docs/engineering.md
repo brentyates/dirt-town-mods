@@ -24,6 +24,24 @@ From the repository root run `python3 verify.py`. Python 3.11+ and a Lua interpr
 
 The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical references. The v9 scraper used the v8 height controller. Keep the comparison stable as new controllers evolve.
 
+## Prairie Channel T320 v3
+
+**Drainage.** The game owns grade selection, engagement and offset. The packaged controller uses the fleet’s `readGrade` for the selected line. That error represents target plus offset minus sampled height. Following the PS14 measurements, the T320 reconstructs the lowest centre-plane point of the five bar shapes, including the shoe. It shifts that reference to the full swept path of the rakes. Successive surveyed elevations estimate local fall over at least 55 cm for the short horizontal correction. A switch of reference, a jump or lateral departure resets the estimate. The low end is protected during a bank correction. No terrain sampler, external plugin or changes to grade sticks are required. There is no change to shared PS14/G14 behaviour.
+
+**Pitch and bank.** The carrier’s orientation gives pivot height relative to track centre. Tool up and forward vectors give the tooth envelope and actual cross tilt. The height loop anticipates pitch changes, plus carrier heave when following sticks. In free cut it targets a fixed vertical depth below track centre. Both modes level across the cut even if the selected road has crossfall. The boom gimbal applies Z bank then X lift, with ±6° hydraulic roll at 6°/s. The two existing pinned rams extend differentially. The machine retains its power rating and lift rate. The wider portal clears the banked picks. Shortening the pan by 6 cm increases the sampled carrier clearance from 15 to 57 mm at the bank limits.
+
+**Controls.** Grade hold has priority over the separate free-cut toggle. Manual lift or roll releases both. Lost grade never resumes free cut. Stow centres the bank and raises the boom. Jam and drive-load relief override depth demand. The T320 trace includes mode, estimated floor relative to track centre, target error, pitch, bank, end-to-end rise, limit status and tool progress.
+
+**Offline.** The six archives passed `python3 verify.py`. The installed T320 files matched v3 and the five other packages matched the previous installations. Checks covered 355 pitch and bank combinations, stroke limits, simultaneous hydraulic power, free cuts, lost and invalid readings, competing controls, offset edits, stops, takeover, reverse and blockage. The packed model was checked in Blender at both roll limits. The synthetic 28 m pass at 0.35 m/s used 2% fall, ±3° pitch, ±5° roll and ±25 cm carrier movement. The table reports worst sampled absolute errors after entry, using a simulated native probe and ideal rate-limited valves.
+
+| Updates per second | Cutter centre | Rise across cutter |
+| --- | --- | --- |
+| 30 | 16.6 mm | 7.8 mm |
+| 60 | 12.1 mm | 8.8 mm |
+| 120 | 9.9 mm | 9.2 mm |
+
+**Pending in game.** No game launch. Check v2 joint migration, the native reference on the moving bar, hold engagement and release, bank direction on uneven tracks, hydraulic lag, soil removal, side discharge and actual drainage. The simulation measures the cutter path. Soil can slump back and overload relief can leave a ridge.
+
 ## Prairie Channel T320 v2
 
 **Appearance and fit.** The original discharge pan and step treads overlapped the rear track and belt. The arched shoe support lost thickness where its path ran parallel to the old fixed extrusion direction. V2 uses section normals along the arch, adds real support bosses, seats the shoe ribs against its backing plate and puts the ladder outside the shoes. The four travelling rakes have guide rollers on continuous inner rails. The outside pick rows still pitch with the boom and do not circulate. The cab, handrails and frame have new mounts.

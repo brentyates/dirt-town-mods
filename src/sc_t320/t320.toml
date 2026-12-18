@@ -1,4 +1,4 @@
-name = "Prairie Channel T320 - chain trencher, left discharge"
+name = "Prairie Channel T320 - drainage trencher, left discharge"
 
 [scripts]
 step = "trench.luau"
@@ -19,13 +19,13 @@ shape = [
  { box = [1.03,0.73,1.42], at = [0,1.93,1.58] },
  { box = [0.88,1.13,0.83], at = [0,2.53,-0.85] },
  { box = [0.98,0.39,0.43], at = [0,1.16,2.86] },
- { box = [1.28,0.17,0.83], at = [0,2.74,-2.45] },
- { box = [0.11,0.92,0.34], at = [1.19,2.50,-3.41] },
- { box = [0.11,0.92,0.34], at = [-1.19,2.50,-3.41] },
+ { box = [1.45,0.17,0.83], at = [0,2.74,-2.45] },
+ { box = [0.11,0.92,0.34], at = [1.36,2.50,-3.41] },
+ { box = [0.11,0.92,0.34], at = [-1.36,2.50,-3.41] },
  # Open-ended cross trough, top of floor at 1.18 m.
- { box = [1.985,0.055,0.41], at = [0.825,1.125,-2.45], grains = true },
+ { box = [1.985,0.055,0.38], at = [0.825,1.125,-2.42], grains = true },
  { box = [1.985,0.29,0.035], at = [0.825,1.47,-2.065], grains = true },
- { box = [0.035,0.28,0.38], at = [-1.16,1.46,-2.45], grains = true }
+ { box = [0.035,0.28,0.35], at = [-1.16,1.46,-2.42], grains = true }
 ]
 
 # Fixed cutting lip and chain guides. The leading run faces the tractor
@@ -150,14 +150,15 @@ shape = [{ box = [0.047, 0.22, 0.315], at = [-1.05, 1.425, -2.43], ground = fals
 
 [[joint]]
 name = "boom"
-kind = "hinge"
+kind = "gimbal"
 parent = "carrier"
 child = "bar"
 at = [0,1.68,-3.55]
-axis = [1,0,0]
-min_deg = -63
-max_deg = 7
-start_deg = 0
+# Differential cylinder motion banks the yoke before the bar pitches.
+axes = [
+ { name = "bank", axis = [0,0,1], min_deg = -6, max_deg = 6 },
+ { name = "lift", axis = [1,0,0], min_deg = -63, max_deg = 7 }
+]
 
 [[joint]]
 name = "feed1"
@@ -307,9 +308,9 @@ start = 1
 [[control]]
 name = "dig"
 kind = "toggle"
-label = "Dig to set depth / stow"
-key = "/"
-pad = "X"
+label = "Dig without grade sticks / stow"
+key = "M"
+pad = "LB + X"
 
 [[control]]
 name = "lift"
@@ -320,16 +321,24 @@ key = "W / S"
 pad = "-RS y"
 
 [[control]]
+name = "bank"
+kind = "axis"
+label = "Manual cutter bank"
+ends = ["raise right","raise left"]
+key = "A / D"
+pad = "-RS x"
+
+[[control]]
 name = "higher"
 kind = "press"
-label = "Shallower by 0.25 m"
-key = "."
+label = "Free cut shallower by 0.25 m"
+key = "L"
 
 [[control]]
 name = "lower"
 kind = "press"
-label = "Deeper by 0.25 m"
-key = ","
+label = "Free cut deeper by 0.25 m"
+key = "K"
 
 [[filter]]
 name = "mixer"
@@ -367,11 +376,19 @@ engine = "diesel"
 
 [[ram]]
 name = "hoist"
-joint = "boom"
+joint = "boom.lift"
 pump = "pump"
 ask = "lift.value"
 rate_deg = 8
 relief = 405000
+
+[[ram]]
+name = "roll"
+joint = "boom.bank"
+pump = "pump"
+ask = "bank.value"
+rate_deg = 6
+relief = 105000
 
 [[ram]]
 name = "feed1_ram"
@@ -442,6 +459,17 @@ joint = "clear"
 pump = "pump"
 rate = 1.65
 relief = 10000
+
+# Dirt Town owns the selected grade, grade hotkey and offset controls.
+# Drainage always levels across the cut, independent of road crossfall.
+[[grade_hold]]
+name = "drain"
+body = "carrier"
+engine = "diesel"
+edge = { body = "bar", across = [1,0,0], width = 2.0 }
+tilt_lock = false
+step = 0.02
+offset_max = 3.0
 
 [[recovery]]
 body = "carrier"

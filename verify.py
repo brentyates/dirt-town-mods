@@ -76,13 +76,13 @@ def check_mod(base):
                     assert sorted(xyz)==[0,0,1]
                     order.append((1,2,0).index(xyz.index(1)))
                 assert order and order==sorted(set(order)), f"{j['name']}: expected ram axes in Y, Z, X order"
-        if base.name in ('sc_m800','sc_t320'):
+        if base.name == 'sc_m800':
             assert (base/d['scripts']['step']).is_file()
             assert not d.get('grade_hold') and not d.get('axle')
             continue
         assert d['control'][0]['name']=='travel' and d['control'][0]['kind']=='axis'
         selector, = (c for c in d['control'] if c['kind']=='select')
-        positions={'sc_pb600':[.174,.348,1.0], 'sc_d9':[.327586,.568966,1.0]}.get(base.name,[.10,.20,1.0])
+        positions={'sc_t320':[.05,.14,1.0], 'sc_pb600':[.174,.348,1.0], 'sc_d9':[.327586,.568966,1.0]}.get(base.name,[.10,.20,1.0])
         assert selector==dict(name='speed',kind='select',positions=positions,start=1)
         assert all(k.strip() not in {'1','2','3'} for c in d['control']
                    for k in c.get('key','').split('/'))
