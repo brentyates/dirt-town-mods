@@ -76,7 +76,7 @@ def check_mod(base):
                     assert sorted(xyz)==[0,0,1]
                     order.append((1,2,0).index(xyz.index(1)))
                 assert order and order==sorted(set(order)), f"{j['name']}: expected ram axes in Y, Z, X order"
-        if base.name == 'sc_m800':
+        if base.name in ('sc_m800','sc_t320'):
             assert (base/d['scripts']['step']).is_file()
             assert not d.get('grade_hold') and not d.get('axle')
             continue
@@ -123,7 +123,7 @@ def main():
     def test(file,*arguments):
         subprocess.run([lua, TESTS/file, *arguments],check=True)
     vehicles = build()
-    assert len(vehicles) in (4,5)
+    assert len(vehicles) in (5,6)
     seen = set()
     steps = {}
     for path in vehicles:
@@ -151,6 +151,9 @@ def main():
                                        check=True)
                 else:
                     print('Skipped offline M800 native prototype tests (no c++ compiler).')
+            elif folder.name=='sc_t320':
+                subprocess.run([sys.executable, TESTS/'t320.py', folder],check=True)
+                test('t320.lua',folder/'trench.luau')
             elif folder.name=='sc_pb600':
                 subprocess.run([sys.executable, TESTS/'pb600.py', folder],check=True)
                 test('groom.lua',folder/'groom.luau')
@@ -195,7 +198,7 @@ def main():
                 test('knife.lua', controller, boxes)
                 test('cut_load.lua', controller, str(sum(b['mass'] for b in ps['body'])),
                      str(ps['engine'][0]['power']), str(ps['wheel_drive'][0]['rimpull']))
-    assert seen-{'sc_pb600'} == {'sc_prairie', 'sc_g14', 'sc_m800', 'sc_d9'}
+    assert seen-{'sc_pb600'} == {'sc_prairie', 'sc_g14', 'sc_m800', 'sc_d9', 'sc_t320'}
     if 'sc_pb600' not in seen:
         with tempfile.TemporaryDirectory() as temp:
             script=Path(temp)/'groom.luau'

@@ -24,6 +24,18 @@ From the repository root run `python3 verify.py`. Python 3.11+ and a Lua interpr
 
 The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical references. The v9 scraper used the v8 height controller. Keep the comparison stable as new controllers evolve.
 
+## Prairie Channel T320 v1
+
+**Design.** A 2 m cutting lip trails a 36,215 kg tracked machine (total including tools). The 2.2 m gap between track inner edges leaves only 10 cm on each side of a centred cut, so watch for collapsed banks. The operator sets depth below the track plane. There is no surveyed fall, terrain edit, grade-stick change or native plugin requirement. The quiet six-cylinder voice uses the same limits as the other five machines.
+
+**Mechanism.** The [TX240 reference](https://github.com/RaresKeY/dirt-town-mods/blob/main/mods/vehicle-framework/src/vf_trencher.h) uses a Windows framework to excavate material and account for it during discharge. The T320 uses only original vehicle geometry, ordinary joint commands and native physical soil contact. One bar owns the blade face. Four additional cutting bodies follow a 5 m straight run and 0.595 m radius turns using paired hydraulic slides. They travel forward on the lower run. The side links and pick rows are fixed visual details. The rear cleaning shoe pitches with the bar. A fifth paddle pushes loose grains along a left-opening pan, rises and returns. It can only move material that actually enters the pan. The PS14 also uses a physical paddle, but handles loose bowl material and requires no cutting loop. The grader has no comparable mechanism.
+
+**Depth and relief.** For positive downward pitch a, nominal depth in metres is 5.074 sin(a) + 0.117 cos(a) + 0.595 − 1.68. The slowest cutter limits the loop. Sustained drag at low speed with high drive load raises the boom. A blocked cutter or sweep lasting over two seconds disengages and requests stow. Manual boom input cancels automatic motion. Logs prefixed T320 report requested depth, pitch, travel speed, loop position, lag, sweep position, bog time and lift every two seconds while digging.
+
+**Offline.** All six ZIPs passed `python3 verify.py` and matched the installed files. Checks cover 12 depth targets, 71 boom poses, pinned cylinders, nominal tool clearances and simultaneous power at relief. The moving bars cleared the fixed bar collision boxes by at least 35 mm along the nominal path. Synthetic hydraulics at 30, 60 and 120 Hz covered both runs, sweep return, controller restart, depth limits, reverse, manual takeover, disabled inputs, traction relief and blocked tools.
+
+**Still to try in game.** Verify Mods accepts the item. Start on a short dry stretch at crawl, inspect the floor and spoil pile, then try a deeper pass. Check tooth lag under load, carrier stability, bank collapse, frame rate, and whether the trough captures enough soil. Neither the nominal width nor the target depth guarantees a finished channel or river flow. No game launch or live water test during installation.
+
 ## Quieter custom engines
 
 D9 v6, G14 v11, PS14 v26, M800 v5 and PB600 v2 keep the engine RPM, power and exhaust geometry. The previous vehicle voices used 0.73–0.90 turbo and 0.21–0.23 gain. The updated voices use 0.05–0.09 turbo, 0.03 fan, 2.6–3.2 block resonance Q and 1050–1200 Hz outlet settings. Gain drops by 3.6–4.6 dB before game mixing. These settings target long stretches of steady operation. No stock audio, global volume or third-party samples are involved.

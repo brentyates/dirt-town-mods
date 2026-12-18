@@ -1,0 +1,9 @@
+format = 2
+id = "sc_t320"
+name = "Prairie Channel - T320"
+author = "Shift Change"
+version = 1
+
+[[item]]
+id = "sc_t320"
+file = "t320.toml"

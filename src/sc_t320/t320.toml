@@ -1,0 +1,504 @@
+name = "Prairie Channel T320 - chain trencher, left discharge"
+
+[scripts]
+step = "trench.luau"
+
+# +X left, +Y up, +Z forward. Positions in the level transport pose.
+[[body]]
+name = "carrier"
+part = "carrier"
+mass = 30300
+center_of_mass = [0,1.10,0.97]
+inertia_box = [1.46,1.20,2.92]
+solver = { velocity_steps = 40, position_steps = 8 }
+hull = true
+shape = [
+ { box = [0.85,0.45,2.22], at = [0,0.98,0.28] },
+ { box = [0.33,0.25,1.84], at = [1.46,0.545,0] },
+ { box = [0.33,0.25,1.84], at = [-1.46,0.545,0] },
+ { box = [1.03,0.73,1.42], at = [0,1.93,1.58] },
+ { box = [0.88,1.13,0.83], at = [0,2.53,-0.85] },
+ { box = [0.98,0.39,0.43], at = [0,1.16,2.86] },
+ { box = [1.28,0.17,0.83], at = [0,2.74,-2.45] },
+ { box = [0.11,0.92,0.34], at = [1.19,2.50,-3.41] },
+ { box = [0.11,0.92,0.34], at = [-1.19,2.50,-3.41] },
+ # Open-ended cross trough, top of floor at 0.77 m.
+ { box = [1.985,0.055,0.51], at = [0.825,0.715,-2.55], grains = true },
+ { box = [1.985,0.29,0.035], at = [0.825,1.06,-2.065], grains = true },
+ { box = [0.035,0.28,0.48], at = [-1.16,1.05,-2.55], grains = true }
+]
+
+# Fixed cutting lip and chain guides. The leading run faces the tractor
+# when the tail is lowered. Only this body declares the excavation face.
+[[body]]
+name = "bar"
+part = "bar"
+origin = [0,1.37,-8.82]
+mass = 4750
+center_of_mass = [0,1.68,-5.82]
+inertia_box = [0.96,0.46,2.92]
+cut = { sharpness = 0.017, face = { width = 2.00, height = 0.31, thickness = 0.065, at = [0,1.37,-8.82] } }
+grains = true
+shape = [
+ { box = [0.20,0.32,2.56], at = [0,1.68,-6.05] },
+ { box = [1.00,0.055,0.185], at = [0,1.425,-8.635] },
+ { box = [0.88,0.043,2.42], at = [0,1.345,-6.03] },
+ { box = [0.88,0.045,2.42], at = [0,2.01,-6.03] },
+ # Trailing shoe. The arch is carried rigidly by the bar.
+ { box = [0.92,0.18,0.044], at = [0,2.535,-9.88], rot_deg = [-13.75,0,0] }
+]
+
+# Independent guide lanes inside the bar carry four soil flights.
+[[body]]
+name = "runner1"
+part = "runner1"
+origin = [-0.41, 1.68, -7.74]
+mass = 80
+center_of_mass = [-0.41, 1.68, -7.74]
+inertia_box = [0.045, 0.075, 0.11]
+shape = [{ box = [0.045, 0.075, 0.11], at = [-0.41, 1.68, -7.74], ground = false }]
+
+[[body]]
+name = "flight1"
+part = "flight1"
+origin = [0, 1.085, -7.74]
+mass = 145
+center_of_mass = [0, 1.085, -7.74]
+inertia_box = [0.985, 0.117, 0.074]
+cut = { sharpness = 0.018 }
+grains = true
+shape = [{ box = [0.985, 0.117, 0.074], at = [0, 1.085, -7.74] }]
+
+[[body]]
+name = "runner2"
+part = "runner2"
+origin = [-0.28, 1.68, -4.36]
+mass = 80
+center_of_mass = [-0.28, 1.68, -4.36]
+inertia_box = [0.045, 0.075, 0.11]
+shape = [{ box = [0.045, 0.075, 0.11], at = [-0.28, 1.68, -4.36], ground = false }]
+
+[[body]]
+name = "flight2"
+part = "flight2"
+origin = [0, 1.085, -4.36]
+mass = 145
+center_of_mass = [0, 1.085, -4.36]
+inertia_box = [0.985, 0.117, 0.074]
+cut = { sharpness = 0.018 }
+grains = true
+shape = [{ box = [0.985, 0.117, 0.074], at = [0, 1.085, -4.36] }]
+
+[[body]]
+name = "runner3"
+part = "runner3"
+origin = [0.28, 1.68, -4.36]
+mass = 80
+center_of_mass = [0.28, 1.68, -4.36]
+inertia_box = [0.045, 0.075, 0.11]
+shape = [{ box = [0.045, 0.075, 0.11], at = [0.28, 1.68, -4.36], ground = false }]
+
+[[body]]
+name = "flight3"
+part = "flight3"
+origin = [0, 2.275, -4.36]
+mass = 145
+center_of_mass = [0, 2.275, -4.36]
+inertia_box = [0.985, 0.117, 0.074]
+cut = { sharpness = 0.018 }
+grains = true
+shape = [{ box = [0.985, 0.117, 0.074], at = [0, 2.275, -4.36] }]
+
+[[body]]
+name = "runner4"
+part = "runner4"
+origin = [0.41, 1.68, -7.74]
+mass = 80
+center_of_mass = [0.41, 1.68, -7.74]
+inertia_box = [0.045, 0.075, 0.11]
+shape = [{ box = [0.045, 0.075, 0.11], at = [0.41, 1.68, -7.74], ground = false }]
+
+[[body]]
+name = "flight4"
+part = "flight4"
+origin = [0, 2.275, -7.74]
+mass = 145
+center_of_mass = [0, 2.275, -7.74]
+inertia_box = [0.985, 0.117, 0.074]
+cut = { sharpness = 0.018 }
+grains = true
+shape = [{ box = [0.985, 0.117, 0.074], at = [0, 2.275, -7.74] }]
+
+[[body]]
+name = "shuttle"
+part = "shuttle"
+origin = [-1.05, 1.875, -2.43]
+mass = 125
+center_of_mass = [-1.05, 1.875, -2.43]
+inertia_box = [0.085, 0.09, 0.24]
+shape = [{ box = [0.085, 0.09, 0.24], at = [-1.05, 1.875, -2.43], ground = false }]
+
+[[body]]
+name = "sweep"
+part = "sweep"
+origin = [-1.05, 1.015, -2.43]
+mass = 140
+center_of_mass = [-1.05, 1.015, -2.43]
+inertia_box = [0.047, 0.22, 0.315]
+grains = true
+shape = [{ box = [0.047, 0.22, 0.315], at = [-1.05, 1.015, -2.43], ground = false }]
+
+[[joint]]
+name = "boom"
+kind = "hinge"
+parent = "carrier"
+child = "bar"
+at = [0,1.68,-3.55]
+axis = [1,0,0]
+min_deg = -63
+max_deg = 7
+start_deg = 0
+
+[[joint]]
+name = "feed1"
+kind = "slider"
+parent = "bar"
+child = "runner1"
+at = [-0.41, 1.68, -7.74]
+axis = [0, 0, 1]
+min = -1.415
+max = 4.795
+
+[[joint]]
+name = "rise1"
+kind = "slider"
+parent = "runner1"
+child = "flight1"
+at = [0, 1.085, -7.74]
+axis = [0, 1, 0]
+min = -0.01
+max = 1.2
+
+[[joint]]
+name = "feed2"
+kind = "slider"
+parent = "bar"
+child = "runner2"
+at = [-0.28, 1.68, -4.36]
+axis = [0, 0, 1]
+min = -4.795
+max = 1.415
+
+[[joint]]
+name = "rise2"
+kind = "slider"
+parent = "runner2"
+child = "flight2"
+at = [0, 1.085, -4.36]
+axis = [0, 1, 0]
+min = -0.01
+max = 1.2
+
+[[joint]]
+name = "feed3"
+kind = "slider"
+parent = "bar"
+child = "runner3"
+at = [0.28, 1.68, -4.36]
+axis = [0, 0, 1]
+min = -4.795
+max = 1.415
+
+[[joint]]
+name = "rise3"
+kind = "slider"
+parent = "runner3"
+child = "flight3"
+at = [0, 2.275, -4.36]
+axis = [0, 1, 0]
+min = -1.2
+max = 0.01
+
+[[joint]]
+name = "feed4"
+kind = "slider"
+parent = "bar"
+child = "runner4"
+at = [0.41, 1.68, -7.74]
+axis = [0, 0, 1]
+min = -1.415
+max = 4.795
+
+[[joint]]
+name = "rise4"
+kind = "slider"
+parent = "runner4"
+child = "flight4"
+at = [0, 2.275, -7.74]
+axis = [0, 1, 0]
+min = -1.2
+max = 0.01
+
+[[joint]]
+name = "cast"
+kind = "slider"
+parent = "carrier"
+child = "shuttle"
+at = [-1.05, 1.875, -2.43]
+axis = [1, 0, 0]
+min = 0
+max = 3.85
+
+[[joint]]
+name = "clear"
+kind = "slider"
+parent = "shuttle"
+child = "sweep"
+at = [-1.05, 1.015, -2.43]
+axis = [0, 1, 0]
+min = 0
+max = 0.52
+
+[[seat]]
+name = "station"
+body = "carrier"
+eye = [0,3.16,-0.58]
+fov_deg = 88
+chase_focus = { body = "carrier", at = [0,0,-2.12], up = 1.08 }
+chase_distance_scale = 1.65
+
+[[engine]]
+name = "diesel"
+seat = "station"
+power = 540000
+idle_rpm = 710
+rated_rpm = 1850
+start_s = 2.0
+
+[[control]]
+name = "travel"
+kind = "axis"
+label = "Travel"
+ends = ["reverse","forward"]
+key = "Up / Down"
+pad = "-LS y"
+
+[[control]]
+name = "steering"
+kind = "axis"
+label = "Steer tracks"
+ends = ["left","right"]
+key = "Right / Left"
+pad = "LS x"
+
+[[control]]
+name = "brake"
+kind = "hold"
+label = "Brake"
+key = "Space"
+pad = "B"
+
+[[control]]
+name = "speed"
+kind = "select"
+positions = [0.05,0.14,1.0]
+start = 1
+
+[[control]]
+name = "dig"
+kind = "toggle"
+label = "Dig to set depth / stow"
+key = "/"
+pad = "X"
+
+[[control]]
+name = "lift"
+kind = "axis"
+label = "Manual boom height"
+ends = ["lower","raise"]
+key = "W / S"
+pad = "-RS y"
+
+[[control]]
+name = "higher"
+kind = "press"
+label = "Shallower by 0.25 m"
+key = "."
+
+[[control]]
+name = "lower"
+kind = "press"
+label = "Deeper by 0.25 m"
+key = ","
+
+[[filter]]
+name = "mixer"
+throttle = "travel.value"
+steer = "steering.value"
+
+[[track_pair]]
+name = "belts"
+x = 1.46
+axle_y = 0.50
+stations = 9
+spacing = 0.475
+radius = 0.50
+width = 0.72
+rolling_resistance = 0.04
+
+[[hydrostatic_drive]]
+name = "transmission"
+engine = "diesel"
+tracks = "belts"
+left = "mixer.left"
+right = "mixer.right"
+brake = "brake.value"
+range = { share = "speed.value" }
+top_speed = 2.50
+rimpull = 385000
+stroke_s = 0.62
+brake_rise_s = 0.17
+pivot_speed = 0.74
+turn_speed = 0.90
+
+[[pump]]
+name = "pump"
+engine = "diesel"
+
+[[ram]]
+name = "hoist"
+joint = "boom"
+pump = "pump"
+ask = "lift.value"
+rate_deg = 8
+relief = 405000
+
+[[ram]]
+name = "feed1_ram"
+joint = "feed1"
+pump = "pump"
+rate = 2.45
+relief = 25500
+
+[[ram]]
+name = "rise1_ram"
+joint = "rise1"
+pump = "pump"
+rate = 2.45
+relief = 17000
+
+[[ram]]
+name = "feed2_ram"
+joint = "feed2"
+pump = "pump"
+rate = 2.45
+relief = 25500
+
+[[ram]]
+name = "rise2_ram"
+joint = "rise2"
+pump = "pump"
+rate = 2.45
+relief = 17000
+
+[[ram]]
+name = "feed3_ram"
+joint = "feed3"
+pump = "pump"
+rate = 2.45
+relief = 25500
+
+[[ram]]
+name = "rise3_ram"
+joint = "rise3"
+pump = "pump"
+rate = 2.45
+relief = 17000
+
+[[ram]]
+name = "feed4_ram"
+joint = "feed4"
+pump = "pump"
+rate = 2.45
+relief = 25500
+
+[[ram]]
+name = "rise4_ram"
+joint = "rise4"
+pump = "pump"
+rate = 2.45
+relief = 17000
+
+[[ram]]
+name = "cast_ram"
+joint = "cast"
+pump = "pump"
+rate = 2.25
+relief = 17000
+
+[[ram]]
+name = "clear_ram"
+joint = "clear"
+pump = "pump"
+rate = 1.65
+relief = 10000
+
+[[recovery]]
+body = "carrier"
+side = "front"
+at = [0,1.03,3.30]
+
+[[lamp]]
+part = "carrier"
+at = [0.72,3.63,0.08]
+aim = [0.14,-0.34,1]
+
+[[lamp]]
+part = "carrier"
+at = [-0.72,3.63,0.08]
+aim = [-0.14,-0.34,1]
+
+[[lamp]]
+part = "carrier"
+at = [0.72,3.63,-1.81]
+aim = [0.12,-0.40,-1]
+
+[[lamp]]
+part = "carrier"
+at = [-0.72,3.63,-1.81]
+aim = [-0.12,-0.40,-1]
+
+[warning_light]
+part = "carrier"
+at = [0.52,3.89,-1.42]
+
+[[engine_voice]]
+name = "sound"
+engine = "diesel"
+gain = 0.14
+cylinders = 6
+pipe_m = 1.84
+muffler_m = 0.90
+stack_m = 1.28
+turbo = 0.065
+mode_q = 2.9
+outlet_hz = 1070
+fan = 0.03
+
+[model]
+file = "t320.mesh"
+rig = "t320_rig.toml"
+frames = [
+ { body = "carrier", at = [0, 0, 0] },
+ { body = "bar", at = [0, 1.37, -8.82] },
+ { body = "runner1", at = [-0.41, 1.68, -7.74] },
+ { body = "flight1", at = [0, 1.085, -7.74] },
+ { body = "runner2", at = [-0.28, 1.68, -4.36] },
+ { body = "flight2", at = [0, 1.085, -4.36] },
+ { body = "runner3", at = [0.28, 1.68, -4.36] },
+ { body = "flight3", at = [0, 2.275, -4.36] },
+ { body = "runner4", at = [0.41, 1.68, -7.74] },
+ { body = "flight4", at = [0, 2.275, -7.74] },
+ { body = "shuttle", at = [-1.05, 1.875, -2.43] },
+ { body = "sweep", at = [-1.05, 1.015, -2.43] }
+]

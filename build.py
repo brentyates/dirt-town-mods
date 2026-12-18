@@ -46,10 +46,11 @@ def pb_assets():
 def vehicle(folder):
     base = SRC / folder
     version = tomllib.loads((base / 'mod.toml').read_text())['version']
-    if folder == 'sc_m800':
+    standalone = {'sc_m800':'Prairie-Breaker-M800', 'sc_t320':'Prairie-Channel-T320'}
+    if folder in standalone:
         files = {f.name: f.read_bytes() for f in base.iterdir()
                  if f.suffix in {'.toml','.mesh','.jpg','.luau'}}
-        return package(f'Prairie-Breaker-M800-v{version}-Mac',
+        return package(f'{standalone[folder]}-v{version}-Mac',
                        {folder + '/' + k:v for k,v in files.items()})
     source = (SRC / 'grade_core.luau').read_text() + '\n'
     if folder == 'sc_pb600':
@@ -78,7 +79,8 @@ def vehicle(folder):
 
 
 def build():
-    archives = [vehicle('sc_g14'), vehicle('sc_prairie'), vehicle('sc_m800'), vehicle('sc_d9')]
+    archives = [vehicle('sc_g14'), vehicle('sc_prairie'), vehicle('sc_m800'), vehicle('sc_d9'),
+                vehicle('sc_t320')]
     if pb_assets():
         archives.append(vehicle('sc_pb600'))
     return archives
