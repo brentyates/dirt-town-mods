@@ -121,6 +121,16 @@ Using the installed scripts with the road and groomer test fixtures, hold speed 
 
 **Installation and pending drive.** All six archives passed `python3 verify.py` with the Mac plugin checks. All six installed D9 files matched v9 after backing up v8 and local saves. Dirt Town stayed closed. Confirm that a saved machine restores with the added axis. Check float over bumps, pitch under tree contact, clearance over crests, and grade recovery after a loaded stop. Compare rutting, turning and climbing on similar soil. The Mac terrain readings and actual grip gains still need field checks.
 
+### D9 v9 Valley drive
+
+**Observed in game.** The v9 session logged 537 D9 samples, including 304 straight forward AUTO samples. All 304 received the nine-point profile. Median absolute centre error fell from 12.7 cm in the earlier v8 drive to 5.6 cm. Both-track spin was flagged in 3 of 304 forward AUTO samples, previously 30 of 393. Individual track trim appeared in three samples, all 5% on the right. These are different passes and the logger samples transitions more often. The comparison cannot isolate the effect of grip or measure time spent stuck.
+
+**Stall protection.** None of the 24 samples with a stall flag and active relief requested lowering, compared with 17 of 40 in v8. Six of the 42 stall samples still commanded down with relief inactive. The strongest asked for 61% down at 0.04 m/s with full drive load. On two transitions from the full 20 cm allowance to coasting, the hoist changed from hold to full down with neutral blade controls. On one of these the arm reached its lower stop by the next sample.
+
+**Offline reproduction.** With the installed script and the [D9 fixture](../tests/d9.lua), hold speed at 0.04 m/s, belts at 0.09 and 0.15 m/s, load at 1, cut at 43,320, pin at −4.7°, error at −0.127 m, cross at 0.101 m and minimum clearance at −0.28 m. Initial command was −0.609 and became nonnegative at 0.167 s. In a separate fixed-pose test, build full relief at 0.20 m/s with the blade on grade. Move the target 0.713 or 0.328 m below the edge, then release forward. Both changed from 0 to −1 in one tick at 30, 60 and 120 Hz. This tests valve requests only.
+
+**Next checks.** Test inhibiting descent immediately on a loaded, near-stationary cut while keeping the delay for upward motion. Ease out of relief on pedal release without delaying manual takeover. Of 57 forward AUTO errors above 50 cm, 40 had the blade near its lower stop and four near its upper stop. At 31.6° nose up the tractor still advanced at 0.99 m/s with grade 2.192 m below the fully lowered edge. Check shallow successive cuts on a steep approach separately from traction. No vehicle changes in this review.
+
 ## Prairie D9 v8
 
 **Rear clearance and balance.** The same `sc_d9` now carries 5,550 kg of fixed ballast in place of the ripper and linkage. The weight sits 2.68 m behind the track midpoint with its lower face 945 mm above flat ground. The hitch is at the back of the weight. This shortens the tail by about 86 cm from the old neutral pose. The three remaining bodies total 50,684 kg. Across 14,641 sampled blade positions, gravity projected inside the track ends by at least 82 cm on a 45° ascent and 45 cm on a 40° descent. These static calculations assume full support and no blade load. They do not predict climb ability.
