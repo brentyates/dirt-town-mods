@@ -10,6 +10,8 @@ function body:position()return p end
 function body:up()return u end
 function body:forward()return f end
 function body:height()return p.y-ground end
+local lock, axle, valve, manual=false,0,nil,0
+function grade:locked()return lock end
 function grade:error()return err end
 function grade:cross_error()return cross end
 function grade:engaged()return held end
@@ -17,11 +19,11 @@ function grade:let_go()held=false end
 machine={
   grade=function()return grade end,body=function()return body end,
   occupied=function()return true end,running=function()return true end,
-  braking=function()return false end,lever=function()return 0 end,
+  braking=function()return false end,lever=function(n)return n=="bank" and manual or 0 end,
   forward_speed=function()return speed end,cut_force=function()return cut end,
-  joint=function(n)if n=='gate' then return 37 elseif n=='push' then return 0 end end,
+  joint=function(n)if n=='rear_mount' then return axle elseif n=='gate' then return 37 elseif n=='push' or n=='drop' or n=='haul' then return 0 end end,
   ram=function(n)return {ask=function(_,v)
-    if n=='height' then ask=v elseif n=='unload' then push=v end
+    if n=='cross_level' then assert(lock and not valve);valve=v elseif n=='height' then ask=v elseif n=='unload' then push=v end
   end}end
 }
 local function vec(x,y,z)return {x=x,y=y,z=z}end
@@ -51,7 +53,7 @@ local function pose(z,along,bank,pitch,roll,below,depth,offset)
   cross=3*(r.y-g/math.sqrt(1+g*g))
 end
 local function tick(dt)
-  ask,push=nil,nil
+  ask,push,valve=nil,nil,nil
   step(dt)
   assert(held and ask and not push,'lost grade or false feed on finished road')
 end
@@ -94,4 +96,57 @@ for _,hz in ipairs({30,60,120})do
     assert(math.abs(below+math.abs(cross)/2)<.0031,'low end off grade')
   end
   output('PS14 knife, bank, reference switches, offset, re-engagement passed',hz,'Hz')
+end
+
+-- Supported rear axle with a 100 ms valve delay. The carrier follows
+-- uneven wheel tracks while the knife tracks a separate design plane.
+lock=true
+for _,hz in ipairs({30,60,120})do
+  local dt,worst=1/hz,0
+  for _,sign in ipairs({-1,1}) do
+    for _,bank in ipairs({0,.03,-.03}) do
+      dofile(arg[1])
+      held,speed,cut,axle=true,1.5,0,0
+      local below,delay=.04,{}
+      for i=1,7*hz do
+        local roll=math.rad(sign*6+axle)
+        pose(speed*i*dt,.08,bank,.08,roll,below,0)
+        tick(dt)
+        if i==1 then assert(valve*sign<0,'rear carrier reversed') end
+        delay[i]=valve or 0
+        axle=axle+5*dt*(delay[i-math.floor(hz*.10)] or 0)
+        assert(math.abs(axle)<=9)
+        below=below+.32*ask*dt
+        if i>6*hz then
+          worst=math.max(worst,math.abs(below)+.5*math.abs(cross))
+        end
+      end
+    end
+    -- Beyond travel the low corner must stay up, without pumping into
+    -- the stop. A change of slope should immediately reverse the valve.
+    dofile(arg[1])
+    held,axle=true,-sign*9
+    local below=0
+    for i=1,3*hz do
+      pose(speed*i*dt,0,0,0,math.rad(sign*4),below,0)
+      tick(dt)
+      assert(not valve)
+      below=below+.32*ask*dt
+    end
+    assert(math.abs(below+.5*math.abs(cross))<.0031)
+    pose(5,0,0,0,math.rad(-sign*4),below,0)
+    tick(dt);assert(valve*sign>0)
+    -- Enter the last 0.1 degree of travel with a full correction request.
+    axle=sign*8.9
+    tick(dt);assert(valve*sign>0 and math.abs(valve)<=.201)
+    lock=false
+    tick(dt);assert(not valve,'unlocked grade moved the rear mount')
+    lock=true
+    valve,manual,ask=nil,sign,nil
+    step(dt);assert(not held and not valve and not ask)
+    manual,held,axle=0,true,nil
+    step(dt);assert(not held and not valve and not ask)
+  end
+  output('PS14 cross-level worst settled corner error (m)',worst,hz,'Hz')
+  assert(worst<.008)
 end

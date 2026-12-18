@@ -72,7 +72,11 @@ local function handleMaterial(dt, err, gap, v, force, gate, stroke, roadInfo)
     local clearance = gap - err
     local grid=roadInfo and roadInfo.grid
     local buried=grid and grid.clearance<-.08 or clearance<-.08
-    local cutting = force >= 1000 and clearance < .025 and gap < .035
+    -- When carving a bench only one end may be biting. Require both
+    -- a high sample and actual ground contact at that same knife end.
+    local edgeCut = grid and force>=15000 and
+        ((grid.left<=-.045 and roadInfo.left>0) or (grid.right<=-.045 and roadInfo.right>0))
+    local cutting = edgeCut or (force >= 1000 and clearance < .025 and gap < .035)
     highTime = high and highTime + dt or 0
     lowTime = low and lowTime + dt or 0
     levelTime = (math.abs(gap) < .035 and force < 1000) and levelTime + dt or 0
@@ -80,10 +84,15 @@ local function handleMaterial(dt, err, gap, v, force, gate, stroke, roadInfo)
     -- Contact can be intermittent, and the terrain query can see a
     -- freshly shaved surface. Bound the force-based allowance to 5 cm.
     if cutting and gate >= 20 and stroke <= .015 and v > .05 then
-        local depth = math.clamp(math.max(-clearance, math.min(.05, force/800000)), 0, .12)
+        local narrow = edgeCut and not high
+        local depth = math.clamp(math.max(narrow and 0 or -clearance, math.min(.05, force/800000)), 0, .12)
         cuttingTime = cuttingTime + dt
-        swept = math.min(minimumCut, swept + 3*depth*v*dt)
+        swept = math.min(minimumCut, swept + (narrow and 1 or 3)*depth*v*dt)
     end
+    -- Work only with an open gate and a fully retracted plate. A hollow
+    -- or lost traction sends the flight up before it returns to the lip.
+    pickup = gate>=24 and stroke<=.015 and v>.05
+        and (edgeCut or ((cutting or high) and not low)) and rise<=.06
     local ready = hasLoad()
     -- The apron can prepare early, but a prediction never starts ejection.
     local upcoming=roadInfo and roadInfo.ahead and math.abs(roadInfo.ahead)>.075
@@ -146,13 +155,17 @@ local function handleMaterial(dt, err, gap, v, force, gate, stroke, roadInfo)
         if shoulder then deficit=deficit*.60 end
         local demand = takeup and 1 or math.min(1, deficit*v/(1.25*.39))
         feed = math.min(demand, lastFeed + (6+6*fast)*dt)
-        machine.ram("unload"):ask(feed, 1)
+        pickup=false
+        if not plateDemand(feed,stroke) then
+            feed=0
+            return "park-flight"
+        end
         return takeup and "takeup" or "fill"
     end
     return "hold"
 end
 
-local function work(dt, err, angle)
+local function work(dt, err, angle, cross, axle, bank)
     if not number(dt) or dt <= 0 or dt > .12 or not machine.occupied() or not machine.running() then
         return false
     end
@@ -182,6 +195,7 @@ local function work(dt, err, angle)
     if roadInfo and roadInfo.grid then gap=roadInfo.grid.gap end
     currentGap=gap
     local stop = angle and ((angle<=-1.80 and err>.15) or (angle>=12.98 and err<-.15))
+    if axle and math.abs(axle)>8.9 and axle*cross<0 and math.abs(cross)>.06 then stop=true end
     if stop or math.abs(err)>.85 or (gap and math.abs(gap)>2.5) then
         outside=outside+dt
         if outside>=.75 and not warned then
@@ -200,36 +214,51 @@ local function work(dt, err, angle)
     if traceTime <= 0 and (v > 0 or travel >= .70 or returning) and type(print) == "function" then
         traceTime = 1
         local function fmt(value) return value and string.format("%.3f",value) or "?" end
-        print(string.format("PS14-auto grid=%s action=%s loaded=%s v=%.2f gap=%s err=%.3f cut=%.0f rise=%.3f gate=%.1f stroke=%.3f feed=%.2f loss=%d strain=%d native=%.3f slope=%s ahead=%s",
+        print(string.format("PS14-auto grid=%s action=%s loaded=%s v=%.2f gap=%s err=%.3f cut=%.0f rise=%.3f gate=%.1f stroke=%.3f feed=%.2f loss=%d strain=%d native=%.3f slope=%s ahead=%s cross=%.3f axle=%s bank=%.2f flight=%s haul=%s drop=%s",
             roadInfo and roadInfo.grid and "9" or "off", action,tostring(hasLoad()),v,fmt(gap),err,cut,rise,
             gate,stroke,feed,losing and 1 or 0,roadInfo and roadInfo.strain and 1 or 0,
-            nativeError,fmt(slope),fmt(roadInfo and roadInfo.ahead)))
+            nativeError,fmt(slope),fmt(roadInfo and roadInfo.ahead),cross,fmt(axle),bank,phase,fmt(haul),fmt(drop)))
     end
     return true
 end
 
-function step(dt)
+local function autoStep(dt)
     pcall(fleetInput,dt)
     if not grade:engaged() then resetPass() return end
-    local ok, err = pcall(readGrade, grade, false)
-    if not ok or not usable(err) or math.abs(machine.lever("lift")) > .10 then
+    local locked = grade:locked()
+    local ok, err, cross = pcall(readGrade, grade, locked)
+    if not ok or not usable(err) or not usable(cross) or math.abs(cross)>3
+        or math.abs(machine.lever("lift")) > .10 or math.abs(machine.lever("bank")) > .06 then
         resetPass()
         grade:let_go()
         return
     end
+    local bank, axle = 0, nil
+    if locked then
+        local valid, demand, angle = pcall(crossValve, cross, dt)
+        if not valid or not usable(demand) then
+            resetPass()
+            grade:let_go()
+            return
+        end
+        bank, axle = demand, angle
+    end
     nativeError = err
-    local measured, centre, bankLift = pcall(knifeError, err)
-    if measured and usable(centre) and usable(bankLift) then
-        err, endLift = centre, math.min(.60, bankLift)
+    local measured, centre, delta = pcall(knifeError, err, locked and cross or nil)
+    if measured and usable(centre) and usable(delta) then
+        err, cross = centre, delta
     else
         resetSurvey()
-        endLift = 0
     end
+    -- Protect the low end during roll and at the stops, without reporting
+    -- the extra lift as missing material to the ejector.
+    local left,right = gradeEnds(err,cross)
+    endLift = math.min(.60,math.max(left,right)-err)
     -- A failed optional sensor or a brake pauses work, leaving grade usable.
     currentGap=nil
     local read,angle=pcall(machine.joint,"trunnion")
     if not read or not number(angle) then angle=nil end
-    local valid, status = pcall(work, dt, err, angle)
+    local valid, status = pcall(work, dt, err, angle, cross, axle, bank)
     if valid and status == "manual" then
         resetPass()
         grade:let_go()
@@ -249,5 +278,25 @@ function step(dt)
             effort=limitTrunnion(effort,angle,err,currentGap,dt)
         end
         lift:ask(-effort, 1)
+        if bank~=0 and machine.occupied() and machine.running() then
+            machine.ram("cross_level"):ask(bank, 1)
+        end
     end
+end
+
+function step(dt)
+    pickup,haul,drop=false,nil,nil
+    local powered=machine.occupied() and machine.running()
+    if powered then
+        local valid,h,d=pcall(flightPosition)
+        if valid then haul,drop=h,d end
+    end
+    autoStep(dt)
+    if not powered then phaseTo("park") return end
+    local hand=machine.lever("pusher")
+    if number(hand) and math.abs(hand)>.05 then
+        pickup=false
+        plateDemand(hand,machine.joint("push"))
+    end
+    flightStep(dt)
 end

@@ -90,12 +90,10 @@ for _,issue in ipairs({'height','nil','infinite','nan','bad'})do
     failed=issue
     err=({infinite=math.huge,nan=0/0,bad='oops'})[issue]
     neutral()
-    if not ps then
-        init();locked=true;err=.03
-        failed=issue=='height' and 'cross' or issue
-        cross=({infinite=math.huge,nan=0/0,bad='oops'})[issue]
-        neutral()
-    end
+    init();locked=true;err=.03
+    failed=issue=='height' and 'cross' or issue
+    cross=({infinite=math.huge,nan=0/0,bad='oops'})[issue]
+    neutral()
 end
 for _,direction in ipairs({-1,1})do
     init()

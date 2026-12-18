@@ -190,6 +190,23 @@ for _,hz in ipairs({30,60,120}) do
     run(2)
     assert(not cmd.unload,'empty load pushed')
     if scraper then
+        for _,side in ipairs({1,-1}) do
+            start()
+            s.grid={.10,.10,.10,0,0,0,0,0,0}
+            s.grid[side==1 and 1 or 3]=-.08
+            s.hit,s.force=-side,40000
+            run(.25)
+            assert(not cmd.plunge,'wrong end started elevator')
+            s.hit=side
+            run(.25)
+            assert(cmd.plunge==1 and not cmd.unload,'one-sided cut missed')
+            run(1)
+            s.hit,s.force=nil,0
+            s.grid[1],s.grid[3]=.10,.10
+            run(.4)
+            assert(not cmd.unload,'partial cut counted at full width')
+        end
+        start()
         s.depth,s.force,s.nextHeight=.08,60000,0
         run(1.2)
         s.depth,s.force,s.gate=0,0,5

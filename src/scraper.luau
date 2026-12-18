@@ -29,7 +29,7 @@ local function vectorOK(v)
     return number(v.x) and number(v.y) and number(v.z)
 end
 
-local function knifeError(native)
+local function knifeError(native, lockedCross)
     local bowl = machine.body("bowl")
     local p, u, f = bowl:position(), bowl:up(), bowl:forward()
     if not vectorOK(p) or not vectorOK(u) or not vectorOK(f) or u.y < .70 or u.y > 1.001 then
@@ -51,8 +51,11 @@ local function knifeError(native)
     local sx, sy, sz = x+dx, y+dy+native, z+dz
     rx, rz = rx/span, rz/span
     -- Native cross error is the difference in end heights over 3 m.
-    local ok, cross = pcall(grade.cross_error, grade)
-    if not ok or not usable(cross) then cross = 3*ry end
+    local cross = lockedCross
+    if not cross then
+        local ok, value = pcall(grade.cross_error, grade)
+        cross = ok and usable(value) and value or 3*ry
+    end
     local bank = math.clamp(ry - cross/3, -.6, .6)
     local across = bank / math.sqrt(1-bank*bank)
 
@@ -77,7 +80,7 @@ local function knifeError(native)
         end
     end
     if not baseX and switchFrames == 0 then baseX, baseY, baseZ = sx, sy, sz end
-    if not slope then return native, 0 end
+    if not slope then return native, lockedCross or 0 end
     local gx, gz = across*rx-slope*rz, across*rz+slope*rx
     -- Approximate the small horizontal shift of the terrain query on
     -- a finished grade. The actual soil slope is unavailable.
@@ -89,11 +92,19 @@ local function knifeError(native)
         switchFrames = switchFrames - 1
     end
     lastX, lastY, lastZ = x, target, z
-    -- The trunnion cannot bank. Protect the low end without counting
-    -- that lift as missing material in the centre of the road.
-    local centre = lastY-y
-    local left, right = gradeEnds(centre, cross)
-    return centre, math.max(left,right)-centre
+    return lastY-y, cross
+end
+
+-- The rear carrier turns about -Z relative to the pan. With both rear
+-- tyres planted, positive stroke raises the +X (left) end of the knife.
+-- Use measured end error, not the axle angle, to follow a banked road.
+local function crossValve(cross, dt)
+    local angle = machine.joint("rear_mount")
+    if not usable(angle) or math.abs(angle)>10 then return nil end
+    if not usable(dt) or dt<=0 or dt>.12 or math.abs(cross)<=.005 then return 0,angle end
+    local span = 5*math.max(.10,dt)
+    local demand = math.clamp(-8*cross,-1,1)
+    return math.clamp(demand, math.min(0,(-9-angle)/span), math.max(0,(9-angle)/span)),angle
 end
 
 -- The native target and sticks stay read-only. Relief uses the actual

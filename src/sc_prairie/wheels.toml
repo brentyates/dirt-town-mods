@@ -62,3 +62,27 @@ frame = 0
 up = "x"
 barrel = "bail_r_barrel"
 rod = "bail_r_rod"
+
+[[pinned_ram]]
+frame = 2
+up = "x"
+barrel = "bank_l_barrel"
+rod = "bank_l_rod"
+
+[[pinned_ram]]
+frame = 2
+up = "x"
+barrel = "bank_r_barrel"
+rod = "bank_r_rod"
+
+[[pinned_ram]]
+frame = 5
+up = "x"
+barrel = "plunge_l_barrel"
+rod = "plunge_l_rod"
+
+[[pinned_ram]]
+frame = 5
+up = "x"
+barrel = "plunge_r_barrel"
+rod = "plunge_r_rod"

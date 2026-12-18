@@ -130,6 +130,32 @@ shape = [
  { box = [0.065, 0.107, 0.088], at = [-0.67, 2.260567, 6.562107] }
 ]
 
+# Two nested slides give the flight a loaded stroke and a raised return.
+# All positions here are parked. Only the steel flight meets loose soil.
+[[body]]
+name = "carriage"
+part = "carriage"
+origin = [0,2.25,-0.186]
+mass = 255
+center_of_mass = [0,2.15,-0.186]
+inertia_box = [1.40,0.22,0.07]
+shape = [
+ { box = [0.11,0.18,0.035], at = [1.29,2.12,-0.186], ground = false },
+ { box = [0.11,0.18,0.035], at = [-1.29,2.12,-0.186], ground = false }
+]
+
+[[body]]
+name = "flight"
+part = "flight"
+origin = [0,1.49,-0.156]
+mass = 205
+center_of_mass = [0,1.49,-0.156]
+inertia_box = [1.32,0.16,0.045]
+grains = true
+shape = [
+ { box = [1.32,0.155,0.032], at = [0,1.49,-0.156], rot_deg = [9,0,0], ground = false }
+]
+
 [[joint]]
 name = "hitch_pin"
 kind = "articulation"
@@ -172,17 +198,17 @@ axis = [0,0,1]
 min = 0
 max = 2.50
 
-# Carrier mount axis goes through both wheel centres. It cannot change
-# their height relative to the pan. Only the trunnion controls pitch.
+# Longitudinal pivot through the driven axle midpoint. Positive stroke
+# rolls the carrier relative to the pan, raising the left lip on supported wheels.
 [[joint]]
 name = "rear_mount"
 kind = "hinge"
 parent = "bowl"
 child = "rear_frame"
 at = [0,0.985,-4.37]
-axis = [1,0,0]
-min_deg = -0.1
-max_deg = 0.1
+axis = [0,0,-1]
+min_deg = -9
+max_deg = 9
 
 # Append to preserve the earlier joint order. Zero is the parked position.
 [[joint]]
@@ -195,6 +221,28 @@ axis = [1,0,0]
 min_deg = 0
 max_deg = 61
 start_deg = 0
+
+# Preserve all earlier joint slots. The carriage runs up and aft, with
+# a vertical slide to keep the return run above the incoming cut.
+[[joint]]
+name = "haul"
+kind = "slider"
+parent = "bowl"
+child = "carriage"
+at = [0,2.25,-0.186]
+axis = [0,0.10,-0.994987437]
+min = 0
+max = 1.15
+
+[[joint]]
+name = "drop"
+kind = "slider"
+parent = "carriage"
+child = "flight"
+at = [0,1.49,-0.156]
+axis = [0,-1,0]
+min = 0
+max = 0.65
 
 [[seat]]
 name = "cab"
@@ -273,6 +321,14 @@ ends = ["raise bail","lower bail"]
 key = "J / K"
 pad = "LB + d-pad down / LB + d-pad up"
 
+[[control]]
+name = "bank"
+kind = "axis"
+label = "Cross-level bowl"
+ends = ["right end up","left end up"]
+key = "Left / Right"
+pad = "-RS x"
+
 [[steer]]
 name = "articulate"
 joint = "hitch_pin.steering"
@@ -316,15 +372,18 @@ relief = 290000
 name = "unload"
 joint = "push"
 pump = "hydraulics"
-ask = "pusher.value"
+# Both hand and AUTO extension use the flight clearance check in grade.luau.
 rate = 0.39
 relief = 345000
 
-# Passive hold. No driver input or hydraulic flow to the mount.
+# One valve drives the opposed pair between pan and rear carrier.
 [[ram]]
-name = "rear_hold"
+name = "cross_level"
 joint = "rear_mount"
-rate_deg = 1.0
+pump = "hydraulics"
+ask = "bank.value"
+rate_deg = 5.0
+relief = 280000
 
 # One circuit runs both cylinders. Releasing the lever holds the hinge.
 [[ram]]
@@ -335,13 +394,28 @@ ask = "bail_lift.value"
 rate_deg = 22
 relief = 41500
 
+# Only one flight valve works at a time. Keep the same pump and engine.
+[[ram]]
+name = "convey"
+joint = "haul"
+pump = "hydraulics"
+rate = 1.65
+relief = 32000
+
+[[ram]]
+name = "plunge"
+joint = "drop"
+pump = "hydraulics"
+rate = 1.25
+relief = 18000
+
 # Dirt Town owns the grade hotkey, target selection and engagement.
 [[grade_hold]]
 name = "road"
 engine = "diesel"
 body = "bridge"
 edge = { body = "bowl", across = [1,0,0], width = 3.0 }
-tilt_lock = false
+tilt_lock = true
 
 [wheels]
 radius = 0.985
@@ -416,5 +490,6 @@ frames = [
  { body = "bridge", at = [0,1.63,2.30] },
  { body = "bowl", at = [0,0.48,0] },
  { body = "apron", at = [0,1.75,-1.62] },
- { body = "bail", at = [0,1.30,6.25] }
+ { body = "bail", at = [0,1.30,6.25] },
+ { body = "carriage", at = [0,2.25,-0.186] }
 ]

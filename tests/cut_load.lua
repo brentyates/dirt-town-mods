@@ -5,12 +5,16 @@ local function clamp(x,a,b) return math.max(a,math.min(b,x)) end
 math.clamp=clamp
 local out=print
 local s,ask,unexpected,log,notices
-local grade={engaged=function()return s.held end, error=function()return s.err end,
+local grade={locked=function()return false end,
+  engaged=function()return s.held end, error=function()return s.err end,
              let_go=function()s.held=false end}
 machine={
   grade=function(n)assert(n=='road')return grade end,
   lever=function(n)return s[n] end,
   ram=function(n)
+    if n=='unload' and s.pusher~=0 then
+      return {ask=function(_,v) assert(v==s.pusher) end}
+    end
     if n~='height' then unexpected=n end
     return {ask=function(_,v,r)
       assert(ask==nil and math.abs(v)<=1 and r==1)
@@ -27,8 +31,8 @@ machine={
 }
 print=function(msg)log[#log+1]=msg end
 local function reset()
-  s={held=true,seat=true,running=true,err=0,travel=1,lift=0,door=0,pusher=0,stop=0,
-     gate=36,push=0,braking=false,v=.4,drive=1,force=pull}
+  s={held=true,seat=true,running=true,err=0,travel=1,lift=0,bank=0,door=0,pusher=0,stop=0,
+     gate=36,push=0,haul=0,drop=0,braking=false,v=.4,drive=1,force=pull}
   log,notices,unexpected={},{},nil
   dofile(file)
 end

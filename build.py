@@ -64,6 +64,7 @@ def vehicle(folder):
         stem = f'Prairie-PS14-v{version}'
         step = 'grade.luau'
         source += (SRC / 'scraper.luau').read_text() + '\n'
+        source += (SRC / 'elevator.luau').read_text() + '\n'
         source += (SRC / 'fill.luau').read_text()
     data = {f.name: f.read_bytes() for f in base.iterdir() if f.suffix in {'.toml','.mesh','.jpg'}}
     if folder=='sc_pb600':

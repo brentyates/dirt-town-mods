@@ -34,6 +34,62 @@ def axle_pitch(t):
     return a, a+t
 
 
+def check_flight(item,bodies,rig,model):
+    joints={j['name']:j for j in item['joint']}
+    haul,drop,gate=joints['haul'],joints['drop'],joints['gate']
+    assert haul['parent']=='bowl' and haul['child']==drop['parent']=='carriage'
+    assert drop['child']=='flight' and drop['axis']==[0,-1,0]
+    assert haul['max']==1.15 and drop['max']==.65
+    assert haul['axis']==[0,.10,-.994987437]
+    assert gate['axis']==[-1,0,0] and gate['max_deg']==37
+    for name,slide,speed in [('convey','haul',1.65),('plunge','drop',1.25)]:
+        ram=next(r for r in item['ram'] if r['name']==name)
+        assert ram['pump']=='hydraulics' and ram['joint']==slide and ram['rate']==speed
+    pins=[r for r in rig['pinned_ram'] if r['barrel'].startswith('plunge_')]
+    assert len(pins)==2
+    for r in pins:
+        _,fixed,cap=model[r['barrel']]
+        _,moving,eye=model[r['rod']]
+        assert item['model']['frames'][r['frame']]['body']=='carriage'
+        assert fixed==model['carriage'][0] and moving==model['flight'][0]
+        length=dist([a+b for a,b in zip(haul['at'],cap)],[a+b for a,b in zip(drop['at'],eye)])
+        assert .731+.02<length and length+drop['max']<.731+.726-.04
+    flight,=bodies['flight']['shape']
+    assert bodies['flight']['grains'] and flight['ground']==False
+    assert flight['box']==[1.32,.155,.032] and flight['at']==[0,1.49,-.156]
+    assert flight['rot_deg']==[9,0,0]
+    # Project the entire swept box (both slides, including interrupted
+    # cycles) onto candidate separating axes. The ejector starts take-up
+    # before parking, so include an extra 120 ms of valve travel.
+    def clearance(part,target,angle=0,limit=1.15,stroke=0):
+        x,y,z=part['at']
+        i,j,k=part['box']
+        a=radians(part.get('rot_deg',[0])[0])
+        u,v,w=rotated(target['at'],gate['at'],angle)
+        l,m,n=target['box']
+        _,dy,dz=haul['axis']
+        plunge=drop['max'] if part is flight else 0
+        axes=[abs(x-u)-i-l]
+        for axis in (0,a,angle,atan2(-dy,dz)):
+            for theta in (axis,axis+1.5707963267948966):
+                c,s=cos(theta),sin(theta)
+                radius=abs(cos(theta-a))*j+abs(sin(theta-a))*k
+                radius+=abs(cos(theta-angle))*m+abs(sin(theta-angle))*n
+                r=(dy*c+dz*s)*limit
+                axes.append(abs((y-v-plunge/2)*c+(z-w-stroke/2)*s+r/2)
+                            -radius-(abs(r)+abs(c*plunge)+abs(s*stroke))/2)
+        return max(axes)
+    parts=[flight,*bodies['carriage']['shape']]
+    bowl=min(clearance(p,b) for p in parts for b in bodies['bowl']['shape'])
+    gate_gap=min(clearance(p,b,radians(-i/10)) for p in parts
+                 for b in bodies['apron']['shape'] for i in range(371))
+    eject=min(clearance(p,b,limit=h,stroke=e) for p in parts
+              for b in bodies['ejector']['shape']
+              for h,e in [(1.15,1.25+.39*.12),(.012,joints['push']['max'])])
+    print('PS14 elevator clearances (m), bowl / apron / plate',bowl,gate_gap,eject)
+    assert min(bowl,gate_gap,eject)>0
+
+
 def check(folder):
     item = tomllib.loads((folder/'ps14.toml').read_text())
     bodies = {b['name']:b for b in item['body']}
@@ -42,7 +98,8 @@ def check(folder):
     axis = pin['at']
     assert axis==bail['origin'] and pin['parent']=='tractor' and pin['axis']==[1,0,0]
     assert pin['min_deg']==pin['start_deg']==0 and pin['max_deg']==61
-    assert sum(b['mass'] for b in bodies.values())==30800
+    assert sum(b['mass'] for b in bodies.values() if b['name'] not in ('carriage','flight'))==30800
+    assert sum(b['mass'] for b in bodies.values())==31260
     hoist = next(r for r in item['ram'] if r['joint']==pin['name'])
     assert hoist['pump']=='hydraulics' and hoist['ask']=='bail_lift.value'
     control = next(c for c in item['control'] if c['name']=='bail_lift')
@@ -58,6 +115,7 @@ def check(folder):
         _,parent,position=model[b['part']]
         assert parent==-1 and dist(position,b.get('origin',[0,0,0]))<1e-5
     rig = tomllib.loads((folder/item['model']['rig']).read_text())
+    check_flight(item,bodies,rig,model)
     cylinders = [c for c in rig['pinned_ram'] if c['barrel'].startswith('bail_')]
     assert len(cylinders)==2
     angles=[radians(i/10) for i in range(611)]
@@ -69,6 +127,34 @@ def check(folder):
         lengths=[dist(cap,rotated(eye,axis,a)) for a in angles]
         assert all(u>v for u,v in zip(lengths,lengths[1:]))
         assert min(lengths)>.399+.04 and max(lengths)<.399+.393-.05
+    # Same driven rear axle and pan pivots. Opposed cylinders must stay
+    # captured through the entire roll arc, including both end stops.
+    roll=next(j for j in item['joint'] if j['name']=='rear_mount')
+    axle=next(a for a in item['axle'] if a['name']=='back')
+    assert roll['parent']=='bowl' and roll['child']==axle['body']=='rear_frame'
+    assert roll['axis']==[0,0,-1] and roll['at']==[0,axle['y'],axle['z']]
+    assert (roll['min_deg'],roll['max_deg'])==(-9,9)
+    valve=next(r for r in item['ram'] if r['joint']=='rear_mount')
+    assert valve['name']=='cross_level' and valve['ask']=='bank.value'
+    assert valve['pump']=='hydraulics' and valve['rate_deg']==5
+    assert item['grade_hold'][0]['tilt_lock']
+    lengths=[]
+    for r in rig['pinned_ram']:
+        if not r['barrel'].startswith('bank_'): continue
+        _,fixed,cap=model[r['barrel']]
+        _,moving,eye=model[r['rod']]
+        assert fixed==r['frame']==model['bowl'][0] and moving==model['rear_frame'][0]
+        cap=[a+b for a,b in zip(bodies['bowl']['origin'],cap)]
+        x,y,z=eye
+        span=[]
+        for i in range(-90,91):
+            a=radians(-i/10)
+            pin=(x*cos(a)-y*sin(a),axle['y']+x*sin(a)+y*cos(a),axle['z']+z)
+            span.append(dist(cap,pin))
+        assert min(span)>.688+.08 and max(span)<.688+.61-.06
+        lengths.append(span)
+    assert len(lengths)==2 and max(abs(a-b) for a,b in zip(lengths[0],reversed(lengths[1])))<1e-5
+    print('PS14 cross-level cylinder span (m)',min(lengths[0]),max(lengths[0]))
     front=bodies['tractor']['shape']
     rear=bodies['rear_frame']['shape']
     bar,*arms=bail['shape']

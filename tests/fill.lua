@@ -18,6 +18,7 @@ local body={
   forward=function()return {x=0,z=1}end
 }
 local grade={
+  locked=function()return false end,
   engaged=function()return s.on end,
   let_go=function()s.on=false end,
   error=function()return s.target-s.y end
@@ -34,12 +35,12 @@ machine={
       if s.noAngle then error('missing joint') end
       return s.angle
     end
-    assert(n=='gate' or n=='push')return s[n]
+    assert(n=='gate' or n=='push' or n=='haul' or n=='drop')return s[n]
   end,
   cut_force=function()return s.cut end,
   grade=function(n)assert(n=='road')return grade end,
   ram=function(n)
-    assert(n=='height' or n=='open' or n=='unload')
+    assert(n=='height' or n=='open' or n=='unload' or n=='plunge' or n=='convey')
     return {ask=function(_,v,r)
       assert(asks[n]==nil and math.abs(v)<=1 and r==1)
       asks[n]=v
@@ -49,7 +50,7 @@ machine={
 
 local function start(hz)
   s={y=7,target=7,ground=7,up=.96,seat=true,running=true,on=true,brake=false,
-     gate=0,push=0,cut=0,speed=0,travel=0,angle=6.5}
+     gate=0,push=0,haul=0,drop=0,cut=0,speed=0,travel=0,angle=6.5}
   dt,events=1/hz,{}
   dofile(arg[1])
 end
@@ -58,7 +59,7 @@ local function tick(queue,delay)
   asks={}
   step(dt)
   if s.on then assert(asks.height,'lost grade hold') end
-  if asks.unload and asks.unload>0 then
+  if s.on and asks.unload and asks.unload>0 then
     assert(s.gate>=30 and s.push<2.46 and s.speed>0 and not s.brake)
     assert(s.y-s.ground>=-.08 and math.abs(s.cut)<143500)
   end
@@ -68,6 +69,9 @@ local function tick(queue,delay)
   end
   s.y=s.y-(asks.height or 0)*.32*dt
   s.angle=s.angle+(asks.height or 0)*6*dt
+  assert(not (asks.plunge and asks.convey))
+  s.haul=math.clamp(s.haul+(asks.convey or 0)*1.65*dt,0,1.15)
+  s.drop=math.clamp(s.drop+(asks.plunge or 0)*1.25*dt,0,.65)
   if asks.open and not s.jammed then s.gate=math.clamp(s.gate+asks.open*18*dt,0,37) end
   if asks.unload and not s.stuckRam then s.push=math.clamp(s.push+asks.unload*.39*dt,0,2.5) end
 end
@@ -377,6 +381,7 @@ end
 for _,key in ipairs({'lift','pusher','door'}) do
   for _,sign in ipairs({-1,1})do
     hollow(60);s[key]=sign;tick()
+    if key=='pusher' then assert(asks.unload==sign);asks.unload=nil end
     assert(not s.on and not next(asks),'yield manual '..key)
     s[key]=0;run(.5,true)
     s.on=true;run(1);assert(s.push<=.015 and not asks.unload)
@@ -406,3 +411,102 @@ for _,hz in ipairs({30,60,120})do
 end
 write('PS14 finished +/-8% grades, worst stroke with up to 1 m simulated offset (m)',worst)
 write('PS14 interruptions, hydraulic delays, speed, manual takeover and automatic resume passed')
+
+-- Follow a loose circular clod in a vertical slice of the bowl. Resolve
+-- overlap along the normal of the raked plate, with gravity and a floor.
+-- A displacement check only. No soil cohesion or hydraulic back-pressure.
+local function transport(hz,enabled)
+  start(hz);moving();s.gate=37;s.cut=37000;s.ground=7.10
+  s.on=enabled
+  local c,t=math.cos(math.rad(9)),math.sin(math.rad(9))
+  local radius=.10
+  local y,z,vy=.65+radius,-.37,0
+  local reach,peak,carrying,homed=0,y,false,false
+  for i=1,3*hz do
+    local h,d=s.haul,s.drop
+    tick()
+    if asks.convey then
+      if asks.convey>0 then
+        assert(s.drop>=.638)
+        carrying=true
+      else
+        assert(s.drop<=.012)
+        if s.haul<=.012 then homed=true end
+      end
+    end
+    if homed then break end
+    reach=math.max(reach,s.haul)
+    for j=1,8 do
+      local u=h+(s.haul-h)*j/8
+      local v=d+(s.drop-d)*j/8
+      vy=vy-9.81*dt/8
+      y=y+vy*dt/8
+      local dy,dz=y-(1.49+.10*u-v),z-(-.156-.994987437*u)
+      local a,b=c*dy+t*dz,c*dz-t*dy
+      local ny,nz=a-math.clamp(a,-.155,.155),b-math.clamp(b,-.032,.032)
+      local length=math.sqrt(ny*ny+nz*nz)
+      if length<radius then
+        assert(length>0)
+        local scale=radius/length-1
+        y,z=y+(c*ny-t*nz)*scale,z+(t*ny+c*nz)*scale
+      end
+      if y<=.65+radius then y,vy=.65+radius,0 end
+      peak=math.max(peak,y)
+    end
+  end
+  if enabled then assert(carrying and reach>=1.138 and homed) end
+  return -.37-z,peak-.65-radius
+end
+for _,hz in ipairs({30,60,120}) do
+  local idle=transport(hz,false)
+  local distance,rise=transport(hz,true)
+  write('PS14 elevator proxy',hz,'Hz, net aft travel (m)',distance,'rise (m)',rise)
+  assert(idle==0 and distance>1.00)
+end
+
+for _,hz in ipairs({30,60,120}) do
+  local function midStroke()
+    start(hz);moving();s.cut=37000;s.ground=7.10;s.gate=37
+    run(1.10)
+    assert(s.haul>.50 and s.drop>=.638)
+  end
+  for _,stop in ipairs({'brake','reverse','hollow','manual','sensor'}) do
+    midStroke()
+    if stop=='brake' then s.brake=true
+    elseif stop=='reverse' then s.travel=-1
+    elseif stop=='hollow' then s.ground=6.8;s.cut=0
+    elseif stop=='manual' then s.pusher=1
+    else s.fault='missing' end
+    tick()
+    assert(asks.plunge<0 and not asks.convey)
+    run(2)
+    assert(s.drop<=.012 and s.haul<=.012)
+    if stop=='manual' then assert(not s.on and s.push>.7) end
+    if stop=='hollow' then assert(s.on and s.push>.5) end
+  end
+  -- Hold the carriage against a hard obstruction. Neither automatic nor
+  -- manual dumping may reach the flight. After two attempts stop driving
+  -- into the obstruction until the operator toggles hold.
+  for _,manual in ipairs({true,false}) do
+    midStroke()
+    s.ground=6.8;s.cut=0
+    if manual then s.pusher=1 end
+    local tries,driving=0,false
+    for i=1,hz*6 do
+      local before=s.haul
+      tick()
+      s.haul=before
+      if asks.convey and not driving then tries=tries+1 end
+      driving=asks.convey~=nil
+    end
+    assert(tries==2 and not driving and s.push>=1.25 and s.push<1.27)
+    assert(not asks.unload and s.on~=manual)
+    s.pusher=0;s.on=manual
+    run(1.5)
+    assert(s.haul<=.012 and s.drop<=.012)
+  end
+  start(hz);s.on=false;s.push=1.6;s.haul=0/0;s.pusher=1
+  tick();assert(not asks.unload)
+  s.pusher=-1;tick();assert(asks.unload==-1)
+  write('PS14 elevator interruption, jam cutoff and ejector interlock passed',hz,'Hz')
+end

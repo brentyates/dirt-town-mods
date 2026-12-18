@@ -115,7 +115,7 @@ mkdir -p build
 c++ -std=c++17 -arch arm64 -O2 -Wall -Wextra -Werror -fvisibility=hidden -dynamiclib -undefined dynamic_lookup native/m800_monitor.cpp -o build/prairie_fleet.dylib
 ```
 
-With the game closed, place the library at `~/Library/Application Support/Dirt Town/macloader/mods/prairie_fleet/prairie_fleet.dylib` and install PS14 v24 and G14 v10 in the regular vehicle mods folder. Start the signed **Dirt Town Mod Loader** app to activate it. Launch from Steam for the original controller path. Neither vehicle requires the plugin for basic driving or grade control. The loader and its example code are separate from this repository.
+With the game closed, place the library at `~/Library/Application Support/Dirt Town/macloader/mods/prairie_fleet/prairie_fleet.dylib` and install PS14 v25 and G14 v10 in the regular vehicle mods folder. Start the signed **Dirt Town Mod Loader** app to activate it. Launch from Steam for the original controller path. Neither vehicle requires the plugin for basic driving or grade control. The loader and its example code are separate from this repository.
 
 **Controller bridge.** The loader checks the entry signatures for the named lever reader and the input mixer. A failed reader registration leaves both features off. A failed mixer registration leaves terrain available. The private `pf_` names identify one callback's samples and driver input for the selected Prairie vehicle. Other queries use the game's reader. The script checks a version marker before reading the nine measurements. A failed or nonfinite reading causes the whole grid to be discarded. The fallback uses the [earlier local measurements](engineering.md#ps14-v22-and-g14-v9) and historical samples. Neither method changes stakes. The two logs report `grid=9` or `grid=off`.
 
@@ -125,7 +125,7 @@ With the game closed, place the library at `~/Library/Application Support/Dirt T
 
 The M800 connects `speed.value` to the tracked transmission's `range.share`. The native number keys select nominal limits of 2.7, 5.6 and 7.5 km/h in v2. The player's v1 run confirmed that the tracked package loaded. Keep Speed was on. Actual travel speed by range was not logged in v1.
 
-A native `select` control exposes a share of top speed and a position. The tracked `hydrostatic_drive` accepts a range signal. The PS14 `wheel_drive` and G14 `road_drive` accept throttle and brake signals but have no corresponding range input in this build. Their automatic gear ratios are static. The step API reads throttle and speed and cannot command a drive speed. The available filter mixes throttle and steering into left and right track commands. Connecting the selector directly to throttle would replace the operator’s signed travel input. PS14 v24 and G14 v10 use the game's three-position select and the optional plugin to limit forward pedal demand instead. Keep Speed is a separate game setting and its behaviour needs a field check.
+A native `select` control exposes a share of top speed and a position. The tracked `hydrostatic_drive` accepts a range signal. The PS14 `wheel_drive` and G14 `road_drive` accept throttle and brake signals but have no corresponding range input in this build. Their automatic gear ratios are static. The step API reads throttle and speed and cannot command a drive speed. The available filter mixes throttle and steering into left and right track commands. Connecting the selector directly to throttle would replace the operator’s signed travel input. PS14 v25 and G14 v10 use the game's three-position select and the optional plugin to limit forward pedal demand instead. Keep Speed is a separate game setting and its behaviour needs a field check.
 
 The selector returns 0.10, 0.20 or 1.0. The first two positions target 4 and 8 km/h. Full pull remains available until the last 0.32 m/s below target. The controller tapers the next forward request in 5% steps. Range 3 sends no reduction. The plugin gives the mixer a local copy only when the cap reduces a positive pedal. It checks the machine identity, engine, travel slot and selector, and expires the request after one use or a tick gap. The original pedal is retained for tool relief. This does not shift gears, add power or apply downhill braking.
 
@@ -150,7 +150,7 @@ Use `machine.name(...)` for a function and `handle:method(...)` for a handle. Re
 | `stick(name)` | Looks up a **control** and returns a one-based assignment and a number, or nil for an unassigned control. | The name has no connection to survey stakes. Meaning of the second value needs a controller test. |
 | `grade(name)` | Returns the hold handle. One hold per machine. | PS14 uses `road` and G14 uses `finish`. |
 | `body(name)`, `ram(name)`, `axis(name)` | Named handles. A settable axis must be explicitly configured. | Both resolve rams. PS14 also reads the bowl and can use the tractor for velocity fallback. |
-| `joint(name)`, `joint_speed(name)`, `joint_range(name)` | Position, speed, pair of limits. Hinge positions convert to degrees. Slider positions stay linear. | PS14 reads gate, push and trunnion. G14 reads its linkage including the saddle. Check speed units before extrapolating. |
+| `joint(name)`, `joint_speed(name)`, `joint_range(name)` | Position, speed, pair of limits. Hinge positions convert to degrees. Slider positions stay linear. | PS14 reads gate, push, trunnion, rear_mount, haul and drop. G14 reads its linkage including the saddle. Check speed units before extrapolating. |
 | `joint_load(name)`, `joint_ask(name)` | Numeric readings for a joint. | Compare requests, motion and resistance before diagnosing a stalled linkage. |
 | `engine()`, `running()`, `rpm()`, `stalled()` | Engine state (off, cranking, running), Boolean, number and step-only Boolean respectively. | PS14 checks running while working. Measure rpm against the 2050 and 2100 rpm ratings. Confirm what triggers stalled. |
 | `load()`, `pump_load()`, `drive_load()`, `cut_force()` | Scalar readings as described above. | Separate hydraulic demand from cutting and driving. G14 finishing should preserve the selected target. |
@@ -171,6 +171,14 @@ Use `machine.name(...)` for a function and `handle:method(...)` for a handle. Re
 | Part | `turn(degrees[, second])` converts angular inputs to radians. Use render for exterior parts or cab for inside parts. Parts already posed by physics or the rig are excluded. |
 | Hands | Obtain a fresh handle in cab. `lever(name)` and `brake()` return numbers. `travel()` and `range()` return pairs. Range requires a select control. |
 | Voice | In render, `load(value)` drives an engine voice. `hit(value)`, `land(value)` and `wiggle(value)` drive configured impact sounds. Values clamp to 0–1. Wiggle requires a pinned bucket. |
+
+## PS14 elevator investigation
+
+Static checks on the same Apple Silicon UUID found a dedicated feeder configuration reader at image offset `0x216768`. It loads the belt loop reader at `0x226810` for the native feeder rig. That reader expects both `[loop.belt]` and `[loop.feeder]`, support and segment nodes, take-up and frame data. The feeder also has its own hopper, feed rate, buffer and on-belt volume accounting. None of these routines were called in a running game.
+
+The custom item reader at `0x168aa4` and rig reader around `0x2e9284` expose no feeder loop or material transfer binding. A custom container has a hopper and tipping logic. Rig chains use tailgate lines. The Luau part rotation operation is visual. The Mac loader 0.11.0 `ml_belt` interface describes the player's tool belt. None provides a demonstrated way to move soil from a cutting lip into the bowl.
+
+The [PS14 v25 elevator](engineering.md#ps14-v25) uses a grain-contact body with two driven sliders and position feedback. The ordinary machine script operates it without direct feeder calls or writes to the terrain. Check the PS14-auto trace for flight phase and measured haul and drop in metres. Compare the amount retained, cutting resistance, travel speed and discharge against an equivalent open-bowl pass. The offline contact test cannot verify grain transfer in Dirt Town.
 
 ## Pending live checks
 

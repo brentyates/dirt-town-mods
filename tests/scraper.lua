@@ -2,6 +2,7 @@
 -- Rigid wheel supports, no hose delay, shared pump demand or soil physics.
 local active,manual,e,demand,legacy
 local grade = {
+    locked=function()return false end,
     engaged=function()return active end,
     let_go=function()active=false end,
     error=function()return e end
@@ -10,6 +11,7 @@ machine={occupied=function() return false end,
   grade=function(n)assert(n=="road")return grade end,
   lever=function(n)
     if n=="lift" then return manual end
+    if n=="bank" then return 0 end
     assert(legacy and n:match("^tier_"))
     return 0
   end,

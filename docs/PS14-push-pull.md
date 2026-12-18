@@ -1,6 +1,6 @@
-# Prairie Cut PS14 v24 · hydraulic bail
+# Prairie Cut PS14 v25 · hydraulic bail
 
-The trailing machine operates the black U-shaped bail. A new PS14 starts with the bail raised. Hold **J** to lower and **K** to raise it. On a controller use **LB + D-pad down** or **LB + D-pad up**. Release to hold. A full stroke takes about 2.8 seconds at rated flow. The bowl and grade controls are unchanged.
+The trailing machine operates the black U-shaped bail. A new PS14 starts with the bail raised. Hold **J** to lower and **K** to raise it. On a controller use **LB + D-pad down** or **LB + D-pad up**. Release to hold. A full stroke takes about 2.8 seconds at rated flow. Centre the [cross-level pivot](PS14-loading.md#cross-levelling) for straight push-pull work.
 
 ![Two level scrapers touching at their push pads, bail raised](PS14-raised.jpg)
 

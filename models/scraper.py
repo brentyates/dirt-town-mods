@@ -361,6 +361,14 @@ for s in [-1,1]:
     # Ejector wear rails against both sides of the pan
     box(s*1.407,.663,-2.02,.03,.024,3.28,G)
     hub(1.557*s,1.75,-1.62,.172,.042,W)
+    # Pan lugs behind the ejector. part() corrects the pin to Z = -3.16.
+    box(s*1.326,2.36,-3.94,.466,.145,.168,Y,.015)
+    disk(s*1.14,2.36,-3.94,.089,.208,W,16)
+    disk(s*1.14,2.36,-3.94,.044,.223,A,12)
+    strap(s*1.51,[(-3.50,1.79),(-3.94,2.36)],.114,.134,M)
+    # Slide guides flush with the cheeks outside the ejector sweep.
+    for dy,c,w in ((0,F,.080),(.017,A,.024)):
+        strap(s*1.458,[(-.064,2.011+dy),(-1.36,2.141+dy)],.032,w,c)
 part('bowl',(0,.48,0))
 # The cutting side of the curved apron is tangent to the wear strip.
 arc=[(-.087,.622),(.072,.775),(.235,1.019),(.33,1.269),(.371,1.542),(.335,1.807),(.216,2.081),(.087,2.224)]
@@ -429,6 +437,13 @@ for s,tag in [(1,'l'),(-1,'r')]:
 
 # Rear power pack, fuel tank, rear radiator, fender and push pad
 box(0,1.354,-3.92,3.585,.439,.236,Y,.029)
+# Centre journal and opposed lower clevises on the rocking rear carrier.
+disk(0,.985,-3.96,.183,.32,W,18)
+disk(0,.985,-3.96,.105,.35,G,16)
+box(0,1.154,-3.94,.31,.345,.206,M,.02)
+for s in (-1,1):
+    disk(s*1.14,1.35,-3.94,.088,.244,W,16)
+    disk(s*1.14,1.35,-3.94,.044,.262,A,12)
 plate(0,[(-3.824,1.183),(-4.174,.824),(-4.852,.744),(-5.57,.776),(-6.495,.87),(-6.393,1.79),(-5.979,2.031),(-4.064,1.901)],1.451,W)
 hub(0,.985,-5.15,.32,1.945,F,12)
 plate(0,[(-3.857,1.728),(-3.92,2.334),(-4.144,2.541),(-5.676,2.464),(-6.23,2.208),(-6.39,1.159),(-6.308,1.134),(-6.01,1.991)],1.434,K)
@@ -484,6 +499,36 @@ part('bail',pivot)
 origins=[Vector(struct.unpack_from('<3f',b,36)) for b in parts]
 for s,tag in [(1,'l'),(-1,'r')]:
     ram('bail_'+tag,0,22,(s*.812,1.045,6.42),(s*.812,eye_y,eye_z),.399,.393,.047)
+for s,tag in [(1,'l'),(-1,'r')]:
+    ram('bank_'+tag,2,21,(s*1.14,2.36,-3.16),(s*1.14,1.35,-3.16),.688,.61,.068)
+# A raked wear plate carried by opposed lift cylinders. Slider zero is
+# high and forward, in the space between the apron and the ejector.
+for s in (-1,1):
+    box(s*1.305,2.136,-.186,.24,.32,.07,Y,.012)
+    for dy in (0,.15):
+        hub(s*1.403,2.02+dy,-.186,.043,.06,F,14)
+        hub(s*1.369,2.02+dy,-.186,.025,.028,A,10)
+    disk(s*1.235,2.25,-.186,.063,.076,W,12)
+box(0,2.25,-.186,2.5,.088,.07,M,.008)
+carrier_index=len(parts)
+part('carriage',(0,2.25,-.186))
+def flight_point(y,z):
+    return (-.156+y*sin(rad(9))+z*cos(rad(9)),1.49+y*cos(rad(9))-z*sin(rad(9)))
+def lip(lo,hi,depth,width,c):
+    plate(0,[flight_point(y,z) for y,z in ((lo,-depth),(hi,-depth),(hi,depth),(lo,depth))],width,c)
+lip(-.155,.155,.032,2.64,Y)
+lip(-.157,-.095,.034,2.645,G)
+for k in range(-6,7):
+    z,y=flight_point(-.124,.036)
+    disk(k*.195,y,z,.012,.012,A,6)
+for s in (-1,1):
+    disk(s*1.235,1.49,-.156,.063,.10,W,12)
+flight_index=len(parts)
+part('flight',(0,1.49,-.156))
+origins=[Vector(struct.unpack_from('<3f',b,36)) for b in parts]
+for s,tag in [(1,'l'),(-1,'r')]:
+    ram('plunge_'+tag,carrier_index,flight_index,(s*1.235,2.25,-.186),
+        (s*1.235,1.49,-.156),.731,.726,.041)
 with (out/'prairie.mesh').open('wb') as f:
     f.write(struct.pack('<4s5I',b'DIGM',2,len(parts),len(ranges),len(verts),len(idx)))
     f.write(b''.join(parts+ranges+verts))
@@ -502,7 +547,7 @@ paint={
 }
 data=bytearray((dst/'prairie.mesh').read_bytes())
 magic,version,n,r,v,ni=struct.unpack_from('<4s5I',data)
-assert (magic,version,n)==(b'DIGM',2,27)
+assert (magic,version,n)==(b'DIGM',2,37)
 off=24+64*n+20*r
 assert len(data)==off+v*28+ni*4
 hits=Counter()
