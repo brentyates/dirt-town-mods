@@ -1,4 +1,4 @@
-name = "Prairie D9 - semi-U dozer and three-shank ripper"
+name = "Prairie D9 - semi-U dozer with compact counterweight"
 
 [scripts]
 step = "d9.luau"
@@ -7,11 +7,10 @@ step = "d9.luau"
 [[body]]
 name = "tractor"
 part = "tractor"
-mass = 38032
-# Bias the carrier toward the low front powertrain. With both tools raised,
-# the complete machine balances 0.22 m ahead of the track midpoint.
-center_of_mass = [0,1.04,0.24]
-inertia_box = [1.37,1.38,2.28]
+# 38,032 kg carrier plus 5,550 kg fixed ballast at [0,1.29,-2.68].
+mass = 43582
+center_of_mass = [0,1.072,-0.132]
+inertia_box = [1.339,1.303,2.719]
 solver = { velocity_steps = 40, position_steps = 8 }
 hull = true
 shape = [
@@ -26,7 +25,9 @@ shape = [
  { box = [0.305,0.514,0.43], at = [-1.125,1.573,-1.03] },
  { box = [0.835,0.788,1.142], at = [0,1.878,1.31] },
  { box = [0.946,0.978,0.807], at = [0,3.022,-0.648] },
- { box = [1.014,0.62,0.43], at = [0,1.824,-1.933] }
+ { box = [1.014,0.62,0.43], at = [0,1.824,-1.933] },
+ # Keep the low heel clear of the ground on a climb.
+ { box = [1.105,0.345,0.333], at = [0,1.29,-2.68] }
 ]
 
 [[body]]
@@ -58,39 +59,6 @@ shape = [
  { box = [0.036,0.736,0.402], at = [-2.151,1.18,4.123], grains = true }
 ]
 
-[[body]]
-name = "links"
-part = "links"
-origin = [0,0.99,-2.12]
-mass = 1720
-center_of_mass = [0,1.201,-2.942]
-inertia_box = [0.886,0.184,0.853]
-shape = [
- { box = [0.09,0.151,0.826], at = [0.802,1.2,-2.93], rot_deg = [14.53,0,0], ground = false },
- { box = [0.09,0.151,0.826], at = [-0.802,1.2,-2.93], rot_deg = [14.53,0,0], ground = false }
-]
-
-[[body]]
-name = "ripper"
-part = "ripper"
-origin = [0,1.41,-3.74]
-mass = 3830
-center_of_mass = [0,1.24,-3.713]
-inertia_box = [1.306,0.805,0.361]
-cut = { sharpness = 0.014 }
-shape = [
- { box = [1.306,0.212,0.21], at = [0,1.404,-3.74] },
- { box = [0.089,0.515,0.111], at = [1.111,1.327,-3.71] },
- { box = [0.089,0.515,0.111], at = [0,1.327,-3.71] },
- { box = [0.089,0.515,0.111], at = [-1.111,1.327,-3.71] },
- { box = [0.091,0.196,0.101], at = [1.111,0.765,-3.62], rot_deg = [-25,0,0] },
- { box = [0.091,0.196,0.101], at = [0,0.765,-3.62], rot_deg = [-25,0,0] },
- { box = [0.091,0.196,0.101], at = [-1.111,0.765,-3.62], rot_deg = [-25,0,0] },
- { box = [0.096,0.068,0.201], at = [1.111,0.547,-3.437], rot_deg = [23,0,0], grains = true },
- { box = [0.096,0.068,0.201], at = [0,0.547,-3.437], rot_deg = [23,0,0], grains = true },
- { box = [0.096,0.068,0.201], at = [-1.111,0.547,-3.437], rot_deg = [23,0,0], grains = true }
-]
-
 [[joint]]
 name = "lift_pin"
 kind = "hinge"
@@ -112,26 +80,6 @@ axes = [
  { name = "tilt", axis = [0,0,1], min_deg = -12.4, max_deg = 12.4 },
  { name = "rake", axis = [1,0,0], min_deg = -9, max_deg = 9 }
 ]
-
-[[joint]]
-name = "boom"
-kind = "hinge"
-parent = "tractor"
-child = "links"
-at = [0,0.99,-2.12]
-axis = [1,0,0]
-min_deg = -43
-max_deg = 18
-
-[[joint]]
-name = "rack"
-kind = "hinge"
-parent = "links"
-child = "ripper"
-at = [0,1.41,-3.74]
-axis = [1,0,0]
-min_deg = -20
-max_deg = 45
 
 [[seat]]
 name = "station"
@@ -211,12 +159,10 @@ key = "Left Shift + S / Left Shift + W"
 pad = "LB + -RS y"
 
 [[control]]
-name = "rip"
-kind = "axis"
-label = "Three-shank ripper"
-ends = ["lower","raise"]
-key = "Z / X"
-pad = "LB + d-pad up / LB + d-pad down"
+name = "square"
+kind = "press"
+label = "Square blade / cancel"
+key = "Z"
 
 [[filter]]
 name = "mixer"
@@ -232,6 +178,8 @@ spacing = 0.495714
 radius = 0.503
 width = 0.610
 rolling_resistance = 0.045
+# Shallower compaction layer. Keep the original contact patch and grip.
+compact_depth = 0.36
 
 [[hydrostatic_drive]]
 name = "transmission"
@@ -243,10 +191,10 @@ brake = "brake.value"
 range = { share = "speed.value" }
 top_speed = 3.222222
 rimpull = 540000
-stroke_s = 0.56
+stroke_s = 0.44
 brake_rise_s = 0.18
 pivot_speed = 0.78
-turn_speed = 0.94
+turn_speed = 1.0
 
 [[pump]]
 name = "pump"
@@ -286,21 +234,6 @@ ask = "pitch.value"
 rate_deg = 7
 relief = 620000
 
-[[ram]]
-name = "rip_lift"
-joint = "boom"
-pump = "pump"
-ask = "rip.value"
-rate_deg = 9
-relief = 420000
-
-[[ram]]
-name = "rip_pitch"
-joint = "rack"
-pump = "pump"
-rate_deg = 15
-relief = 140000
-
 [[grade_hold]]
 name = "grade"
 body = "tractor"
@@ -313,7 +246,7 @@ offset_max = 1.0
 [[recovery]]
 body = "tractor"
 side = "rear"
-at = [0,1.0,-2.39]
+at = [0,1.26,-3.11]
 
 [[lamp]]
 part = "tractor"
@@ -360,7 +293,5 @@ rig = "d9_rig.toml"
 frames = [
  { body = "tractor", at = [0,0,0] },
  { body = "push", at = [0,0.73,-0.6] },
- { body = "blade", at = [0,0.16,4.02] },
- { body = "links", at = [0,0.99,-2.12] },
- { body = "ripper", at = [0,1.41,-3.74] }
+ { body = "blade", at = [0,0.16,4.02] }
 ]

@@ -2,13 +2,13 @@
 -- The native transmission handles the ranges. The optional Mac plugin can
 -- reduce one track's demand during straight travel. It never applies a brake.
 local hold=machine.grade("grade")
-local hoist,roll,rack=machine.ram("hoist"),machine.ram("roll"),machine.ram("rip_pitch")
+local hoist,roll=machine.ram("hoist"),machine.ram("roll")
 local slew,rake=machine.ram("rotate"),machine.ram("rake")
 local abs,max,min,clamp=math.abs,math.max,math.min,math.clamp
-local slow,relief,recovery,anchor,peak=0,0,0,nil,0
+local slow,relief,recovery,anchor,peak,clearTime=0,0,0,nil,0,0
 local lastLift,lastGoal,lead=nil,nil,0
 local function resetPush()
-    slow,relief,recovery,anchor,peak=0,0,0,nil,0
+    slow,relief,recovery,anchor,peak,clearTime=0,0,0,nil,0,0
 end
 local function reset()
     lastLift,lastGoal,lead=nil,nil,0
@@ -17,19 +17,45 @@ local function reset()
     resetPush()
 end
 
--- Relief torque resists a back-driven cylinder even with its valve shut.
--- Only moving valves require flow. Reserve both ripper circuits at full
--- rate (102.63 kW) and share the remaining 224 kW among the front valves.
--- Leave the direct manual bindings in charge unless flow must be limited.
-local function hydraulics(lift,tilt)
-    local h,t=lift or machine.lever("lift"),tilt or machine.lever("bank")
+-- A single press squares the push blade to the tractor. Leave height
+-- alone and keep native crossfall in charge when tilt lock is active.
+local square,squareTilt=0,false
+local function centre(angle,rate)
+    if abs(angle)<.08 then return 0 end
+    return clamp(-angle/(rate*.18),-1,1)
+end
+local function hydraulics(lift,tilt,dt,mode)
+    local manualLift,manualTilt=machine.lever("lift"),machine.lever("bank")
+    local h,t=lift or manualLift,tilt or manualTilt
     local y,p=machine.lever("angle"),machine.lever("pitch")
-    local watts=math.rad(7*(1240000*abs(h)+1200000*abs(y)+620000*abs(p))
-                        +6*560000*abs(t))
-    local share=watts>224000 and 224000/watts or 1
-    if lift or share<1 then hoist:ask(h*share,1) end
-    if tilt or share<1 then roll:ask(t*share,1) end
-    if share<1 then
+    if mode=="sensor" or max(abs(manualLift),abs(manualTilt),abs(y),abs(p))>.06 then
+        square=0
+    elseif machine.pressed("square") then
+        square=square>0 and 0 or 4
+        squareTilt=tilt==nil
+    end
+    local centring=square>0
+    if centring then
+        -- Once crossfall takes over, releasing it must leave tilt alone.
+        if tilt then squareTilt=false end
+        local yaw,bank,pitch=machine.joint("ball.slew"),machine.joint("ball.tilt"),machine.joint("ball.rake")
+        if usable(yaw) and usable(bank) and usable(pitch) then
+            y,p=centre(yaw,7),centre(pitch,7)
+            if squareTilt then t=centre(bank,6) end
+            square=max(0,square-dt)
+            if y==0 and p==0 and (not squareTilt or t==0) then square=0 end
+        else
+            square,centring=0,false
+        end
+    end
+    -- Keep full lift and tilt while angling under load. The removed rear
+    -- circuit frees its budget without increasing rated flow or power.
+    local primary=math.rad(7*1240000*abs(h)+6*560000*abs(t))
+    local secondary=math.rad(7*(1200000*abs(y)+620000*abs(p)))
+    local share=secondary>326000-primary and (326000-primary)/secondary or 1
+    if lift then hoist:ask(h,1) end
+    if tilt or (centring and squareTilt) then roll:ask(t,1) end
+    if centring or share<1 then
         slew:ask(y*share,1)
         rake:ask(p*share,1)
     end
@@ -39,16 +65,6 @@ end
 local function valve(cmd,pos,lo,hi,rate,dt)
     local span=rate*max(.10,dt)
     return clamp(cmd,min(0,(lo-pos)/span),max(0,(hi-pos)/span))
-end
-
--- Keep the shanks upright through the boom arc, including manual operation.
-local function teeth(dt)
-    local a,b=machine.joint("boom"),machine.joint("rack")
-    if not usable(a) or not usable(b) then return end
-    local speed=clamp(machine.lever("rip"),-1,1)
-    local advance=valve(speed,a,-43,18,9,dt)*9
-    local command=clamp((-advance-9*(a+b))/15,-1,1)
-    rack:ask(valve(command,b,-20,45,15,dt),1)
 end
 
 -- Read the operator's axes before any differential correction. This path
@@ -147,17 +163,19 @@ local function push(dt,err,a,s)
     local road=scanRoad(hold,dt,"blade","tractor",2.188,.16,4.02,err,v,s.pedal,force)
     local grid=road and road.grid
     s.grid=grid
-    if s.skip then resetPush() return 0 end
-
-    -- The rear teeth contribute to cut_force too. With the ripper down
-    -- require evidence at the cutting edge itself.
     local contact=road and (road.left>0 or road.right>0)
     local buried=grid and grid.clearance<-.02
-    if machine.joint("boom") < -10 and not (buried or contact) then
-        s.skip="ripper"
-        resetPush()
-        return 0
+    -- Sliding downhill with a buried edge can still be a forward push.
+    -- Require positive drive evidence and never intervene on a reverse input.
+    if s.skip=="reverse" and s.pedal>=.65 and abs(s.steer)<=.45 and
+        s.load>=.86 and s.l and min(s.l,s.r)>=0 and max(s.l,s.r)>.12
+        and (buried or contact) then
+        s.skip,s.stall=nil,true
     end
+    if s.skip then resetPush() return 0 end
+    -- Release the stored bite after cresting. Ignore momentary gaps.
+    clearTime=anchor and grid and grid.clearance>.12 and not contact and clearTime+dt or 0
+    if clearTime>=.15 then resetPush() end
     -- Flower Hill: 773 at a near stall, 1764 while progressing normally.
     -- Use the closest corner, since a side cut can leave the centre clear.
     -- Without a profile require stronger evidence from the implement.
@@ -174,7 +192,11 @@ local function push(dt,err,a,s)
         -- The design can be far below the present cut. Pause descent at
         -- the bite height, but never store that gap as extra lift. When
         -- the tractor pitches down the old reference must come down too.
-        if not anchor then anchor=clamp(-err-relief,0,.65) end
+        if not anchor then
+            -- A deep, confirmed cut can pin the arm at the lower stop
+            -- with grade over a metre away. Unload from the current bite.
+            anchor=clamp(-err-relief,0,(buried or contact) and 2.5 or .65)
+        end
         anchor=min(anchor,max(0,-err))
         relief=min(.20,relief+(s.spin and .245 or .185)*dt)
         recovery=.18
@@ -296,11 +318,11 @@ local function report(dt,s,mode,cmd,err,cross,share)
         machine.lever("angle"),machine.lever("bank"),machine.lever("pitch"),machine.lever("lift"),
         cross and hold:locked() and string.format("%.3f",cross) or "?",anchor or 0,share,s.preview,axis,fastest))
     fastest,axis=0,"-"
-    print(string.format("D9 mode=%s grid=%d v=%.2f tracks=%s tc=%s spin=%d stall=%d load=%.2f cut=%s min=%s lift=%.1f rip=%.1f lean=%.1f pitch=%.1f pedal=%.2f steer=%.2f relief=%.3f err=%s cmd=%s",
+    print(string.format("D9 mode=%s grid=%d v=%.2f tracks=%s tc=%s spin=%d stall=%d load=%.2f cut=%s min=%s lift=%.1f lean=%.1f pitch=%.1f pedal=%.2f steer=%.2f relief=%.3f err=%s cmd=%s",
         mode,s.grid and 9 or 0,s.v,s.l and string.format("%.2f,%.2f",s.l,s.r) or "?",
         s.trim and (s.trim==0 and "0" or string.format(s.trim>0 and "L%d" or "R%d",abs(s.trim))) or "off",
         s.spin and 1 or 0,s.stall and 1 or 0,s.load,s.cut and string.format("%.0f",s.cut) or "?",
-        gap and string.format("%.3f",gap) or "?",pin,machine.joint("boom"),
+        gap and string.format("%.3f",gap) or "?",pin,
         angle,pitch,s.pedal,s.steer,relief,err and string.format("%.3f",err) or "?",
         cmd and string.format("%.2f",cmd) or "?"))
 end
@@ -310,15 +332,15 @@ function step(dt)
         reset()
         clearTracks(0)
         lastPin,fastest,axis=nil,0,"-"
+        square=0
         elapsed=1
         return
     end
-    teeth(dt)
     pcall(fleetInput,dt)
     local ok,s=pcall(observe,dt)
     if not ok then s=nil end
     if not pcall(traction,dt,s) then clearTracks(0) end
     local mode,cmd,err,bank,cross=bladeStep(dt,s)
-    local share=hydraulics(cmd,bank)
-    if s and type(print)=="function" then pcall(report,dt,s,mode,cmd and cmd*share,err,cross,share) end
+    local share=hydraulics(cmd,bank,dt,mode)
+    if s and type(print)=="function" then pcall(report,dt,s,mode,cmd,err,cross,share) end
 end

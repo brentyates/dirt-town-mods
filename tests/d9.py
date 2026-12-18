@@ -10,7 +10,7 @@ item=tomllib.loads((root/'d9.toml').read_text())
 rig=tomllib.loads((root/item['model']['rig']).read_text())
 mesh=(root/item['model']['file']).read_bytes()
 _,_,n,g,nv,ni=unpack_from('<4s5I',mesh)
-assert n==133 and g<=2048 and ni//3>=40000
+assert n==123 and g<=2048 and ni//3>=38000
 parts={}
 for i in range(n):
     key,parent,*pose=unpack_from('<32si7f',mesh,24+64*i)
@@ -44,7 +44,7 @@ for i in range(g):
     drawn+=size
 assert drawn==ni
 assert sum(1 for r,g,b,a in iter_unpack('<24x4B',memoryview(mesh)[v:idx])
-           if r==210 and 169<=g<=170 and b==3 and a==255)>5000, 'fleet yellow missing'
+           if r==210 and 169<=g<=170 and b==3 and a==255)>.055*nv, 'fleet yellow missing'
 for x,y,z,a,b,c in iter_unpack('<6f4x',memoryview(mesh)[v:idx]):
     assert hypot(x,y,z)<20 and abs(hypot(a,b,c)-1)<.001
 assert (root/'sc_d9.jpg').read_bytes().startswith(b'\xff\xd8')
@@ -56,7 +56,7 @@ for body,frame in zip(bodies,item['model']['frames'],strict=True):
 
 assert sum(b['mass'] for b in bodies)==50684
 height=sum(b['mass']*b['center_of_mass'][1] for b in bodies)/50684
-assert 1.04<height<1.05
+assert 1.05<height<1.06
 belly,rear,front,left,right=bodies[0]['shape'][:5]
 floor=belly['at'][1]-belly['box'][1]
 assert isclose(floor,.459)
@@ -88,18 +88,16 @@ valves={r['name']:r for r in item['ram']}
 def draw(name):
     r=valves[name]
     return radians(r['rate_deg'])*r['relief']
-# Moving front valves share flow in the controller. Even with both rear
-# valves fully loaded the hoist and bank retain their full rates together.
-assert draw('rip_lift')+draw('rip_pitch')+224000<item['engine'][0]['power']
-assert draw('hoist')+draw('roll')<224000
-assert max(draw('rotate'),draw('rake'))<224000
+# The fixed counterweight frees hydraulic capacity for simultaneous
+# grading and side casting without changing valve rates or engine power.
+assert draw('hoist')+draw('roll')+draw('rake')<326000<item['engine'][0]['power']
 assert [(r['rate_deg'],r['relief']) for r in item['ram']]==[
-    (7,1240000),(7,1200000),(6,560000),(7,620000),(9,420000),(15,140000)]
-assert [b['name'] for b in bodies]==['tractor','push','blade','links','ripper']
-assert len([s for s in bodies[-1]['shape'] if s.get('grains')])==3
+    (7,1240000),(7,1200000),(6,560000),(7,620000)]
+assert [b['name'] for b in bodies]==['tractor','push','blade']
+assert [b['name'] for b in bodies if 'cut' in b]==['blade']
 assert bodies[2]['cut']['face']['width']==4.376 and item['grade_hold'][0]['tilt_lock']
-assert len(rig['pinned_ram'])==10
-lift,ball,boom,rack=item['joint']
+assert len(rig['pinned_ram'])==6
+lift,ball=item['joint']
 face=bodies[2]['cut']['face']
 assert face['at']==bodies[2]['origin']==bodies[2]['shape'][0]['at']==[0,.16,4.02]
 assert item['grade_hold'][0]['edge']['width']==face['width']
@@ -125,7 +123,7 @@ def rotate(point,centre,angle,index=0):
 def sweep(axis):
     return [axis['min_deg']+(axis['max_deg']-axis['min_deg'])*i/10 for i in range(11)]
 
-# Project gravity onto the track plane using all five articulated bodies.
+# Project gravity onto the track plane using the ballasted chassis and both front bodies.
 # Assume full contact on a uniform slope with no external tool load. This
 # estimates pitch stability only, not available grip or a climb rating.
 half_run=(track['stations']-1)*track['spacing']/2
@@ -133,24 +131,25 @@ assert isclose(half_run,1.735,abs_tol=.001)
 area=4*half_run*track['width']
 print('D9 nominal area (m2), static ground pressure (kPa)',round(area,3),
       round(sum(b['mass'] for b in bodies)*9.81/area/1000,1))
-def balance(hoist,rip):
-    carrier,push,edge,links,teeth=[b['center_of_mass'] for b in bodies]
-    centres=[carrier,rotate(push,lift['at'],-hoist),rotate(edge,lift['at'],-hoist),
-             rotate(links,boom['at'],rip),
-             rotate(rotate(teeth,rack['at'],-rip),boom['at'],rip)]
+assert track['compact_depth']==.36
+assert not set(track).intersection({'keyed','shear_gain','wear','friction','longitudinal_friction','lateral_friction'})
+assert track['rolling_resistance']==.045
+ballast=bodies[0]['shape'][-1]
+_,cy,cz=ballast['at']
+w,h,d=ballast['box']
+assert w<track['x'] and cy-h>.94 and cz-d>=-3.02
+assert cz+d < -half_run-track['radius']
+assert -3.21<extents[parts['tractor'][2]][0]<-3.1
+assert item['recovery'][0]['at']==[0,1.26,-3.11]
+for i,base in enumerate([0,1.04,.24]):
+    com=(38032*base+5550*ballast['at'][i])/43582
+    assert abs(com-bodies[0]['center_of_mass'][i])<.0005
+
+def balance(hoist,edge):
+    carrier,push=[b['center_of_mass'] for b in bodies[:2]]
+    centres=[carrier,rotate(push,lift['at'],-hoist),rotate(edge,lift['at'],-hoist)]
     return [sum(b['mass']*p[i] for b,p in zip(bodies,centres,strict=True))/50684
             for i in (1,2)]
-
-raised_y,raised_z=balance(lift['max_deg'],boom['max_deg'])
-assert .20<raised_z<.24 and 1.21<raised_y<1.24
-for h in sweep(lift):
-    for r in sweep(boom):
-        y,z=balance(h,r)
-        assert .50<(half_run+z)/(2*half_run)<.60
-        assert half_run+z-y*tan(radians(45))>.70, 'rear tipping margin'
-        assert half_run-z-y*tan(radians(40))>.45, 'front tipping margin'
-print('D9 raised mass centre (height, forward) and static margin at 45 deg uphill (m)',
-      round(raised_y,3),round(raised_z,3),round(half_run+raised_z-raised_y,3))
 
 def poses(name,pin):
     if name=='lift':
@@ -165,9 +164,18 @@ def poses(name,pin):
                     p=rotate(p,ball['at'],z,2)
                     yield rotate(p,ball['at'],y,1)
     else:
-        for a in sweep(boom):
-            p=rotate(pin,rack['at'],-a) if name=='rack' else pin
-            yield rotate(p,boom['at'],a)
+        raise AssertionError(name)
+
+# Also check combined yaw, tilt and pitch at each lift position.
+margins=[]
+for edge in poses('tilt',bodies[2]['center_of_mass']):
+    for angle in sweep(lift):
+        y,z=balance(angle,edge)
+        assert .50<(half_run+z)/(2*half_run)<.60
+        margins.append((half_run+z-y*tan(radians(45)),half_run-z-y*tan(radians(40))))
+uphill,downhill=map(min,zip(*margins))
+print('D9 poses, minimum static margins (m), 45 deg up / 40 deg down',len(margins),uphill,downhill)
+assert uphill>.70 and downhill>.45
 
 def pin(name):
     parent,offset,_=parts[name]
@@ -186,10 +194,8 @@ for pair in rig['pinned_ram']:
 
 blade=bodies[2]['origin']
 travel=[rotate(blade,lift['at'],-a)[1] for a in sweep(lift)]
-tips=[rotate(rotate([0,.405,-3.246],rack['at'],-a),boom['at'],a)[1] for a in sweep(boom)]
-print('D9 blade and ripper heights',min(travel),max(travel),min(tips),max(tips))
+print('D9 blade heights',min(travel),max(travel))
 assert -.62<min(travel)<-.59 and 1.40<max(travel)<1.45
-assert -.84<min(tips)<-.77 and .86<max(tips)<.92
 path=rig['path']['points']
 segments=[(a,b,dist(a,b)) for a,b in zip(path,path[1:]+path[:1])]
 length=sum(span for _,_,span in segments)
@@ -241,11 +247,13 @@ assert drive['rimpull']==540000
 assert [c['name'] for c in item['control'][:3]]==['travel','steering','brake']
 assert item['filter']==[dict(name='mixer',throttle='travel.value',steer='steering.value')]
 assert (drive['left'],drive['right'],drive['brake'])==('mixer.left','mixer.right','brake.value')
-assert (drive['stroke_s'],drive['pivot_speed'],drive['turn_speed'])==(.56,.78,.94)
+assert (drive['stroke_s'],drive['pivot_speed'],drive['turn_speed'])==(.44,.78,1.0)
 assert drive['brake_rise_s']==.18
 assert drive['range']['share']=='speed.value'
 selector,=(c for c in item['control'] if c['kind']=='select')
 assert [round(drive['top_speed']*3.6*f,1) for f in selector['positions']]==[3.8,6.6,11.6]
+assert {c['name']:c.get('key') for c in item['control'] if c['kind']=='press'}=={'square':'Z'}
+assert all(c['name']!='rip' for c in item['control'])
 keys=[k.strip() for c in item['control'] for k in c.get('key','').split('/') if k.strip()]
 assert len(keys)==len(set(keys)) and not {'1','2','3',',','.'}.intersection(keys)
-print('D9 packed model, chassis, tracks, tips, blade and ranges passed',ni//3,'triangles')
+print('D9 packed model, chassis, tracks, ballast, blade and ranges passed',ni//3,'triangles')

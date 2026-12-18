@@ -19,7 +19,7 @@ Run `blender -b -t 5 --python-exit-code 1 -P models/trencher.py` from the checko
 
 ## Prairie D9
 
-Run `blender -b -t 6 --python-exit-code 1 -P models/d9.py` from the repository root with Blender 5.2.1. Check both camera angles. Promote `d9.mesh`, `d9_rig.toml` and `sc_d9.jpg` from `build/models` to `src/sc_d9` together. Copy `D9.jpg` and `D9-rear.jpg` into `docs`. The three external tangents in the track path connect the front idler, rear idler and high sprocket. Keep the first five parts in body order so the pin frames agree with the model. Run `python3 verify.py` after promotion.
+Run `blender -b -t 6 --python-exit-code 1 -P models/d9.py` from the repository root with Blender 5.2.1. Check both camera angles. Promote `d9.mesh`, `d9_rig.toml` and `sc_d9.jpg` from `build/models` to `src/sc_d9` together. Copy `D9.jpg` and `D9-rear.jpg` into `docs`. The three external tangents in the track path connect the front idler, rear idler and high sprocket. Keep the first three parts in body order (tractor, push frame, blade) so the pin frames agree with the model. The rear counterweight and hitch belong to the tractor. Run `python3 verify.py` after promotion.
 
 ## M800 forestry mulcher
 

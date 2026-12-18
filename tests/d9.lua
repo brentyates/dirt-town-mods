@@ -23,7 +23,7 @@ machine={
     grade=function(n)assert(n=='grade') return hold end,
     body=function(n)assert(n=='tractor' or n=='blade') return body end,
     ram=function(n)
-        assert(n=='hoist' or n=='roll' or n=='rip_pitch' or n=='rotate' or n=='rake')
+        assert(n=='hoist' or n=='roll' or n=='rotate' or n=='rake')
         return {ask=function(_,v,r)
             assert(cmd[n]==nil and math.abs(v)<=1 and r==1)
             cmd[n]=v
@@ -34,7 +34,13 @@ machine={
     forward_speed=function()return s.v end,drive_load=function()return s.load end,
     track_speed=function()if s.fail then error('missing') end return s.l,s.r end,
     cut_force=function()return s.cut end,
-    joint=function(n)return s[n] end,
+    joint=function(n)return assert(s[n],n) end,
+    pressed=function(n)
+        assert(n=='square')
+        local down=s.square
+        s.square=false
+        return down
+    end,
     lever=function(n)
         if n=='pitch' then return s.rakeInput or 0 end
         if n:sub(1,3)=='pf_' then
@@ -52,7 +58,7 @@ local function start(hz)
     events,pose={},nil
     dt=1/hz
     s={power=true,seat=true,held=true,lock=true,err=0,cross=0,lift_pin=0,['ball.tilt']=0,
-       ['ball.slew']=0,['ball.rake']=0,boom=0,rack=0,rip=0,travel=1,brake=0,v=1,l=1,r=1,load=.48,cut=0,z=0}
+       ['ball.slew']=0,['ball.rake']=0,travel=1,brake=0,v=1,l=1,r=1,load=.48,cut=0,z=0}
     dofile(arg[2])
 end
 local function tick()
@@ -145,8 +151,8 @@ for _,hz in ipairs({30,60,120})do
         local function checkPower()
             local h,t,y,p=cmd.hoist or s.lift,cmd.roll or s.bank,cmd.rotate or s.angle,cmd.rake or s.rakeInput
             local watts=math.rad(7*(1240000*math.abs(h)+1200000*math.abs(y)+620000*math.abs(p))
-                +6*560000*math.abs(t)+9*420000+15*140000)
-            assert(watts<=328000)
+                +6*560000*math.abs(t))
+            assert(watts<=326001)
             return h,t,y,p
         end
         for sign=-1,1,2 do
@@ -158,14 +164,14 @@ for _,hz in ipairs({30,60,120})do
                 tick()
                 local h,t,y,p=checkPower()
                 assert(h*sign>=0 and t*sign>=0 and p*sign>=0 and y*sign>=0)
-                if mask==15 then assert(h==t and y==p and p==t and h*sign>.5)
+                if mask==15 then assert(h==sign and t==sign and y==p and y*sign>.5 and y*sign<.55)
                 elseif mask==3 then assert(h==sign and t==sign)
                 elseif mask==4 then assert(y==sign) end
             end
             s.held,s.lift,s.bank,s.err,s.cross=true,0,0,.5*sign,-.6*sign
             tick()
             local h,t,y,p=checkPower()
-            assert(h==t and y==p and t==y and h*sign>.5 and s.held)
+            assert(h==sign and t==sign and y==p and y*sign>.5 and y*sign<.55 and s.held)
             assert(pose:find('D9 blade yaw=') and pose:find('flow='))
         end
         -- Hold the one-sided Flower Hill near-stall readings constant.
@@ -193,11 +199,24 @@ for _,hz in ipairs({30,60,120})do
         start(hz)
         s.lift_pin,s.v,s.l,s.r,s.err,s.load,s.cut=-9.6,.22,1.03,.22,-1.22,1,92
         s.grid={-.301,.1,.15,0,0,0,0,0,0}
-        assert(run(3)<=0)
+        assert(run(.1)<=0)
+        assert(run(.3)>.15,'buried blade stayed pinned at lower stop')
+        assert(run(3)>.9)
+        assert(events[#events]:find('relief=0.200',1,true))
         s.v,s.l,s.r,s.err,s.cut,s.lift_pin=1.05,1.05,1.05,-.32,0,2
         s.grid={.2,.2,.2,0,0,0,0,0,0}
-        assert(run(1)<0,'stale relief after crest')
+        assert(run(.2)<0,'stale relief after crest')
         assert(run(1)==-1)
+        for _,case in ipairs({{}, {travel=-1}, {steering=1}, {brake=1},
+                {l=-.5},{l=0,r=0},{load=.5},{fail=true}}) do
+            start(hz)
+            s.v,s.l,s.r,s.err,s.load=-.22,.65,.1,-1.22,1
+            s.grid={-.16,.08,.04,0,0,0,0,0,0}
+            for key,value in pairs(case) do s[key]=value end
+            local lift=run(.5)
+            if next(case) then assert(lift<=0,'false rollback relief')
+            else assert(lift>.2,'missed uphill rollback') end
+        end
         -- Slow changes in chassis pitch impose a moving height target.
         -- Use the trunnion arc, including 100 ms hydraulic response time.
         start(hz)
@@ -225,11 +244,11 @@ for _,hz in ipairs({30,60,120})do
         s.v,s.load,s.cut=.14,1,773
         s.grid={2.730,1.272,.141,0,0,0,0,0,0}
         assert(run(.6)==0 and events[1]:find('spin=1'),'lifted clear blade')
-        s.held,s.lean,s.pitch,s.lift_pin,s.boom=false,51.7,23.7,15.565,17.96
+        s.held,s.lean,s.pitch,s.lift_pin=false,51.7,23.7,15.565
         assert(not run(2.2) and not cmd.roll)
         local log=events[#events]
         assert(#events==4 and #log<224 and log:find('mode=manual') and log:find('tracks=1.00,1.00'))
-        assert(log:find('lean=51.7') and log:find('min=0.141') and log:find('rip=18.0'))
+        assert(log:find('lean=51.7') and log:find('min=0.141') and not log:find('rip='))
         assert(log:find('lift=15.6') and log:find('cmd=?',1,true))
         assert(log:find('pitch=23.7',1,true))
         s['ball.rake']=-2
@@ -258,11 +277,11 @@ for _,hz in ipairs({30,60,120})do
             assert(run(.6)==0,'false relief')
         end
         start(hz)
-        s.boom,s.rack,s.cut,s.v,s.load=-31,31,205000,.15,.96
+        s.cut,s.v,s.load=205000,.15,.96
         s.grid={.15,.15,.15,0,0,0,0,0,0}
-        assert(run(.6)==0,'ripper-only resistance lifted the blade')
+        assert(run(.6)==0,'clear blade lifted on force alone')
         s.grid[1]=-.1
-        assert(run(.6)>0,'buried blade ignored while ripping')
+        assert(run(.6)>0,'buried blade ignored')
         start(hz)
         s.v,s.load,s.cut,s.fail=0,.97,197000,true
         assert(run(.4)>.18,'stuck without belt sensor')
@@ -308,17 +327,51 @@ for _,hz in ipairs({30,60,120})do
         start(hz);s.lift_pin=15.6;s.err=.1;tick();assert(cmd.hoist==0)
         start(hz);s.seat=false;tick();assert(not next(cmd))
         start(hz);s.power=false;tick();assert(not next(cmd))
-        start(hz);s.held=false
-        for _,lever in ipairs({-1,1,0})do
-            s.rip=lever
-            for i=1,8*hz do
+        -- The square command never changes blade height. Exercise the
+        -- full joint travel with 100 ms delayed valves on both sides.
+        for sign=-1,1,2 do
+            start(hz)
+            s.held,s.square=false,true
+            s['ball.slew'],s['ball.tilt'],s['ball.rake']=14*sign,12.4*sign,-9*sign
+            local q={}
+            for i=1,hz*4 do
                 tick()
-                s.boom=math.clamp(s.boom+lever*9*dt,-43,18)
-                s.rack=s.rack+cmd.rip_pitch*15*dt
-                assert(math.abs(s.boom+s.rack)<1 and not cmd.hoist)
+                assert(not cmd.hoist)
+                q[i]=cmd
+                local c=q[i-math.floor(.10*hz)]
+                if c then
+                    s['ball.slew']=s['ball.slew']+(c.rotate or 0)*7*dt
+                    s['ball.tilt']=s['ball.tilt']+(c.roll or 0)*6*dt
+                    s['ball.rake']=s['ball.rake']+(c.rake or 0)*7*dt
+                end
             end
-            assert(math.abs(s.boom+s.rack)<.01)
+            for _,joint in ipairs({'ball.slew','ball.tilt','ball.rake'}) do
+                assert(math.abs(s[joint])<.12,s[joint])
+            end
+            assert(not next(cmd))
         end
-        write('D9 relief, manual takeover, ripper and delayed grade, worst settled corner error (m)',worst,hz,'Hz')
+        start(hz)
+        s.square,s['ball.slew'],s['ball.tilt'],s.cross=true,11,7,-.15
+        tick()
+        assert(s.held and cmd.roll>0 and cmd.rotate<0)
+        s.lock=false
+        tick()
+        assert(not cmd.roll and cmd.rotate<0,'tilt changed after unlocking')
+        s.square=true
+        tick()
+        assert(not cmd.rotate and s.held)
+        for _,key in ipairs({'angle','rakeInput','lift','bank'}) do
+            start(hz)
+            s.held,s.square,s['ball.slew']=false,true,10
+            tick()
+            assert(cmd.rotate<0)
+            s[key]=1
+            tick()
+            assert(not next(cmd))
+            s[key]=0
+            tick()
+            assert(not next(cmd))
+        end
+        write('D9 relief, manual takeover, blade square and delayed grade, worst settled corner error (m)',worst,hz,'Hz')
     end
 end

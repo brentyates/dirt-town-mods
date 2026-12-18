@@ -142,9 +142,33 @@ for s,_ in sides:
         tube((s*1.19,2.361,z),(s*1.339,2.361,z),.047,ochre)
     box(s*.747,2.325,-2.399,.234,.114,.055,black)
     box(s*.747,2.325,-2.434,.176,.085,.02,red)
-    box(s*.841,1.22,-2.27,.203,.6,.33,ochre)
-    hub(s*.928,.99,-2.12,.163,.206,gold)
-    hub(s*.723,1.856,-2.313,.128,.263,ochre)
+    # Two feet transfer the counterweight load to the rear saddle.
+    plate(s*.69,.211,[(-2.10,.98),(-2.10,1.54),(-2.54,1.58),(-2.54,1.04)],steel2)
+
+# Cast ballast with bevelled lower corners, a stepped top and a rear draw pin.
+chamfer(1.289,.566,-2.68,2.21,.666,.124,gold)
+chamfer(1.603,.064,-2.68,2.16,.635,.134,sun)
+chamfer(.977,.064,-2.66,2.04,.54,.138,ochre)
+box(0,1.19,-3.016,1.856,.062,.012,ochre)
+for s,_ in sides:
+    for x in (.34,.876):
+        for y in (1.079,1.482):
+            cap(s*x,y,-3.022,.053,.021,ochre,12)
+            cap(s*x,y,-3.044,.034,.036,steel2,6)
+    # Recessed steps and contrasting corner reflectors.
+    box(s*.617,1.322,-3.022,.391,.152,.029,coal)
+    box(s*.617,1.274,-3.043,.353,.034,.057,steel2)
+    box(s*.617,1.484,-3.026,.277,.041,.024,red)
+    box(s*1.107,1.297,-2.68,.013,.166,.305,black)
+    logo(s,-2.68,1.30,1.116,.227,.103,'D9')
+    for j in range(4):
+        box(s*.631,1.642,-2.528-j*.091,.452,.016,.045,steel2)
+    for y in (1.12,1.406):
+        box(s*.137,y,-3.034,.073,.135,.148,ochre)
+for y in (1.175,1.345):
+    chamfer(y,.056,-3.08,.323,.244,.043,steel2)
+post(0,1.106,-3.11,.046,.317,steel,12)
+post(0,1.417,-3.11,.059,.035,wear,12)
 
 # ROPS, chamfered corner glass and split doors.
 chamfer(2.592,.345,-.632,1.789,1.557,.119,gold)
@@ -179,7 +203,6 @@ for s,_ in sides:
     box(s*1.049,2.052,-1.945,.022,.459,.606,gold)
     for j in range(5):
         box(s*1.071,2.014+.055*j,-1.952,.027,.023,.412,coal)
-    rail(s*.753,[(-2.317,1.988),(-2.574,1.905),(-2.636,1.687),(-2.394,1.437)],.032,black)
     box(s*.979,3.196,-1.443,.017,.42,.172,coal)
     logo(s,-1.442,3.195,.993,.139,.104,'D9')
 line([(-.389,2.79,-1.437),(-.063,3.377,-1.437),(.282,3.523,-1.437)],.016,black)
@@ -255,33 +278,6 @@ for y in [.718,1.524]: box(0,y,3.517,3.216,.244,.253,gold)
 cap(0,.92,3.391,.302,.245,shadow)
 part('blade',(0,.16,4.02))
 
-# Lower ripper links and rear beam. The second hinge maintains tooth rake.
-for s,_ in sides:
-    plate(s*.802,.181,[(-2.081,.835),(-2.01,1.107),(-3.678,1.574),
-                        (-3.867,1.396),(-3.753,1.22)],gold)
-    hub(s*.819,.99,-2.12,.153,.359,gold)
-    hub(s*1.014,.99,-2.12,.077,.046,steel2)
-    hub(s*.81,1.41,-3.74,.141,.266,ochre)
-    hub(s*.956,1.41,-3.74,.08,.058,steel)
-box(0,1.201,-2.942,1.692,.242,.271,ochre)
-part('links',(0,.99,-2.12))
-box(0,1.404,-3.74,2.616,.423,.42,gold)
-box(0,1.41,-3.973,2.379,.219,.062,ochre)
-for s,_ in sides:
-    plate(s*.535,.143,[(-3.818,1.374),(-3.923,1.696),(-3.68,2.044),
-                        (-3.558,2.007),(-3.478,1.39)],gold)
-    hub(s*.535,1.91,-3.641,.106,.223,steel)
-for x in [-1.111,0,1.111]:
-    box(x,1.443,-3.741,.417,.593,.571,ochre)
-    box(x,1.463,-3.746,.371,.618,.481,gold)
-    for h in [1.28,1.61]: cap(x,h,-4.029,.062,.072,steel2,8)
-    plate(x,.178,[(-3.85,2.014),(-3.625,2.014),(-3.589,1.01),(-3.426,.598),
-                  (-3.602,.474),(-3.828,.933)],steel2)
-    plate(x,.192,[(-3.64,.625),(-3.554,.751),(-3.278,.485),(-3.246,.405),
-                  (-3.539,.43)],wear)
-    hub(x,1.858,-3.736,.045,.211,black,8)
-part('ripper',(0,1.41,-3.74))
-
 # Cylinder pairs follow both actual pin positions on the articulated bodies.
 def cylinder(key,frame,rod,a,b,length,shaft,r,overhang=0):
     a,b=V(a),V(b)
@@ -305,8 +301,6 @@ for s,k in sides:
     cylinder('lift_'+k,0,1,(s*1.003,2.29,2.35),(s*1.003,.783,2.75),.37,1.82,.124,1.499)
     cylinder('brace_'+k,1,2,(s*1.529,.843,.171),(s*1.337,.802,3.407),1.994,1.858,.101)
     cylinder('tilt_'+k,1,2,(s*1.502,.927,1.827),(s*.762,1.611,3.407),1.261,1.223,.089)
-    cylinder('rear_'+k,0,3,(s*.731,1.856,-2.313),(s*.731,1.201,-2.942),.485,.985,.114,.542)
-    cylinder('rack_'+k,0,4,(s*.535,1.721,-2.302),(s*.535,1.91,-3.641),1.149,1.009,.087)
 
 # Common external tangents around the elevated sprocket and both idlers.
 # Build the stationary mesh from toe to heel along the ground.

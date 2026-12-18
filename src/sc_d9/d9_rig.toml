@@ -22,18 +22,6 @@ rod = "tilt_l_rod"
 [[pinned_ram]]
 frame = 0
 up = "x"
-barrel = "rear_l_case"
-rod = "rear_l_rod"
-
-[[pinned_ram]]
-frame = 0
-up = "x"
-barrel = "rack_l_case"
-rod = "rack_l_rod"
-
-[[pinned_ram]]
-frame = 0
-up = "x"
 barrel = "lift_r_case"
 rod = "lift_r_rod"
 
@@ -48,18 +36,6 @@ frame = 1
 up = "x"
 barrel = "tilt_r_case"
 rod = "tilt_r_rod"
-
-[[pinned_ram]]
-frame = 0
-up = "x"
-barrel = "rear_r_case"
-rod = "rear_r_rod"
-
-[[pinned_ram]]
-frame = 0
-up = "x"
-barrel = "rack_r_case"
-rod = "rack_r_rod"
 
 [[track]]
 node = "l_shoe0"
