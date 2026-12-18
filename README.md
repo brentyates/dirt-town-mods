@@ -28,7 +28,7 @@ The verification command rebuilds the releases, unpacks each ZIP into a temporar
 | ZIP in `dist/` | Contents |
 | --- | --- |
 | Prairie-Channel-T320-v6-Mac | 1 m chain trencher with grade hold, pitch compensation, automatic cross-levelling and left discharge |
-| Prairie-D9-v9-Mac | High-drive crawler with semi-U blade, automatic bite reduction and compact rear counterweight |
+| Prairie-D9-v10-Mac | High-drive crawler with semi-U blade, automatic bite reduction and compact rear counterweight |
 | PistenBully-600-Select-v3-Mac | [Local build](models/README.md#pistenbully-600-select) from the private simulator model with folding blade wings, grade hold and a passive rear finisher |
 | Prairie-Breaker-M800-v6-Mac | Tracked forestry mulcher with a 2.3 m drum, push frame, automatic head height and three speed ranges |
 | Prairie-Line-G14-v11-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
@@ -60,7 +60,7 @@ Both modes compensate for pitch and keep the cutter level across the ditch withi
 
 Manual input on either axis cancels automation. Stow before turning tightly or reversing. The boom lifts if the machine keeps rolling back under forward power. Selecting reverse, rolling back faster than 0.12 m/s, driving above 0.65 m/s, losing grade or a persistent tool jam requests stow. The tracks can still move as the boom rises. If the limit warning appears, ease the bank or use a shallower grade. Keep a backup before trying a saved older machine. [Offline results and live checks](docs/engineering.md#prairie-channel-t320-v5).
 
-### Prairie D9 v9
+### Prairie D9 v10
 
 ![Prairie D9 showing the compact counterweight and drawbar](docs/D9-rear.jpg)
 
@@ -78,13 +78,15 @@ Buy the **Prairie D9** at the trailer. For the first hillside pass, select **1**
 | N | Toggle blade float for following the surface without a grade target |
 | Grade hold, comma / period | Toggle AUTO, lower / raise the offset by 2 cm |
 
-Float and AUTO take over from each other. Use **W** or **S** to take manual control of lift. The blade holds its selected pitch relative to the tractor as the arms move. In AUTO, a confirmed stall under load blocks further lowering until the machine recovers.
+Float and AUTO take over from each other. Use **W** or **S** to take manual control of lift. The blade holds its selected pitch relative to the tractor as the arms move. In AUTO, a loaded stall stops the blade from lowering immediately. If you release forward during relief, the blade pauses before easing down.
 
 Squaring returns angle and pitch to neutral and centres tilt unless AUTO controls the cross slope. It leaves lift alone. The fixed rear weight shortens the tail and carries the recovery hitch.
 
-With the [updated Mac fleet plugin](docs/mac-scripting.md#fleet-plugin-on-apple-silicon), the D9 automatically eases off a single spinning track when driving straight under load. It works in forward and reverse with the blade in manual or AUTO. Steer or brake for immediate control. No new key is required. For a tight pivot, release travel and hold the left or right arrow.
+With the [Mac fleet plugin](docs/mac-scripting.md#fleet-plugin-on-apple-silicon), drive straight in AUTO for shallow cuts on a hillside. If the grade is buried, the D9 aims for an 8–14 cm bite per pass depending on speed and load. It returns to the selected grade for the last cut. The blade can only reach as far as its physical stops.
 
-The steering changes, blade reset, bite relief and three ranges work with a regular Steam launch too. The plugin provides independent track control and nine-point sensing. See the [offline checks and pending drive](docs/engineering.md#prairie-d9-v9).
+The plugin also eases off a single spinning track when driving straight under load. It works in forward and reverse with the blade in manual or AUTO. Steer or brake for immediate control. No new key is required. For a tight pivot, release travel and hold the left or right arrow.
+
+The steering changes, blade reset, bite relief and three ranges work with a regular Steam launch too. The plugin provides independent track control and nine-point sensing. See the [offline checks and pending drive](docs/engineering.md#prairie-d9-v10).
 
 
 ### PistenBully 600 Select v3

@@ -94,6 +94,132 @@ local function run(t)
     for i=1,math.floor(t/dt+.5) do tick() end
     return cmd.hoist
 end
+local function valley(hz)
+    -- The loaded D9 v9 asked for 61% down on the first tick. Keep bank
+    -- working while waiting for enough evidence to lift.
+    start(hz)
+    s.load,s.v,s.l,s.r,s.lift_pin,s.err,s.cross,s.cut=1,.04,.09,.15,-4.7,-.127,.101,43320
+    s.grid={-.28,0,0,0,0,0,0,0,0}
+    for i=1,math.floor(.15*hz) do
+        tick()
+        assert(cmd.hoist==0 and cmd.roll<0,'early stall drove the blade down or lost tilt')
+    end
+    assert(pose:find('guard=1') and run(.08)>0)
+    -- A genuinely clear or unloaded blade must still seek grade.
+    for _,case in ipairs({'clear','unloaded','stock'}) do
+        start(hz)
+        s.load,s.v,s.l,s.r,s.err,s.cut=1,.04,.09,.15,-.127,43320
+        if case=='clear' then s.grid={.16,.16,.16,0,0,0,0,0,0}
+        elseif case=='unloaded' then s.cut=0 end
+        tick()
+        if case=='stock' then assert(cmd.hoist==0)
+        else assert(cmd.hoist<0) end
+    end
+    local function pinned(gap)
+        start(hz)
+        s.load,s.v,s.l,s.r,s.lift_pin,s.cut=1,.20,.23,.21,-4.1,29046
+        s.grid={-.002,0,0,0,0,0,0,0,0}
+        run(1.5)
+        s.err=-gap
+        tick()
+        assert(cmd.hoist==0 and events[#events]:find('relief=0.200',1,true))
+        s.travel=0
+    end
+    for _,gap in ipairs({.713,.328}) do
+        pinned(gap)
+        local previous=0
+        for i=1,math.ceil(1.4*hz) do
+            tick()
+            if i<=.30*hz then assert(cmd.hoist==0,'dumped blade on pedal release') end
+            assert(cmd.hoist<=previous and previous-cmd.hoist<=dt+1e-6,'coast ramp jumped')
+            previous=cmd.hoist
+        end
+        assert(previous==-1 and s.held,'coast never returned to grade')
+    end
+    pinned(.713)
+    tick()
+    s.travel,s.load,s.v,s.cut,s.grid=1,.2,1,0,nil
+    tick()
+    assert(cmd.hoist==0,'pedal tap bypassed descent ramp')
+    s.err=.15
+    tick()
+    assert(cmd.hoist>0,'ramp suppressed needed lift')
+    for _,case in ipairs({'lift','float','reverse','turn','brake'}) do
+        pinned(.328)
+        tick()
+        if case=='lift' then s.lift=-1
+        elseif case=='float' then s.float=1
+        elseif case=='reverse' then s.travel=-1
+        elseif case=='turn' then s.steering=1
+        else s.brake=1 end
+        tick()
+        if case=='lift' then assert(not cmd.hoist and not s.held)
+        elseif case=='float' then assert(cmd.hoist=='floating' and not s.held)
+        else assert(cmd.hoist==-1 and s.held) end
+    end
+    write('D9 Valley immediate guard and both pedal releases passed',hz,'Hz')
+end
+
+local function shallowCuts(hz)
+    -- A wide hillside, 100 ms of hydraulic lag, rigid carrier and
+    -- synthetic soil surface. The design stays fixed during each pass.
+    local function pass(v,soil)
+        start(hz)
+        s.load,s.cut,s.v,s.l,s.r=1,32000,v,v,v
+        local depth,peak,q=0,0,{}
+        for i=1,3*hz do
+            local t=math.rad(s.lift_pin)
+            depth=-3.90*math.sin(t)-.19*(math.cos(t)-1)
+            s.err=depth-soil
+            s.grid={-depth,-depth,-depth,0,0,0,0,0,0}
+            tick()
+            q[i]=cmd.hoist
+            s.lift_pin=s.lift_pin+(q[i-math.floor(.10*hz)] or 0)*11*dt
+            peak=math.max(peak,depth)
+        end
+        return depth,peak
+    end
+    for _,v in ipairs({.45,1.4}) do
+        local depth,peak=pass(v,1.21)
+        local target=.14-.06*(1.4-v)/1.1
+        assert(math.abs(depth-target)<.004 and peak<target+.01,'excess hillside bite')
+        write('D9 deep target speed, settled and peak bite (m)',v,depth,peak,hz,'Hz')
+    end
+    -- Assume the soil and the carrier settle by the previous cut depth.
+    -- A nearly finished pass must not suddenly demand a deeper bite.
+    local remaining=1.21
+    for i=1,15 do
+        local depth,peak=pass(.65,remaining)
+        assert(peak<.11 and depth>0,'inconsistent bite before finish grade')
+        remaining=remaining-depth
+        if remaining<=.003 then break end
+    end
+    assert(math.abs(remaining)<.0031,'failed to finish successive passes')
+    write('D9 repeated passes residual (m)',remaining,hz,'Hz')
+    start(hz)
+    s.v,s.load,s.l,s.r,s.cut,s.err=1,1,1,1,28000,-1.2
+    s.grid={-.9,0,0,0,0,0,0,0,0}
+    tick()
+    assert(cmd.hoist<0 and cmd.hoist>-.6,'single tip distorted pass')
+    s.grid[2]=-.3
+    tick()
+    assert(cmd.hoist>0 and cmd.hoist<=.25,'missed broad buried edge')
+    s.grid[2]=0/0
+    tick()
+    assert(cmd.hoist==-1,'invalid grid left a false target')
+    s.grid={-.8,0,0,0,0,0,0,0,0}
+    s.err=-.10
+    tick()
+    assert(math.abs(cmd.hoist+.60)<.001,'interfered with finishing cut')
+    s.err,s.lift_pin,s.pitch=-2.192,-11.3,31.6
+    s.grid={-.267,.02,.01,0,0,0,0,0,0}
+    tick()
+    assert(cmd.hoist==0,'drove through lower stop')
+    s.err,s.lift_pin,s.grid=.05,0,{.04,.04,.04,0,0,0,0,0,0}
+    tick()
+    assert(math.abs(cmd.hoist-.30)<.001,'stale pass after crest')
+end
+
 for _,hz in ipairs({30,60,120})do
     for _,side in ipairs({-1,1})do
         start(hz)
@@ -165,6 +291,8 @@ for _,hz in ipairs({30,60,120})do
         write('D9 native manual and AUTO single-track relief in both directions passed',hz,'Hz')
         write('D9 native nine-point link and tracked pedal pass-through passed',hz,'Hz')
     else
+        valley(hz)
+        shallowCuts(hz)
         -- Test full manual valve combinations in both directions. Use
         -- the direct binding where the script leaves a valve alone.
         local function checkPower()

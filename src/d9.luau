@@ -8,9 +8,15 @@ local level=machine.axis("ball.level")
 local liftRate,bankRate,angleRate,pitchRate=11,8.5,11,10
 local abs,max,min,clamp=math.abs,math.max,math.min,math.clamp
 local slow,relief,recovery,anchor,peak,clearTime=0,0,0,nil,0,0
+local protected,releaseTime=false,0
 local lastLift,lastGoal,lead=nil,nil,0
-local function resetPush()
+local function resetPush(coast)
+    -- Keep only a descent rate limit on pedal release. Don't keep
+    -- asking for a raised blade or re-arm the timer each coast tick.
+    if not coast then releaseTime=0
+    elseif protected then releaseTime=1.30 end
     slow,relief,recovery,anchor,peak,clearTime=0,0,0,nil,0,0
+    protected=false
 end
 local function reset()
     lastLift,lastGoal,lead=nil,nil,0
@@ -172,6 +178,28 @@ local function observe(dt)
     return s
 end
 
+-- A deep design line is a destination over several passes. The median
+-- soil height rejects an isolated pile at one tip. Allow less bite when
+-- travel slows under load. Never add this allowance to stall relief.
+local function shallowPass(grid,err,s)
+    if not grid or err>=0 or s.v<0 then return end
+    local strain=clamp((s.load-.60)/.35,0,1)*clamp((1.4-s.v)/1.1,0,1)
+    local bite=.14-.06*strain
+    -- Once the remaining cut fits in one bite, finish on native grade.
+    local remaining=-grid.gap-bite
+    if remaining<=0 then return end
+    local clearance=grid.gap-err
+    -- Lower gain on rough cuts to avoid overshoot with valve lag.
+    local gain=6-2*clamp(remaining/.10,0,1)
+    -- No positive lift from a pile during a stall. Let confirmed
+    -- relief take over. Limit upward correction on a moving cut.
+    local floor=clamp(-gain*(clearance+bite),-1,s.v<.31 and 0 or .25)
+    if floor>clamp(6*err,-1,1) then
+        s.bite=bite
+        s.passFloor=floor
+    end
+end
+
 local function push(dt,err,a,s)
     if s.brake then
         brakeRoad(dt)
@@ -191,7 +219,13 @@ local function push(dt,err,a,s)
         and (buried or contact) then
         s.skip,s.stall=nil,true
     end
-    if s.skip then resetPush() return 0 end
+    if s.skip then resetPush(s.skip=="coast") end
+    if releaseTime>0 then
+        -- Hold for 0.30 s, then allow another 10% down every 0.10 s.
+        s.downLimit=max(0,1-releaseTime)
+        releaseTime=max(0,releaseTime-dt)
+    end
+    if s.skip then return 0 end
     -- Release the stored bite after cresting. Ignore momentary gaps.
     clearTime=anchor and grid and grid.clearance>.12 and not contact and clearTime+dt or 0
     if clearTime>=.15 then resetPush() end
@@ -239,9 +273,12 @@ local function push(dt,err,a,s)
             s.preview=clamp((ridge-.05)*.25,0,.06)*clamp(1+grid.rear*4,.25,1)
         end
     end
-    -- A changing machine pitch can put grade beyond the stored lift.
-    -- Hold that lift through a confirmed bog, even between contact samples.
-    s.guard=anchor~=nil and (losing or s.stall or recovery>0)
+    -- Block descent on the first loaded stall sample. Only lifting
+    -- requires a sustained loss of progress. Keep the guard through gaps
+    -- in contact once relief has been confirmed.
+    s.guard=(s.stall and loaded) or (anchor~=nil and (losing or s.stall or recovery>0))
+    shallowPass(grid,err,s)
+    protected=s.guard or anchor~=nil or s.passFloor~=nil
     return max((anchor or 0)+relief,s.preview)
 end
 
@@ -310,7 +347,11 @@ local function bladeStep(dt,s)
         local request=abs(cross)>.006 and clamp(-5*cross,-1,1) or 0
         bank=valve(request,b,-12.4,12.4,bankRate,dt)
     end
-    if ok and s.guard then cmd=max(0,cmd) end
+    if ok then
+        if s.passFloor then cmd=max(cmd,s.passFloor) end
+        if s.downLimit then cmd=max(cmd,-s.downLimit) end
+        if s.guard then cmd=max(0,cmd) end
+    end
     cmd=valve(cmd,a,-11.3,16,liftRate,dt)
     return ok and (s.skip or "auto") or "sensor",cmd,err,bank,cross
 end
@@ -351,11 +392,11 @@ local function report(dt,s,mode,cmd,err,cross,share,scale)
     local tractor=machine.body("tractor")
     local angle=math.acos(clamp(tractor:up().y,-1,1))*57.29578
     local pitch=math.asin(clamp(tractor:forward().y,-1,1))*57.29578
-    print(string.format("D9 blade yaw=%.2f tilt=%.2f rake=%.2f hand=%.2f,%.2f,%.2f,%.2f cross=%s anchor=%.3f flow=%.2f preview=%.3f peak=%s:%.1f guard=%d primary=%.2f",
+    print(string.format("D9 blade yaw=%.2f tilt=%.2f rake=%.2f hand=%.2f,%.2f,%.2f,%.2f cross=%s anchor=%.3f flow=%.2f preview=%.3f peak=%s:%.1f guard=%d primary=%.2f bite=%.3f down=%.2f",
         yaw,tilt,pitchPin,
         machine.lever("angle"),machine.lever("bank"),machine.lever("pitch"),machine.lever("lift"),
         cross and hold:locked() and string.format("%.3f",cross) or "?",anchor or 0,share,s.preview,axis,fastest,
-        s.guard and 1 or 0,scale))
+        s.guard and 1 or 0,scale,s.bite or 0,s.downLimit or 1))
     fastest,axis=0,"-"
     print(string.format("D9 mode=%s grid=%d v=%.2f tracks=%s tc=%s spin=%d stall=%d load=%.2f cut=%s min=%s lift=%.1f lean=%.1f pitch=%.1f pedal=%.2f steer=%.2f relief=%.3f err=%s cmd=%s",
         mode,s.grid and 9 or 0,s.v,s.l and string.format("%.2f,%.2f",s.l,s.r) or "?",
