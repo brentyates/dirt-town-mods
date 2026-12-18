@@ -145,15 +145,48 @@ print('D9 blade and ripper heights',min(travel),max(travel),min(tips),max(tips))
 assert -.62<min(travel)<-.59 and 1.40<max(travel)<1.45
 assert -.84<min(tips)<-.77 and .86<max(tips)<.92
 path=rig['path']['points']
-length=sum(dist(a,b) for a,b in zip(path,path[1:]+path[:1]))
+segments=[(a,b,dist(a,b)) for a,b in zip(path,path[1:]+path[:1])]
+length=sum(span for _,_,span in segments)
 assert abs(length/43-.24)<.002
+
+# The native renderer subtracts signed belt travel from the starting phase.
+def shoe_at(phase,travel):
+    remaining=(phase-travel)%length
+    for a,b,span in segments:
+        if remaining<span:
+            dz,dy=((q-p)/span for p,q in zip(a,b))
+            return (a[0]+remaining*dz,a[1]+remaining*dy),(dz,dy)
+        remaining-=span
+    raise AssertionError('shoe outside loop')
+
 for s in (-1,1):
     shoes=[row for row in rig['track'] if row['side']==s]
     wheels=[row for row in rig['wheel'] if row['side']==s]
     assert len(shoes)==43 and len(wheels)==11
     assert parts[wheels[2]['node']][1][1]>1.65
-    for k,row in enumerate(shoes):
-        assert abs(row['phase_m']-(k+.5)*length/43)<.0001
+    phases=sorted(row['phase_m'] for row in shoes)
+    for k,phase in enumerate(phases):
+        assert abs(phase-(k+.5)*length/43)<.0001
+    ground=upper=0
+    for row in shoes:
+        _,(_,y,z),index=parts[row['node']]
+        phase=row['phase_m']
+        point,tangent=shoe_at(phase,0)
+        assert dist(point,(z,y))<.0001, 'shoe jumped from its mesh position'
+        if abs(z)<.7:
+            for step in (.04,-.04):
+                (next_z,_),_=shoe_at(phase,step)
+                if y<.2:
+                    assert abs(next_z-z+step)<.0001, 'ground shoe must oppose travel'
+                    ground+=1
+                else:
+                    assert (next_z-z)*step>0, 'return shoe must follow travel'
+                    upper+=1
+        # Local +Z follows the path. A flipped tangent puts the cleat inside.
+        qx,qy,qz,qw=unpack_from('<4f',mesh,24+64*index+48)
+        assert dist(tangent,(1-2*(qx*qx+qy*qy),2*(qy*qz-qx*qw)))<.0001
+        assert dist(point,shoe_at(phase,length)[0])<.0001
+    assert ground and upper
     for row in shoes+wheels:
         assert parts[row['node']][0]==-1 and abs(parts[row['node']][1][0]-s*1.125)<1e-6
 assert len({r['node'] for r in rig['track']+rig['wheel']})==108

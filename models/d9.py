@@ -306,7 +306,7 @@ for s,k in sides:
     cylinder('rack_'+k,0,4,(s*.535,1.721,-2.302),(s*.535,1.91,-3.641),1.149,1.009,.087)
 
 # Common external tangents around the elevated sprocket and both idlers.
-# Shoe centre line travels rearward along the ground, then up the heel.
+# Build the stationary mesh from toe to heel along the ground.
 R=.393
 centres=[(1.735,.503),(-1.735,.503),(-1.03,1.675)]
 path=[]
@@ -321,7 +321,11 @@ for i,(z,y) in enumerate(centres):
         path.append((z+R*cos(angle),y+R*sin(angle)))
 edges=list(zip(path,path[1:]+path[:1]))
 length=sum(dist(a,b) for a,b in edges)
-rig.insert(0,'[path]\npoints = ['+', '.join(f'[{z:.6f},{y:.6f}]' for z,y in path)+']\n')
+# Dirt Town samples phase minus signed belt travel, so the rig must
+# progress forward on the ground. Keep the seam and mirror each shoe's
+# phase to preserve its bind position and outward-facing grouser.
+rig_path=path[:1]+path[:0:-1]
+rig.insert(0,'[path]\npoints = ['+', '.join(f'[{z:.6f},{y:.6f}]' for z,y in rig_path)+']\n')
 for s,k in sides:
     x=s*1.125
     for i in range(43):
@@ -347,7 +351,7 @@ for s,k in sides:
         hub(x,y+.068*cos(angle)-.101*sin(angle),z+.068*sin(angle)+.101*cos(angle),
             .033,.331,steel,8)
         part(name,(x,y,z),basis=Matrix.Rotation(angle,3,'X'))
-        rig.append(f'[[track]]\nnode = "{name}"\nside = {s}\nphase_m = {phase:.6f}\n')
+        rig.append(f'[[track]]\nnode = "{name}"\nside = {s}\nphase_m = {length-phase:.6f}\n')
     for i,(z,y) in enumerate(centres+[((j-3.5)*.349,.307) for j in range(8)]):
         name=f'{k}_wheel{i}'
         r=.344 if i<3 else .149

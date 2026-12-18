@@ -24,6 +24,12 @@ From the repository root run `python3 verify.py`. Python 3.11+ and a Lua interpr
 
 The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical references. The v9 scraper used the v8 height controller. Keep the comparison stable as new controllers evolve.
 
+## Prairie D9 v5
+
+**Track animation.** The player saw reversed belt motion in both directions on v4. The Mac renderer samples the path at the starting phase minus signed belt travel. The old loop already ran rearward on the bottom. The [generator](../models/d9.py) now exports the ground segment from rear to front and mirrors each phase about the same seam. The shoe centres and cleats stay aligned with their original mesh poses. The wheels use signed travel and radius independently. No drive, steering, binding, mesh, wheel or plugin changes were needed. The PS14 and G14 use road wheels. The M800 and PB600 have separate track paths that merit checking if the same symptom appears.
+
+**Verification.** The [rig test](../tests/d9.py) rejected v4 and passed v5. It checks the positions and tangents of all 86 shoes, spacing, full-loop closure and both directions on the ground and return runs. All five archives passed offline. Only the D9 rig and version manifest changed inside the package. The six installed files matched v5. The active v4 session was left running. Confirm shoe and wheel motion at low speed after loading v5, including a pivot.
+
 ## Prairie D9 v4
 
 **Flower Hill on v3.** The D9 kept moving through 46.9° of nose-up pitch at 0.68 m/s in manual. In a separate stall one track ran at 1.78 m/s and the other at −0.02 m/s. The existing two-track check deliberately ignores this split. AUTO produced 12 distinct runs of positive blade relief. The steep climbs were in manual. In 20 of 23 forward steering samples, belt speeds differed by at most 0.10 m/s. The log samples on input transitions, so these readings cannot establish turn radius or how long steering was held.
@@ -34,7 +40,7 @@ The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical ref
 
 **Offline results.** All five archives passed. The [native fixture](../tests/m800_site.cpp) checks both sides at all 11 reduction levels, forward and reverse, full and partial pedal and three steering dead zones. It also checks cancellation and the original wheeled input path. The [packaged Lua fixture](../tests/d9.lua) exercises the v3 stalled and loaded split readings at 30, 60 and 120 Hz, including manual and AUTO, recovery, side changes, steering, pivot and braking. All six installed D9 files and the signed Mac fleet library matched the tested build.
 
-**Pending drive.** The game stayed closed. Check for `tc=0` on steady travel and the correct side under sustained split traction. Compare turning from rest and at speed with the blade raised and cutting. Check for weaving, sudden takeoff or trim during intentional turns. Offline tests model mixer demands only. Real grip, controller activation, and the change in turning radius need in-game confirmation.
+**Drive follow-up.** The v4 controller reported `tc=0` and left-side reductions of 5% and 50% in play. Confirm the corrected side under sustained split traction. Compare turning from rest and at speed with the blade raised and cutting. Check for weaving, sudden takeoff or trim during intentional turns. Offline tests model mixer demands only. Real grip and the change in turning radius still need in-game confirmation.
 
 ## Prairie D9 v3
 
