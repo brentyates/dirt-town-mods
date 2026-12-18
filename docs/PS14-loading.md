@@ -1,4 +1,4 @@
-# PS14 v25 · Automatic cut and fill
+# PS14 v27 · Automatic cut and fill
 
 **Choose a target, press the game’s grade hold key (normally `/`) and drive forward.** Start stopped or moving. AUTO controls the bowl, apron, loading paddle and ejector together. Leave it on across ridges and hollows. The controller needs a moving cut to recognize a load.
 
@@ -51,6 +51,6 @@ Hold at least 70% forward input. On a ridge more than 10 cm above target, AUTO u
 
 A rapid drop in speed below 1.65 m/s under cutting resistance can start a small lift before a stall. Below 1.10 m/s (4 km/h), an absolute cutting force reading above 112,750 for 0.12 seconds triggers a small lift of up to 6 cm. Below 0.25 m/s (0.9 km/h), 0.35 seconds of lost progress with recent cutting resistance can trigger a larger lift. Once triggered, the larger lift can continue if the wheels keep spinning and the force drops.
 
-The controller allows for up to 55 cm between a buried target and the actual edge. During a sustained stall it can request another 52 cm at 27 cm/s, subject to the physical stops. Once moving again it holds briefly, then eases back to grade. Reverse input cancels relief. If the knife stays stuck, lift manually or take a shallower bite.
+The controller allows for up to 55 cm between a buried target and the actual edge. During a sustained stall it can request another 52 cm at 27 cm/s, subject to the physical stops. During a confirmed stall under forward power, AUTO blocks lowering even if the target drops farther than the available lift. This protection continues for 0.35 seconds after the stall clears under power, then AUTO can ease back to grade. Reverse input cancels relief. If the knife stays stuck, lift manually or take a shallower bite.
 
 The valve uses the original pump. An eased cut can leave a high spot for a later finishing pass. See [offline results and limits](engineering.md#ps14-v25).

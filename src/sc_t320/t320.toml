@@ -358,6 +358,10 @@ stations = 9
 spacing = 0.475
 radius = 0.50
 width = 0.72
+# Prioritize straight tracking with the cutter trailing.
+keyed = 1.00
+longitudinal_friction = 2.25
+lateral_friction = 0.95
 rolling_resistance = 0.04
 
 [[hydrostatic_drive]]
@@ -370,7 +374,7 @@ brake = "brake.value"
 range = { share = "speed.value" }
 top_speed = 2.50
 rimpull = 385000
-stroke_s = 0.62
+stroke_s = 0.54
 brake_rise_s = 0.17
 pivot_speed = 0.74
 turn_speed = 0.90

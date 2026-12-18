@@ -120,7 +120,11 @@ for _,hz in ipairs({30,60,120})do
   for i=1,3*hz do tick(dt) end
   assert(ask<0)
   s.err=-.52;assert(tick(dt)==0,'sustained stall relief must saturate at 520 mm')
-  s.err=-.53;assert(tick(dt)>0,'must lower when above eased grade')
+  s.err=-.53;assert(tick(dt)==0,'must hold above eased grade while pinned')
+  s.v,s.force=1,0
+  for i=1,math.floor(.30*hz) do assert(tick(dt)==0,'lowered during recovery') end
+  for i=1,math.ceil(.10*hz) do tick(dt) end
+  assert(ask>0,'must lower after clearing the stall')
   s.err=0;s.travel=0
   for i=1,7*hz do tick(dt) end
   assert(ask==0)

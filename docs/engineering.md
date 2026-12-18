@@ -24,6 +24,27 @@ From the repository root run `python3 verify.py`. Python 3.11+ and a Lua interpr
 
 The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical references. The v9 scraper used the v8 height controller. Keep the comparison stable as new controllers evolve.
 
+## Fleet traction and stall recovery
+
+**Track response.** The [D9 review](#d9-v8-drive-and-source-review) identified weaker defaults on all three of these machines. The new values are initial tuning choices. The wide groomer keeps the lowest lateral resistance for pivots. The mulcher favours frequent changes of direction. The trencher uses the stock dozer's forward grip and a slower response than the mulcher for lining up a cut. Power, rimpull, rolling resistance, shoe dimensions and speed ranges stay the same.
+
+| Vehicle | Keyed | Longitudinal | Lateral | Drive stroke in seconds |
+| --- | ---: | ---: | ---: | ---: |
+| Previous defaults | 0 | 1.50 | 0.75 | 0.76 groomer, 0.62 others |
+| PB600 v3 | 0.60 | 1.90 | 0.80 | 0.52 |
+| M800 v6 | 0.90 | 2.15 | 0.85 | 0.46 |
+| T320 v6 | 1.00 | 2.25 | 0.95 | 0.54 |
+
+**PB600 v3.** Pivot and turn settings rise to 0.70 and 0.82. A levelling axis opposes arm rotation ahead of manual blade adjustments. The cutting edge follows the 1.379 m arm arc. Lowering the stop to −16.25° preserves cutting depth with the blade square. Across 163 lift positions the front cylinder pins stayed within the visual stroke and both push bars cleared flat ground. Square blade travel changes from −0.068 to +1.128 m to −0.072 to +0.880 m. The 25 cm reduction in carry clearance needs checking on crests.
+
+Under a sustained heavy push the controller records the arm height at the stall and raises its minimum height by up to 20 cm. Losing cutting resistance alone cannot release that hold while stationary. Once forward speed reaches 0.15 m/s for 0.32 s without another confirmed bog, the minimum height settles at 14 cm/s. Braking, reversing or manual lift cancels assistance. Rear float and wing controls are unchanged.
+
+**PS14 v27 and G14 v11.** The scraper blocks descent at the trunnion once forward demand and recent blade contact confirm a stall below 0.25 m/s for 0.35 s. It retains the guard for 0.35 s after breaking free under power. This works before valve inversion and leaves the original 52 cm relief cap, cross-levelling and material handling intact. The grader already lifted through both cases using its own drawbar control. Grade calculation and tyre settings are unchanged.
+
+**Offline and installation.** All six packages passed `python3 verify.py` including the Mac plugin checks. At 30, 60 and 120 Hz, the [road tests](../tests/road.lua) changed the target gap from 31.6 to 53.8 cm after 0.55 and 1.5 seconds at 0.01 m/s and 77,385 N. Neither wheeled controller requested descent while pinned and both resumed tracking after release. The [groomer test](../tests/groom.lua) changed the gap after 1.5 seconds, allowed the arms to move and measured 20 cm of relief within 3 mm. The blade stayed up through a stationary loss of contact. These cases passed again against the installed scripts. All four updated installations matched their archives. Previous versions and local saves were backed up. D9 and G14 matched their prior releases.
+
+**Pending in game.** Dirt Town stayed closed. Verify that a saved PB600 restores with the new axis. Check pivot scrub, slopes, stopping distance, holding a straight trench, turning with the mulcher head down and the scraper's return to grade after a stall. The tests exercise control commands and static geometry. Actual soil grip, tree breakage and hydraulic response require a drive.
+
 ## Prairie Channel T320 v5
 
 **Drive on v4.** The driver reported improved digging. Of 75 numeric upper-run readings, 73 were positive with a median of 2.20 m/s. The log showed cutting resistance during free cut. Neither the amount discharged nor the settled profile was measured.

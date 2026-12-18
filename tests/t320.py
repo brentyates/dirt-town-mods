@@ -58,6 +58,8 @@ peak=sum(r['relief']*(r['rate'] if 'rate' in r else radians(r['rate_deg'])) for 
 assert peak<=item['engine'][0]['power']
 track,=item['track_pair']
 drive,=item['hydrostatic_drive']
+assert (track['keyed'],track['longitudinal_friction'],track['lateral_friction'])==(1,2.25,.95)
+assert drive['stroke_s']==.54 and drive['rimpull']==385000
 control={c['name']:c for c in item['control']}
 assert control['speed']==dict(name='speed',kind='select',positions=[.05,.14,1.],start=1)
 assert drive['range']=={'share':'speed.value'} and drive['top_speed']==2.5

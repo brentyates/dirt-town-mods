@@ -1,5 +1,5 @@
 """Check the private PB600 archive without storing a copy of the mesh."""
-from math import dist, hypot, isclose, radians
+from math import cos, dist, hypot, isclose, radians, sin
 from pathlib import Path
 from struct import iter_unpack, unpack_from
 import sys
@@ -40,7 +40,7 @@ for joint in item['joint']:
     assert joint['parent'] in seen and joint['child'] not in seen
     seen.add(joint['child'])
     if joint['kind']=='gimbal':
-        axes.update(joint['name']+'.'+a['name'] for a in joint['axes'])
+        axes.update(joint['name']+'.'+a['name'] for a in joint['axes'] if not a.get('set'))
     else:
         assert abs(hypot(*joint['axis'])-1)<.0001
         axes.add(joint['name'])
@@ -49,6 +49,39 @@ assert sum(radians(r['rate_deg'])*r['relief'] for r in item['ram'])<item['engine
 assert len(rig['pinned_ram'])==13
 for pair in rig['pinned_ram']:
     assert pair['frame']==parts[pair['barrel']][0]!=parts[pair['rod']][0]
+
+lift,ball=item['joint'][:2]
+assert lift['axis']==[-1,0,0] and (lift['min_deg'],lift['max_deg'])==(-16.25,24.25)
+assert ball['axes'][0]==dict(name='level',set=True,reads=lift['name'],axis=[1,0,0])
+assert lift['at'][1]==ball['at'][1] and isclose(ball['at'][2]-lift['at'][2],1.379)
+def pin(name):
+    parent,offset,_=parts[name]
+    return [a+b for a,b in zip(item['model']['frames'][parent]['at'],offset)]
+
+# Sweep the new lift travel with the centre blade square. The ball
+# translates the level blade and the push frame turns with the arms.
+heights=[]
+for i in range(163):
+    angle=radians(lift['min_deg']+i*.25)
+    def moved(point,frame):
+        x,y,z=point
+        dy,dz=y-lift['at'][1],z-lift['at'][2]
+        if frame==0: return point
+        if frame==2: dy,dz=0,1.379
+        return x,y+dy*(cos(angle)-1)+dz*sin(angle),z+dz*(cos(angle)-1)-dy*sin(angle)
+    heights.append(moved(bodies[2]['origin'],2)[1])
+    for box in bodies[1]['shape']:
+        x,y,z=box['at']
+        _,h,d=box['box']
+        assert min(moved((x,y-h,z+end),1)[1] for end in (-d,d))>.04
+    for pair in rig['pinned_ram']:
+        a,b=pair['barrel'],pair['rod']
+        if not a.startswith('blade_'): continue
+        span=dist(moved(pin(a),parts[a][0]),moved(pin(b),parts[b][0]))
+        # Generator builds barrel and rod at .62 and .68 of neutral.
+        assert .68<span/dist(pin(a),pin(b))<1.30, (a,angle,span)
+assert -.08<min(heights)<-.068 and max(heights)>.87
+print('PB600 square blade travel (m)',min(heights),max(heights))
 track,=item['track_pair']
 assert abs(2*track['x']+track['width']-4.2)<.001
 path=rig['path']['points']
@@ -67,6 +100,9 @@ keys=[key.strip() for c in item['control'] for key in c.get('key','').split('/')
 assert len(set(keys))==len(keys)
 assert not {'1','2','3',',','.'}.intersection(keys)
 drive,=item['hydrostatic_drive']
+assert (track['keyed'],track['longitudinal_friction'],track['lateral_friction'])==(.60,1.90,.80)
+assert (drive['stroke_s'],drive['pivot_speed'],drive['turn_speed'])==(.52,.70,.82)
+assert drive['rimpull']==92000 and item['engine'][0]['power']==295000
 assert drive['range']['share']=='speed.value'
 selector,=(c for c in item['control'] if c['name']=='speed')
 assert [round(drive['top_speed']*3.6*f) for f in selector['positions']]==[4,8,23]

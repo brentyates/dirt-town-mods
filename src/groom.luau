@@ -2,15 +2,25 @@
 -- end about +Z. Grade hold reads the centre section, independent of wings.
 local hold=machine.grade("grade")
 local lift,roll=machine.ram("hoist"),machine.ram("roll")
+local level=machine.axis("ball.level")
 local left,right=machine.ram("cup_l"),machine.ram("cup_r")
 local drag=machine.ram("lift_rear")
 local grooming,backing=false,false
-local relief,slow,recovery=0,0,0
+local floorHeight,ceiling,slow,recovery=nil,nil,0,0
 local abs,clamp=math.abs,math.clamp
+local minPin,maxPin=-16.25,24.25
+local function armHeight(pin)
+    return 1.379*math.sin(math.rad(pin))
+end
+local minHeight=armHeight(minPin)
+
+local function resetPush()
+    floorHeight,ceiling,slow,recovery=nil,nil,0,0
+end
 
 local function resetBlade()
     forgetGrade()
-    relief,slow,recovery=0,0,0
+    resetPush()
 end
 
 local function limit(value,angle,lo,hi,rate,dt)
@@ -30,24 +40,37 @@ local function blade(dt,travel)
     local request,err,cross=gradeDemand(hold,locked,dt,9)
     if not request then resetBlade() return end
 
-    -- Ease out of a loaded push, then settle for the next pass. Avoid
-    -- raising the blade just because the operator chose a slow range.
+    -- Hold a minimum arm height relative to the carrier. A buried or
+    -- changing target must not consume the lift needed to break free.
+    local pin=machine.joint("lift_pin")
     local v,force=machine.forward_speed(),machine.cut_force()
-    local pulling=travel>.65 and not machine.braking() and usable(v) and v>-.15
+    local pulling=travel>.65 and not machine.braking() and usable(v) and v>-.15 and usable(pin)
     if not pulling then
-        slow,relief,recovery=0,0,0
+        resetPush()
     else
+        local height=armHeight(pin)
         local bog=type(force)=="number" and abs(force)>32000 and abs(force)<1000000 and v<.43
         slow=bog and slow+dt or 0
         if slow>=.18 then
-            relief=math.min(.20,relief+.21*dt)
+            -- Keep the original cap through intermittent contact.
+            ceiling=ceiling or height+.20
+            floorHeight=math.min(ceiling,(floorHeight or height)+.21*dt)
             recovery=.32
-        else
+        elseif floorHeight and (v>=.15 or recovery==0) then
+            -- Unloading the blade at a standstill is not forward progress.
             recovery=math.max(0,recovery-dt)
-            if recovery==0 then relief=math.max(0,relief-.075*dt) end
+            if recovery==0 then floorHeight=floorHeight-.14*dt end
+        end
+        if floorHeight then
+            local lowerBound=floorHeight-height
+            if recovery==0 and (lowerBound<=err or floorHeight<=minHeight) then
+                resetPush()
+            else
+                if recovery>0 then lowerBound=math.max(0,lowerBound) end
+                request=math.max(request,clamp(9*lowerBound,-1,1))
+            end
         end
     end
-    if relief>0 then request=clamp(9*(err+relief),-1,1) end
     if locked then
         -- Avoid dropping the centre while the low end catches up.
         local l,r=gradeEnds(err,cross)
@@ -55,7 +78,7 @@ local function blade(dt,travel)
         local bank=abs(cross)>.006 and clamp(-6*cross,-1,1) or 0
         roll:ask(limit(bank,machine.joint("ball.tilt"),-7.5,7.5,8,dt),1)
     end
-    lift:ask(limit(request,machine.joint("lift_pin"),-11.4,24.25,14,dt),1)
+    lift:ask(limit(request,pin,minPin,maxPin,14,dt),1)
 end
 
 local function rear(dt,travel)
@@ -94,4 +117,6 @@ function step(dt)
     local travel=machine.lever("travel")
     rear(dt,travel)
     blade(dt,travel)
+    -- Oppose the arm rotation before applying manual slew, tilt and pitch.
+    level:set(lift:command())
 end

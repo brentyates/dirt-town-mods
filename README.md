@@ -21,22 +21,22 @@ python3 verify.py
 
 With a C++17 compiler available as `c++`, verification also tests the [offline M800 fracture prototype](docs/mac-scripting.md#offline-prototype). The optional Mac fleet plugin supplies nine terrain samples to D9, PS14 and G14, independent track control to D9 and a forward throttle limiter to both wheeled vehicles. It is excluded from the vehicle ZIPs.
 
-The verification command rebuilds the releases, unpacks each ZIP into a temporary directory, checks the models and configuration, and runs offline controller simulations. Set `LUA` to a specific interpreter if needed. The [earlier Flower Hill test](docs/engineering.md#flower-hill-drive-on-mac) covered PS14 driving, grade control, loading and discharge. G14 v11 and PS14 v26 still need live grade checks.
+The verification command rebuilds the releases, unpacks each ZIP into a temporary directory, checks the models and configuration, and runs offline controller simulations. Set `LUA` to a specific interpreter if needed. The [earlier Flower Hill test](docs/engineering.md#flower-hill-drive-on-mac) covered PS14 driving, grade control, loading and discharge. G14 v11 and PS14 v27 still need live grade checks.
 
 ## What to install
 
 | ZIP in `dist/` | Contents |
 | --- | --- |
-| Prairie-Channel-T320-v5-Mac | 1 m chain trencher with grade hold, pitch compensation, automatic cross-levelling and left discharge |
+| Prairie-Channel-T320-v6-Mac | 1 m chain trencher with grade hold, pitch compensation, automatic cross-levelling and left discharge |
 | Prairie-D9-v9-Mac | High-drive crawler with semi-U blade, automatic bite reduction and compact rear counterweight |
-| PistenBully-600-Select-v2-Mac | [Local build](models/README.md#pistenbully-600-select) from the private simulator model with folding blade wings, grade hold and a passive rear finisher |
-| Prairie-Breaker-M800-v5-Mac | Tracked forestry mulcher with a 2.3 m drum, push frame, automatic head height and three speed ranges |
+| PistenBully-600-Select-v3-Mac | [Local build](models/README.md#pistenbully-600-select) from the private simulator model with folding blade wings, grade hold and a passive rear finisher |
+| Prairie-Breaker-M800-v6-Mac | Tracked forestry mulcher with a 2.3 m drum, push frame, automatic head height and three speed ranges |
 | Prairie-Line-G14-v11-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
-| Prairie-PS14-v26-Mac | Scraper with powered cross-levelling, a hydraulic paddle elevator, [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
+| Prairie-PS14-v27-Mac | Scraper with powered cross-levelling, a hydraulic paddle elevator, [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
 
 Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
 
-### Prairie Channel T320 v5
+### Prairie Channel T320 v6
 
 The 1 m cutting lip runs midway between the tracks. With 2.2 m between the inner edges, a straight pass on level ground leaves 60 cm of support on each side before the banks slump. For a deeper pass, line up with the existing ditch before lowering the boom. On a tight curve the trailing cutter can take a different path from the tractor.
 
@@ -87,7 +87,7 @@ With the [updated Mac fleet plugin](docs/mac-scripting.md#fleet-plugin-on-apple-
 The steering changes, blade reset, bite relief and three ranges work with a regular Steam launch too. The plugin provides independent track control and nine-point sensing. See the [offline checks and pending drive](docs/engineering.md#prairie-d9-v9).
 
 
-### PistenBully 600 Select
+### PistenBully 600 Select v3
 
 Install the generated `sc_pb600` folder. For a first pass, press **1**, drive with the arrows and lower the blade with **S**. Press **N** to float the rear finisher. It lifts when backing up and stays up until you drive forward again. The speed ranges and grade hold work through the vehicle's own controls.
 
@@ -107,7 +107,9 @@ Install the generated `sc_pb600` folder. For a first pass, press **1**, drive wi
 | I / K, J / L | Raise or lower finisher (cancels float), swing finisher |
 | Left Shift + I / K | Fold or unfold finisher tips |
 
-The finisher drags over dirt. Its shafts are stationary and it does not generate a snow surface. See [engineering notes and live checks](docs/engineering.md#pistenbully-600-select-v1).
+Raising or lowering the arms holds your selected blade pitch relative to the carrier. If the groomer bogs in AUTO, keep forward power on. The arms can lift up to 20 cm from where they stalled and hold until the machine starts moving.
+
+The finisher drags over dirt. Its shafts are stationary and it does not generate a snow surface. See [engineering notes and live checks](docs/engineering.md#fleet-traction-and-stall-recovery).
 
 ### Optional Mac terrain sensing and 1/2/3 speeds
 
@@ -121,7 +123,7 @@ Choose a grade and press **/** for automatic tool control. The plugin samples so
 
 [Prairie Switch](docs/mac-scripting.md#prairie-switch) runs through **Dirt Town Mod Loader**. While seated, tap `[` for the previous vehicle or `]` for the next one. Each tap requests a direct camera cut to the new seat, even across the map. Use the brackets without modifiers. Tab remains available to Dirt Town. The plugin ignores the brackets on foot. Camera cuts have passed offline checks and await a live drive.
 
-### Prairie Breaker M800 v5
+### Prairie Breaker M800 v6
 
 Start in **1** for a heavy cut. Press **/** once to start the reversing drum and lower the head to working height. Drive with the arrow keys and brake with Space. Use **2** for lighter clearing and **3** for travel. The nominal speeds are 2.7, 5.6 and 7.5 km/h.
 
@@ -141,7 +143,7 @@ First reverse is geared for 5.9 km/h at rated RPM. The grader retains all-wheel 
 
 [Offline tests and limits](docs/engineering.md#ps14-v22-and-g14-v9) cover the new controls. Back up before opening an old v3 grader save because the joint layout changed in v4.
 
-### PS14 v26
+### PS14 v27
 
 For a hillside cut, select the grade and enable **Tilt lock** as on the G14. With AUTO engaged, the rear axle pivots relative to the bowl to match the selected cross-slope. Choose **Level** for a flat bench. Use the [cross-levelling guide](docs/PS14-loading.md#cross-levelling) for controls and travel limits.
 
@@ -149,7 +151,7 @@ A [hydraulic paddle](docs/PS14-loading.md#loading-paddle) sweeps into the bowl a
 
 First gear now reaches about 5 km/h at rated RPM. The automatic transmission keeps the previous five gears above it. Both axles are powered. The lower gear and tyre changes also apply in manual mode.
 
-**Choose your grade, press `/` and drive forward.** [Automatic cut and fill](docs/PS14-loading.md) retracts the ejector first, estimates the stick height at the knife and lifts the bowl if you get stuck. After a moving cut, it can [spread over low spots](docs/PS14-auto-eject.md) at any forward speed. Keep AUTO on between the cut and the fill. Braking or reversing pauses material handling. Manual bowl lift, bank, apron or ejector input releases AUTO. Keep forward power on through high ridges so AUTO can ease the cut before stalling. On closely spaced hollows a loaded scraper can resume a partial push while the plate is still returning. After a prolonged loss of usable terrain readings the plate retracts while AUTO remembers the cut. See the [v25 offline checks](docs/engineering.md#ps14-v25).
+**Choose your grade, press `/` and drive forward.** [Automatic cut and fill](docs/PS14-loading.md) retracts the ejector first, estimates the stick height at the knife and lifts the bowl if you get stuck. After a moving cut, it can [spread over low spots](docs/PS14-auto-eject.md) at any forward speed. Keep AUTO on between the cut and the fill. Braking or reversing pauses material handling. Manual bowl lift, bank, apron or ejector input releases AUTO. Keep forward power on through high ridges so AUTO can ease the cut before stalling. On closely spaced hollows a loaded scraper can resume a partial push while the plate is still returning. After a prolonged loss of usable terrain readings the plate retracts while AUTO remembers the cut. During a confirmed stall, a sudden drop in the target cannot command the knife down. See the [offline stall checks](docs/engineering.md#fleet-traction-and-stall-recovery).
 
 AUTO can prepare the apron ahead of a hollow. A confirmed low spot at the knife and evidence of a moving cut are still required to feed. See the [shared terrain and relief tests](docs/engineering.md#ps14-v22-and-g14-v9).
 

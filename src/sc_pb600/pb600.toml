@@ -115,7 +115,7 @@ parent = "carrier"
 child = "push"
 at = [0,0.4753,1.9373]
 axis = [-1,0,0]
-min_deg = -11.4
+min_deg = -16.25
 max_deg = 24.25
 
 [[joint]]
@@ -125,6 +125,7 @@ parent = "push"
 child = "blade"
 at = [0,0.4753,3.3163]
 axes = [
+ { name = "level", axis = [1,0,0], set = true, reads = "lift_pin" },
  { name = "slew", axis = [0,1,0], min_deg = -17, max_deg = 17 },
  { name = "tilt", axis = [0,0,1], min_deg = -7.5, max_deg = 7.5 },
  { name = "rake", axis = [1,0,0], min_deg = -12, max_deg = 12 }
@@ -319,6 +320,10 @@ stations = 5
 spacing = 0.749
 radius = 0.476
 width = 1.638
+# Broad grooming belts need lateral slip during a pivot.
+keyed = 0.60
+longitudinal_friction = 1.90
+lateral_friction = 0.80
 rolling_resistance = 0.045
 
 [[hydrostatic_drive]]
@@ -331,10 +336,10 @@ brake = "brake.value"
 range = { share = "speed.value" }
 top_speed = 6.389
 rimpull = 92000
-stroke_s = 0.76
+stroke_s = 0.52
 brake_rise_s = 0.18
-pivot_speed = 0.61
-turn_speed = 0.75
+pivot_speed = 0.70
+turn_speed = 0.82
 
 [[pump]]
 name = "pump"

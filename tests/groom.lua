@@ -7,8 +7,7 @@ local function ask(n,v)
   asks[n]=v
 end
 local function edge()
-  local t=math.rad(s.pin)
-  return .4753+(.314-.4753)*math.cos(t)+(3.8854-1.9373)*math.sin(t)
+  return .314+(3.3163-1.9373)*math.sin(math.rad(s.pin))
 end
 local grade={
   engaged=function()return s.auto end,locked=function()return s.locked end,
@@ -17,8 +16,16 @@ local grade={
   cross_error=function()if not s.fault then return 3.192*math.sin(math.rad(s.roll))-s.cross end end
 }
 machine={
+  axis=function(n)
+    assert(n=='ball.level')
+    return {set=function(_,angle)
+      assert(asks.level==nil and angle==s.pin+(asks.hoist or s.lift or 0)*14*s.dt)
+      asks.level=angle
+    end}
+  end,
   grade=function(n)assert(n=='grade')return grade end,
   ram=function(n)return {
+    command=function()assert(n=='hoist')return s.pin+(asks.hoist or s.lift or 0)*14*s.dt end,
     ask=function(_,v,r)assert(r==1)ask(n,v)end,
     float=function()assert(n=='lift_rear')ask(n,'float')end
   }end,
@@ -30,17 +37,18 @@ machine={
 for _,hz in ipairs({30,60,120}) do
   local dt=1/hz
   s={seat=true,engine=true,auto=true,locked=true,target=0,cross=0,pin=0,roll=5,
-     angle=0,travel=1,force=0,v=1.11}
+     angle=0,travel=1,force=0,v=1.11,dt=dt}
   dofile(arg[1])
   local function run(t)
     for i=1,math.ceil((t or dt)/dt)do
       asks={}
       step(dt)
+      if s.seat and s.engine then assert(asks.level) end
       s.press=false
       s.pin=s.pin+(asks.hoist or 0)*14*dt
       s.roll=s.roll+(asks.roll or 0)*8*dt
       if type(asks.lift_rear)=='number' then s.angle=s.angle+asks.lift_rear*13*dt end
-      assert(s.pin>=-11.4001 and s.pin<=24.2501 and math.abs(s.roll)<=7.5001)
+      assert(s.pin>=-16.2501 and s.pin<=24.2501 and math.abs(s.roll)<=7.5001)
     end
   end
   run(3)
@@ -51,7 +59,34 @@ for _,hz in ipairs({30,60,120}) do
   assert(edge()>.295 and s.auto)
   s.force=0;s.v=1.4;run(5)
   assert(math.abs(edge()-.22)<=.0031)
-  s.target=-4;run(5);assert(s.pin < -11.39)
+  -- Stationary mechanism with a changing target. Hold the raised blade
+  -- through loss of contact, then relax only after forward progress.
+  s.roll,s.cross,s.v,s.force=0,0,.01,77385
+  s.target=edge()-.316
+  for i=1,math.floor(1.5*hz) do asks={};step(dt) end
+  assert(asks.hoist>0)
+  s.target=edge()-.538
+  local pinned=edge()
+  run(2)
+  assert(math.abs(edge()-pinned-.20)<.003 and s.auto)
+  s.force=0;run(1)
+  assert(asks.hoist>=0 and edge()>=pinned+.197)
+  s.v=1;run(.25);assert(asks.hoist>=0)
+  run(.25);assert(asks.hoist<0)
+  s.target=.1;run(4);assert(math.abs(edge()-.1)<.0031)
+  for _,cancel in ipairs({'braking','reverse','manual'}) do
+    s.v,s.force,s.target=.01,77385,0
+    run(.5);assert(asks.hoist>0)
+    if cancel=='braking' then s.braking=true
+    elseif cancel=='reverse' then s.travel=-1
+    else s.lift=-1 end
+    run()
+    if cancel=='manual' then assert(not s.auto and not asks.hoist)
+    else assert(asks.hoist<0) end
+    s.braking,s.travel,s.lift,s.auto,s.v,s.force=false,1,0,true,1,0
+    run(2)
+  end
+  s.target=-4;run(5);assert(s.pin < -16.24)
   s.target=4;run(5);assert(s.pin > 24.24)
   s.lift=1;run();assert(not s.auto and not asks.hoist)
   s.lift=0;s.auto=true;s.bank=1;run();assert(not s.auto and not asks.roll)

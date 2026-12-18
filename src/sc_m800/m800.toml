@@ -231,6 +231,10 @@ stations = 7
 spacing = 0.52
 radius = 0.50
 width = 0.60
+# Keep some sideways slip for short turns with the head down.
+keyed = 0.90
+longitudinal_friction = 2.15
+lateral_friction = 0.85
 rolling_resistance = 0.04
 
 [[hydrostatic_drive]]
@@ -243,7 +247,7 @@ brake = "brake.value"
 range = { share = "speed.value" }
 top_speed = 2.08333
 rimpull = 212000
-stroke_s = 0.62
+stroke_s = 0.46
 brake_rise_s = 0.17
 pivot_speed = 0.56
 turn_speed = 0.68

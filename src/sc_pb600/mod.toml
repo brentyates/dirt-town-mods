@@ -2,7 +2,7 @@ format = 2
 id = "sc_pb600"
 name = "PistenBully 600 Select"
 author = "Shift Change"
-version = 2
+version = 3
 
 [[item]]
 id = "sc_pb600"

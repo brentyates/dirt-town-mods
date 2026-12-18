@@ -35,7 +35,7 @@ local function body(part)
     }
 end
 local grade={
-    error=function() return 0 end,cross_error=function() return 0 end,
+    error=function() return s.err or 0 end,cross_error=function() return 0 end,
     locked=function() return s.locked end,engaged=function() return s.on end,
     let_go=function() s.on=false end
 }
@@ -121,6 +121,20 @@ if nativeAdvance then
 end
 for _,hz in ipairs({30,60,120}) do
     dt=1/hz
+    -- Replay the v8 D9 gap change against both wheeled machines. run()
+    -- reports lift as positive even on the inverted scraper trunnion.
+    for _,delay in ipairs({.55,1.5}) do
+        start()
+        s.err,s.speed,s.force,s.drive=-.316,.01,77385,1
+        assert(run(delay)>0,'no pinned lift')
+        s.err=-.538
+        for i=1,math.ceil(.3*hz) do
+            assert(run(dt)>=0,'lowered into a changing target while pinned')
+        end
+        s.force,s.speed,s.drive=0,1.2,.3
+        assert(run(8)<0,'failed to return to grade after recovery')
+    end
+    write(model,'early and late pinned grade changes passed',hz,'Hz')
     start()
     assert(run(1)==0)
     s.nextHeight=.25

@@ -112,6 +112,7 @@ end
 local rise, slow, anchor, recovery = 0, 0, nil, 0
 local rollback, announced = 0, false
 local pinned, contact = 0, 0
+local descentHold = 0
 local recentSpeed, fading, losing = 0, 0, false
 -- Start easing before a stall. Keep the ejector's independent cut
 -- interlock unchanged so a lighter bite doesn't also change spreading.
@@ -119,7 +120,7 @@ local easeForce, pinnedDelay = 112750, .35
 local biteLift, approach = 0, 0
 
 local function resetRelief()
-    pinned, contact = 0, 0
+    pinned, contact, descentHold = 0, 0, 0
     recentSpeed, fading, losing = 0, 0, false
     biteLift, approach = 0, 0
     if rise > 0 then forgetGrade() end
@@ -170,6 +171,9 @@ local function relieve(dt, err, travel, v, force, gap, previousGap, roadInfo)
     fading = collapsing and fading+dt or 0
     losing = fading>=.08
     local stuck = pinned >= pinnedDelay
+    -- Let the chassis settle after it breaks free. A change in target
+    -- height can exceed the stored lift even with the knife still pinned.
+    descentHold = driving and (stuck and .35 or math.max(0,descentHold-dt)) or 0
     if slow >= .12 or stuck or losing or (roadInfo and roadInfo.strain and not clear) then
         if not anchor then
             anchor = math.clamp(-err, 0, .55)
@@ -236,6 +240,7 @@ local function limitTrunnion(effort, angle, err, gap, dt)
         local target = -clearance-.08
         effort = math.max(effort, math.clamp(10*(target+extra),-1,1))
     end
+    if descentHold>0 then effort=math.max(0,effort) end
     if angle then
         -- At most one remaining step of travel, in either direction.
         local span = 6*math.max(.06,dt)

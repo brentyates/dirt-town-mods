@@ -117,7 +117,7 @@ codesign --force --sign - build/prairie_fleet.dylib
 codesign --verify --strict build/prairie_fleet.dylib
 ```
 
-With the game closed, place the library at `~/Library/Application Support/Dirt Town/macloader/mods/prairie_fleet/prairie_fleet.dylib` and install D9 v9, PS14 v26 and G14 v11 in the regular vehicle mods folder. Start the signed **Dirt Town Mod Loader** app to activate it. Launch from Steam for the original controller path. None of the three requires the plugin for basic driving or grade control. The loader and its example code are separate from this repository.
+With the game closed, place the library at `~/Library/Application Support/Dirt Town/macloader/mods/prairie_fleet/prairie_fleet.dylib` and install D9 v9, PS14 v27 and G14 v11 in the regular vehicle mods folder. Start the signed **Dirt Town Mod Loader** app to activate it. Launch from Steam for the original controller path. None of the three requires the plugin for basic driving or grade control. The loader and its example code are separate from this repository.
 
 **Controller bridge.** The loader checks the entry signatures for the named lever reader and the input mixer. A failed reader registration leaves both features off. A failed mixer registration leaves terrain available. The private `pf_` names identify one callback's samples and driver input for the selected Prairie vehicle. Other queries use the game's reader. The script checks a version marker before reading the nine measurements. A failed or nonfinite reading causes the whole grid to be discarded. The fallback uses the [earlier local measurements](engineering.md#ps14-v22-and-g14-v9) and historical samples. Neither method changes stakes. The two logs report `grid=9` or `grid=off`.
 
@@ -190,7 +190,7 @@ Static checks on the same Apple Silicon UUID found a dedicated feeder configurat
 
 The custom item reader at `0x168aa4` and rig reader around `0x2e9284` expose no feeder loop or material transfer binding. A custom container has a hopper and tipping logic. Rig chains use tailgate lines. The Luau part rotation operation is visual. The Mac loader 0.11.0 `ml_belt` interface describes the player's tool belt. None provides a demonstrated way to move soil from a cutting lip into the bowl.
 
-The [PS14 v25 elevator](engineering.md#ps14-v25) uses a grain-contact body with two driven sliders and position feedback. The ordinary machine script operates it without direct feeder calls or writes to the terrain. Check the PS14-auto trace for flight phase and measured haul and drop in metres. Compare the amount retained, cutting resistance, travel speed and discharge against an equivalent open-bowl pass. The offline contact test cannot verify grain transfer in Dirt Town.
+The [PS14 v25 elevator](engineering.md#ps14-v25) uses a grain-contact body with two driven sliders and position feedback. The ordinary machine script operates it without direct feeder calls or writes to the terrain. Check the PS14-auto trace for flight phase and measured haul and drop in metres. In v27, `guard=1` indicates that a pinned knife or its initial recovery is blocking downward commands. Compare the amount retained, cutting resistance, travel speed and discharge against an equivalent open-bowl pass. The offline contact test cannot verify grain transfer in Dirt Town.
 
 ## Pending live checks
 

@@ -214,10 +214,10 @@ local function work(dt, err, angle, cross, axle, bank)
     if traceTime <= 0 and (v > 0 or travel >= .70 or returning) and type(print) == "function" then
         traceTime = 1
         local function fmt(value) return value and string.format("%.3f",value) or "?" end
-        print(string.format("PS14-auto grid=%s action=%s loaded=%s v=%.2f gap=%s err=%.3f cut=%.0f rise=%.3f gate=%.1f stroke=%.3f feed=%.2f loss=%d strain=%d native=%.3f slope=%s ahead=%s cross=%.3f axle=%s bank=%.2f flight=%s haul=%s drop=%s",
+        print(string.format("PS14-auto grid=%s action=%s loaded=%s v=%.2f gap=%s err=%.3f cut=%.0f rise=%.3f gate=%.1f stroke=%.3f feed=%.2f loss=%d strain=%d native=%.3f slope=%s ahead=%s cross=%.3f axle=%s bank=%.2f flight=%s haul=%s drop=%s guard=%d",
             roadInfo and roadInfo.grid and "9" or "off", action,tostring(hasLoad()),v,fmt(gap),err,cut,rise,
             gate,stroke,feed,losing and 1 or 0,roadInfo and roadInfo.strain and 1 or 0,
-            nativeError,fmt(slope),fmt(roadInfo and roadInfo.ahead),cross,fmt(axle),bank,phase,fmt(haul),fmt(drop)))
+            nativeError,fmt(slope),fmt(roadInfo and roadInfo.ahead),cross,fmt(axle),bank,phase,fmt(haul),fmt(drop),descentHold>0 and 1 or 0))
     end
     return true
 end
