@@ -342,12 +342,15 @@ at = [0.707,4.13,-1.165]
 [[engine_voice]]
 name = "sound"
 engine = "diesel"
-gain = 0.22
+gain = 0.145
 cylinders = 6
 pipe_m = 1.68
 muffler_m = 0.84
 stack_m = 0.93
-turbo = 0.8
+turbo = 0.08
+mode_q = 3.0
+outlet_hz = 1050
+fan = 0.03
 
 [model]
 file = "d9.mesh"

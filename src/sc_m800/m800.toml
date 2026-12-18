@@ -305,12 +305,15 @@ at = [0.61,3.322,0.09]
 [[engine_voice]]
 name = "sound"
 engine = "diesel"
-gain = 0.23
+gain = 0.145
 cylinders = 6
 pipe_m = 1.7
 muffler_m = 0.86
 stack_m = 1.4
-turbo = 0.76
+turbo = 0.09
+mode_q = 3.2
+outlet_hz = 1150
+fan = 0.03
 
 [model]
 file = "breaker.mesh"

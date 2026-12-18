@@ -24,6 +24,12 @@ From the repository root run `python3 verify.py`. Python 3.11+ and a Lua interpr
 
 The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical references. The v9 scraper used the v8 height controller. Keep the comparison stable as new controllers evolve.
 
+## Quieter custom engines
+
+D9 v6, G14 v11, PS14 v26, M800 v5 and PB600 v2 keep the engine RPM, power and exhaust geometry. The previous vehicle voices used 0.73–0.90 turbo and 0.21–0.23 gain. The updated voices use 0.05–0.09 turbo, 0.03 fan, 2.6–3.2 block resonance Q and 1050–1200 Hz outlet settings. Gain drops by 3.6–4.6 dB before game mixing. These settings target long stretches of steady operation. No stock audio, global volume or third-party samples are involved.
+
+The Mac engine voice reader accepts these fields. Offline verification passed for the five archives. A comparison with the previous installs found only the voice and manifest revisions changed. Listen at idle, during a sustained climb and on throttle release before judging in-game loudness or fatigue.
+
 ## Prairie D9 v5
 
 **Track animation.** The player saw reversed belt motion in both directions on v4. The Mac renderer samples the path at the starting phase minus signed belt travel. The old loop already ran rearward on the bottom. The [generator](../models/d9.py) now exports the ground segment from rear to front and mirrors each phase about the same seam. The shoe centres and cleats stay aligned with their original mesh poses. The wheels use signed travel and radius independently. No drive, steering, binding, mesh, wheel or plugin changes were needed. The PS14 and G14 use road wheels. The M800 and PB600 have separate track paths that merit checking if the same symptom appears.

@@ -462,12 +462,15 @@ at = [0.831,2.869,1.465]
 [[engine_voice]]
 name = "sound"
 engine = "diesel"
-gain = 0.21
+gain = 0.125
 cylinders = 6
 pipe_m = 1.25
 muffler_m = 0.77
 stack_m = 0.9
-turbo = 0.73
+turbo = 0.05
+mode_q = 2.6
+outlet_hz = 1100
+fan = 0.03
 
 [model]
 file = "pb600.mesh"

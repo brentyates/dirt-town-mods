@@ -117,7 +117,7 @@ codesign --force --sign - build/prairie_fleet.dylib
 codesign --verify --strict build/prairie_fleet.dylib
 ```
 
-With the game closed, place the library at `~/Library/Application Support/Dirt Town/macloader/mods/prairie_fleet/prairie_fleet.dylib` and install D9 v5, PS14 v25 and G14 v10 in the regular vehicle mods folder. Start the signed **Dirt Town Mod Loader** app to activate it. Launch from Steam for the original controller path. None of the three requires the plugin for basic driving or grade control. The loader and its example code are separate from this repository.
+With the game closed, place the library at `~/Library/Application Support/Dirt Town/macloader/mods/prairie_fleet/prairie_fleet.dylib` and install D9 v6, PS14 v26 and G14 v11 in the regular vehicle mods folder. Start the signed **Dirt Town Mod Loader** app to activate it. Launch from Steam for the original controller path. None of the three requires the plugin for basic driving or grade control. The loader and its example code are separate from this repository.
 
 **Controller bridge.** The loader checks the entry signatures for the named lever reader and the input mixer. A failed reader registration leaves both features off. A failed mixer registration leaves terrain available. The private `pf_` names identify one callback's samples and driver input for the selected Prairie vehicle. Other queries use the game's reader. The script checks a version marker before reading the nine measurements. A failed or nonfinite reading causes the whole grid to be discarded. The fallback uses the [earlier local measurements](engineering.md#ps14-v22-and-g14-v9) and historical samples. Neither method changes stakes. The two logs report `grid=9` or `grid=off`.
 
