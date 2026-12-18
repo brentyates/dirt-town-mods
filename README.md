@@ -116,7 +116,7 @@ Choose a grade and press **/** for automatic tool control. The plugin samples so
 
 ### Optional Mac vehicle switching
 
-[Prairie Switch](docs/mac-scripting.md#prairie-switch) runs through **Dirt Town Mod Loader**. While seated, press `[` for the previous vehicle or `]` for the next one. Use the brackets without modifiers. Tab remains available to Dirt Town. The plugin ignores the brackets on foot. The bracket shortcuts have passed offline checks and await a live drive.
+[Prairie Switch](docs/mac-scripting.md#prairie-switch) runs through **Dirt Town Mod Loader**. While seated, tap `[` for the previous vehicle or `]` for the next one. Each tap requests a direct camera cut to the new seat, even across the map. Use the brackets without modifiers. Tab remains available to Dirt Town. The plugin ignores the brackets on foot. Camera cuts have passed offline checks and await a live drive.
 
 ### Prairie Breaker M800 v5
 

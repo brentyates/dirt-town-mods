@@ -22,6 +22,19 @@ struct SwitchRequest {
     }
 };
 
+// Arm only after a successful local seat change. The next chase transition
+// consumes the ticket, even if another action took the camera first.
+struct CameraCut {
+    int slot=-1;
+    double pressed=0;
+
+    bool take(int destination, double now) {
+        const bool match=slot>=0 && destination==slot && now>=pressed && now-pressed<.35;
+        *this={};
+        return match;
+    }
+};
+
 template<class Eligible, class Enter>
 bool cycle(const Address* machines, std::size_t count, Address current, int dir,
            Eligible eligible, Enter enter) {

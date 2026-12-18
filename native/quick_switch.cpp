@@ -12,10 +12,14 @@ namespace {
 using prairie::Address;
 using Available = int (*)(Address, size_t);
 using Request = void (*)(Address, size_t);
+using Glide = void (*)(void*,const void*,const void*,float,float,float,float,float);
 Available available=nullptr;
 Request request=nullptr;
+void* originalGlide=nullptr;
 std::mutex lock;
 prairie::SwitchRequest pending;
+prairie::CameraCut cut;
+double keyTime=0;
 
 double now() {
     using namespace std::chrono;
@@ -35,7 +39,8 @@ void frame() {
         if (w && w->Active) return;
     }
     std::lock_guard<std::mutex> guard(lock);
-    pending.key(previous ? -1 : 1,now());
+    keyTime=now();
+    pending.key(previous ? -1 : 1,keyTime);
 }
 
 template<class T> T read(Address at) {
@@ -44,11 +49,35 @@ template<class T> T read(Address at) {
     return value;
 }
 
+// The chase controller stores the destination slot at +8 and passes its
+// glide member at +0x240. Speed zero selects the game's no-glide path.
+// Let the original routine initialize all its state and keep the new pose.
+void beginGlide(void* glide,const void* eye,const void* aim,float yaw,float pitch,
+                float distance,float speed,float minimum) {
+    double elapsed=-1;
+    int slot=-1;
+    {
+        std::lock_guard<std::mutex> guard(lock);
+        if (cut.slot>=0) {
+            slot=read<int32_t>(reinterpret_cast<Address>(glide)-0x240+8);
+            const double when=now(), pressed=cut.pressed;
+            if (cut.take(slot,when)) elapsed=when-pressed;
+        }
+    }
+    const bool snap=elapsed>=0;
+    reinterpret_cast<Glide>(originalGlide)(glide,eye,aim,yaw,pitch,distance,
+                                           snap ? 0.f : speed,snap ? 0.f : minimum);
+    if (snap) ml_log("Prairie switch: slot %d camera cut %.1f ms after input",slot,elapsed*1000);
+}
+
 void step(Address site) {
     const Address current=site ? ml_controlled(site) : 0;
     int dir;
+    double pressed;
     {
         std::lock_guard<std::mutex> guard(lock);
+        if (pending.site!=site || pending.controlled!=current) cut={};
+        pressed=keyTime;
         dir=pending.step(site,current,now());
     }
     if (!dir || ml_is_walker(current)) return;
@@ -68,15 +97,39 @@ void step(Address site) {
     },[&](size_t i) {
         auto target=roster[i];
         request(site,i);
-        ml_log("Prairie switch: slot %zu %s",i,ml_controlled(site)==target?"entered":"requested");
+        const bool entered=ml_controlled(site)==target;
+        if (entered) {
+            std::lock_guard<std::mutex> guard(lock);
+            if (pending.site==site && pending.controlled==current) {
+                // Accept another bracket on the very next frame, even if
+                // there has been no intervening simulation step.
+                pending.controlled=target;
+                pending.seen=now();
+                if (originalGlide) cut={static_cast<int>(i),pressed};
+            }
+        }
+        ml_log("Prairie switch: slot %zu %s %.1f ms after input",i,
+               entered?"entered":"requested",(now()-pressed)*1000);
     });
     if (!found) ml_log("Prairie switch: no other available driver seat");
 }
 
-bool matches(Address entry,uint32_t expected) {
+bool matches(Address entry,uint32_t expected,unsigned length=32) {
     uint32_t h=2166136261u;
-    for (unsigned i=0;i<32;i++) h=(h^read<uint8_t>(entry+i))*16777619u;
+    for (unsigned i=0;i<length;i++) h=(h^read<uint8_t>(entry+i))*16777619u;
     return h==expected;
+}
+
+bool installCameraCut(Address slide) {
+    // Check the slot store, both camera calls, glide initializer and
+    // interpolation branch before asking the loader for the hook.
+    static constexpr uint8_t entry[]={0xff,0x83,0x01,0xd1,0xed,0x33,0x01,0x6d,
+                                      0xeb,0x2b,0x02,0x6d,0xe9,0x23,0x03,0x6d};
+    return matches(slide+0x10061da60,0x99d0c1e5,16) &&
+           matches(slide+0x10061f038,0x3028bebd,84) &&
+           matches(slide+0x10004b8d0,0x4045860e,280) &&
+           matches(slide+0x10004b9e8,0x2cefd7c4,128) &&
+           ml_hook(slide+0x10004b8d0,entry,reinterpret_cast<void*>(beginGlide),&originalGlide)==0;
 }
 } // namespace
 
@@ -92,11 +145,16 @@ ML_MOD_START(const char*) {
     }
     available=reinterpret_cast<Available>(slide+0x1008eb988);
     request=reinterpret_cast<Request>(slide+0x1008cd440);
+    if (!installCameraCut(slide)) {
+        originalGlide=nullptr;
+        ml_log("Prairie switch: camera hook unavailable, keeping standard glide");
+    }
     ml_on_site_step(step);
     ml_on_frame(frame);
-    ml_log("Prairie switch ready: [ previous, ] next");
+    ml_log("Prairie switch ready: [ previous, ] next, %s",originalGlide?"instant camera":"standard camera");
 }
 ML_MOD_SWITCHED(int) {
     std::lock_guard<std::mutex> guard(lock);
     pending={};
+    cut={};
 }

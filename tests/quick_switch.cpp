@@ -15,8 +15,28 @@ int entries=0;
 ImGuiKey pressed=ImGuiKey_RightBracket;
 bool both=false, menu=false;
 ImGuiIO input;
+unsigned char camera[0x300]{};
+float glideSpeed,glideMinimum;
+int glides=0;
+bool refuse=false;
+void fakeGlide(void* state,const void* eye,const void* aim,float yaw,float pitch,
+               float distance,float speed,float minimum) {
+    assert(state==camera+0x240 && eye==camera && aim==camera+32);
+    assert(yaw==.1f && pitch==.2f && distance==9.f);
+    ++glides;
+    glideSpeed=speed;
+    glideMinimum=minimum;
+}
+void checkGlide(int32_t slot,bool instant) {
+    const int before=glides;
+    std::memcpy(camera+8,&slot,sizeof slot);
+    beginGlide(camera+0x240,camera,camera+32,.1f,.2f,9.f,25.f,.6f);
+    assert(glides==before+1);
+    assert(glideSpeed==(instant?0.f:25.f) && glideMinimum==(instant?0.f:.6f));
+}
 }
 extern "C" {
+int ml_hook(Address,const uint8_t*,void*,void**) { return -1; }
 void ml_log(const char*,...) {}
 void ml_on_frame(void (*)()) {}
 void ml_on_site_step(void (*)(Address)) {}
@@ -49,19 +69,26 @@ void callbacks() {
         assert(i!=1 && i!=2 && i!=3);
         return i!=4;
     };
-    request=[](Address,size_t i) { ++entries; seat=machines[i]; };
+    request=[](Address,size_t i) { ++entries; if (!refuse) seat=machines[i]; };
+    originalGlide=reinterpret_cast<void*>(fakeGlide);
+    checkGlide(0,false);
     step(site);
-    frame();step(site);step(site);
+    frame();step(site);
     assert(seat==50 && entries==1);
-    step(site);
+    checkGlide(5,true);
+    checkGlide(5,false);
+    // Consecutive frame taps in both directions, one step per frame.
     pressed=ImGuiKey_LeftBracket;
     frame();step(site);assert(seat==10);
-    step(site);
+    checkGlide(0,true);
     input.ConfigMacOSXBehaviors=true;
     frame();step(site);assert(seat==60);
     step(site);
+    checkGlide(6,true);
     pressed=ImGuiKey_RightBracket;
     frame();step(site);assert(seat==10 && entries==4);
+    checkGlide(6,false);
+    checkGlide(0,false);
     step(site);
     for (auto flag : {&input.WantTextInput,&input.KeyCtrl,&input.WantCaptureKeyboard,
                       &input.AppFocusLost,&input.KeyAlt,&input.KeyShift,&input.KeySuper,&both,&menu}) {
@@ -79,12 +106,37 @@ void callbacks() {
     seat=20;step(site);frame();step(site);
     seat=10;step(site);frame();std::memset(world+0x145a0,0,sizeof end);step(site);
     assert(entries==4);
-    std::puts("Mac switch frame, site, ownership, on-foot and menu checks passed");
+    std::memcpy(world+0x145a0,&end,sizeof end);
+    refuse=true;
+    frame();step(site);assert(entries==5 && seat==10);
+    checkGlide(5,false);
+    refuse=false;
+    frame();step(site);assert(seat==50);
+    ml_mod_switched(0);
+    checkGlide(5,false);
+    ml_mod_switched(1);
+    step(site);frame();step(site);assert(seat==60);
+    seat=10;step(site);
+    checkGlide(6,false);
+    frame();step(site);assert(seat==50);
+    step(0);
+    checkGlide(5,false);
+    originalGlide=nullptr;
+    step(site);frame();step(site);assert(seat==60 && cut.slot==-1);
+    std::puts("Mac switch consecutive taps, instant camera, fallback, ownership, on-foot and menu checks passed");
 }
 #endif
 
 int main() {
     using namespace prairie;
+    CameraCut ticket{3,1.0};
+    assert(ticket.take(3,1.01) && !ticket.take(3,1.02));
+    ticket={3,1.0};
+    assert(!ticket.take(4,1.02) && !ticket.take(3,1.03));
+    ticket={3,1.0};
+    assert(!ticket.take(3,1.4));
+    ticket={3,1.0};
+    assert(!ticket.take(3,.9));
     SwitchRequest q;
     q.key(1,0);
     assert(!q.step(1,10,1));
