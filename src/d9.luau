@@ -159,12 +159,14 @@ local function report(dt,s,mode,cmd,err)
             gap=min(l,m,r)
         end
     end
-    local angle=math.acos(clamp(machine.body("tractor"):up().y,-1,1))*57.29578
-    print(string.format("D9 mode=%s grid=%d v=%.2f tracks=%s spin=%d stall=%d load=%.2f cut=%s min=%s lift=%.1f rip=%.1f lean=%.1f pedal=%.2f steer=%.2f relief=%.3f preview=%.3f err=%s cmd=%s",
+    local tractor=machine.body("tractor")
+    local angle=math.acos(clamp(tractor:up().y,-1,1))*57.29578
+    local pitch=math.asin(clamp(tractor:forward().y,-1,1))*57.29578
+    print(string.format("D9 mode=%s grid=%d v=%.2f tracks=%s spin=%d stall=%d load=%.2f cut=%s min=%s lift=%.1f rip=%.1f lean=%.1f pitch=%.1f pedal=%.2f steer=%.2f relief=%.3f preview=%.3f err=%s cmd=%s",
         mode,s.grid and 9 or 0,s.v,s.l and string.format("%.2f,%.2f",s.l,s.r) or "?",
         s.spin and 1 or 0,s.stall and 1 or 0,s.load,s.cut and string.format("%.0f",s.cut) or "?",
         gap and string.format("%.3f",gap) or "?",machine.joint("lift_pin"),machine.joint("boom"),
-        angle,s.pedal,s.steer,relief,s.preview,err and string.format("%.3f",err) or "?",
+        angle,pitch,s.pedal,s.steer,relief,s.preview,err and string.format("%.3f",err) or "?",
         cmd and string.format("%.2f",cmd) or "?"))
 end
 

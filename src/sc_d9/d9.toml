@@ -8,8 +8,9 @@ step = "d9.luau"
 name = "tractor"
 part = "tractor"
 mass = 38032
-# Concentrate the carrier mass in the two track trucks and lower powertrain.
-center_of_mass = [0,1.17,-0.26]
+# Bias the carrier toward the low front powertrain. With both tools raised,
+# the complete machine balances 0.22 m ahead of the track midpoint.
+center_of_mass = [0,1.04,0.24]
 inertia_box = [1.37,1.38,2.28]
 solver = { velocity_steps = 40, position_steps = 8 }
 hull = true

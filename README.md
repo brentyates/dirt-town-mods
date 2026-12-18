@@ -26,7 +26,7 @@ The verification command rebuilds the releases, unpacks each ZIP into a temporar
 
 | ZIP in `dist/` | Contents |
 | --- | --- |
-| Prairie-D9-v2-Mac | High-drive crawler with semi-U blade, automatic bite reduction and three-shank ripper |
+| Prairie-D9-v3-Mac | High-drive crawler with semi-U blade, automatic bite reduction and three-shank ripper |
 | PistenBully-600-Select-v1-Mac | [Local build](models/README.md#pistenbully-600-select) from the private simulator model with folding blade wings, grade hold and a passive rear finisher |
 | Prairie-Breaker-M800-v4-Mac | Tracked forestry mulcher with a 2.3 m drum, push frame, automatic head height and three speed ranges |
 | Prairie-Line-G14-v10-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
@@ -34,7 +34,7 @@ The verification command rebuilds the releases, unpacks each ZIP into a temporar
 
 Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
 
-### Prairie D9 v2
+### Prairie D9 v3
 
 ![Prairie D9 showing the three-shank ripper and link cylinders](docs/D9-rear.jpg)
 
@@ -51,7 +51,7 @@ Buy the **Prairie D9** at the trailer. For the first hillside pass, leave the ri
 | Z / X | Raise / lower all three ripper teeth |
 | Grade hold, comma / period | Toggle AUTO, lower / raise the offset by 2 cm |
 
-Use the [updated fleet plugin](docs/mac-scripting.md#fleet-plugin-on-apple-silicon) for nine-point sensing. Basic AUTO, slip relief and all three ranges work through the vehicle controller without it. V2 watches both belt speeds and the closest blade corner during a side cut. It reduces bite through blade lift and leaves the throttle with the driver. Manual driving also records diagnostics. The [offline checks](docs/engineering.md#prairie-d9-v2) cover the Flower Hill near-stall readings. Hillside handling still needs a drive in the game.
+Use the [updated fleet plugin](docs/mac-scripting.md#fleet-plugin-on-apple-silicon) for nine-point sensing. Basic AUTO, slip relief and all three ranges work through the vehicle controller without it. The controller watches both belt speeds and the closest blade corner during a side cut. It reduces bite through blade lift and leaves the throttle with the driver. Manual driving also records diagnostics. V3 moves the balance forward and lower for climbs. The [offline checks](docs/engineering.md#prairie-d9-v3) cover raised-tool balance and the Flower Hill near-stall readings. Actual grip still depends on the ground.
 
 
 ### PistenBully 600 Select

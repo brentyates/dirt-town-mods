@@ -11,7 +11,10 @@ local hold={
 local body={
     position=function()return {x=0,y=9.84-s.err,z=s.z} end,
     up=function()return {x=0,y=math.cos(math.rad(s.lean or 0)),z=0}end,
-    forward=function()return {x=0,y=0,z=1}end,
+    forward=function()
+        local a=math.rad(s.pitch or 0)
+        return {x=0,y=math.sin(a),z=math.cos(a)}
+    end,
     height=function()return -.16 end,contacts=function()return {}end
 }
 machine={
@@ -102,12 +105,15 @@ for _,hz in ipairs({30,60,120})do
         s.v,s.load,s.cut=.14,1,773
         s.grid={2.730,1.272,.141,0,0,0,0,0,0}
         assert(run(.6)==0 and events[1]:find('spin=1'),'lifted clear blade')
-        s.held,s.lean,s.lift_pin,s.boom=false,51.7,15.565,17.96
+        s.held,s.lean,s.pitch,s.lift_pin,s.boom=false,51.7,23.7,15.565,17.96
         assert(not run(2.2) and not cmd.roll)
         local log=events[#events]
         assert(#events==4 and #log<224 and log:find('mode=manual') and log:find('tracks=1.00,1.00'))
         assert(log:find('lean=51.7') and log:find('min=0.141') and log:find('rip=18.0'))
         assert(log:find('lift=15.6') and log:find('cmd=?',1,true))
+        assert(log:find('pitch=23.7',1,true))
+        s.pitch=-30
+        assert(not run(1.1) and events[#events]:find('pitch=-30.0',1,true))
         start(hz)
         s.v,s.load,s.cut,s.fail=.14,1,773,true
         assert(run(.4)>0 and events[1]:find("tracks=?",1,true),'stock fallback')

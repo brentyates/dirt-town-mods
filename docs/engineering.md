@@ -24,6 +24,16 @@ From the repository root run `python3 verify.py`. Python 3.11+ and a Lua interpr
 
 The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical references. The v9 scraper used the v8 height controller. Keep the comparison stable as new controllers evolve.
 
+## Prairie D9 v3
+
+**Climbs on v2.** All 116 driving samples were in manual with the blade and ripper at their raised stops. Eleven recorded simultaneous two-track slip and low speed under load. One showed 0.07 m/s forward against belts at 0.94 and 1.05 m/s with zero cut. The v2 inclination includes side lean, so these samples establish a loss of progress but cannot identify the exact pitch or the cause of every stall. V3 records signed pitch separately.
+
+**Balance.** The carrier mass centre moves from 260 mm behind the track midpoint to 240 mm ahead and drops from 1.17 to 1.04 m. With both tools raised the combined centre shifts from 156 mm aft to 219 mm forward and from 1.324 to 1.226 m high. This gives the front more support on climbs and reduces the forward tipping margin on descents. The D9 keeps the same mass, track contact length, driveline, blade controller and hydraulic rates. The change concerns the D9 carrier and rear ripper geometry. The wheeled PS14 and G14 use different supports and retain the shared grade code.
+
+**Offline checks.** The [balance test](../tests/d9.py) sweeps 121 blade and ripper positions with the blade square and the shanks upright. It projects gravity onto the 3.47 m track footprint on a uniform slope. With both tools up at 45° uphill, the projected centre lies 0.727 m ahead of the rear station, previously 0.255 m. At 40° downhill the projection stays over 0.45 m behind the front station throughout the sweep. The calculation assumes full contact and excludes acceleration, soil forces and obstructions. These are test angles only. The [controller fixture](../tests/d9.lua) verifies both pitch signs during manual operation. All five archives passed offline and the six installed D9 files matched v3 byte for byte.
+
+**Pending drive.** Compare a low-range ascent with both implements up, a controlled descent and a loaded push. Compare pitch with inclination and both track speeds. Watch for rear shank contact at abrupt slope transitions and forward pitching on descents. The new balance cannot guarantee grip or free a machine already wedged.
+
 ## Prairie D9 v2
 
 **Flower Hill on v1.** All 30 logged pushes had nine terrain samples and zero relief. Drive load reached 1.0 on 26 of them. The largest cut reading was 1,764 against a 50,000 gate. A near stall at 0.14 m/s had a reading of 773 and just 22 mm clearance on one side while the centre was 181 mm clear. The final steep lean with both tools raised is consistent with a separate stability or obstruction problem. The old trace stopped outside forward AUTO pushes, so the cause of the final hang-up remains uncertain.
@@ -40,7 +50,7 @@ The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical ref
 
 **Offline results.** All five archives passed verification. Holding the near-stall readings constant produced the first lift request at 0.167 s at 30, 60 and 120 Hz. A steady 1.30 m/s push with the larger cut reading did not trigger relief. The [controller tests](../tests/d9.lua) cover slip at zero cut, a clear blade, pivot rejection, ripper isolation, missing sensors, override, manual logging and recovery. With 100 ms simulated delay and 8° crossfall, settled corner error stayed below 4 mm. The Mac fixture passed both ends of the nine-point test with unchanged pedal input. The [mechanical fixture](../tests/d9.py) checks paint, mass centre, belly and track clearance, and pin separation against rod and barrel geometry. Neutral cutting edge travel remains −0.606 to +1.423 m and ripper tip travel −0.813 to +0.885 m. All six installed v2 files matched the archive.
 
-**Pending in-game checks.** V2 has had no game launch. Confirm the belt signs and scale in low range, test loaded side cuts and verify that relief settles back to grade. Check manual traces, yellow paint and whether the revised undercarriage clears ridges on a hillside. The simulation cannot establish actual grip, deformable soil response or recovery from an existing tip.
+**In-game follow-up.** V2 loaded and manual traces worked. The climb session above did not exercise AUTO. Test loaded side cuts and verify that relief settles back to grade. Check yellow paint and whether the revised undercarriage clears ridges on a hillside. The simulation cannot establish actual grip, deformable soil response or recovery from an existing tip.
 
 ## PistenBully 600 Select v1
 

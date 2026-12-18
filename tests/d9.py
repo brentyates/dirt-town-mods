@@ -1,5 +1,5 @@
 """Inspect D9 packed geometry and run the links through their travel."""
-from math import dist, hypot, isclose, radians, sin, cos
+from math import dist, hypot, isclose, radians, sin, cos, tan
 from pathlib import Path
 from struct import iter_unpack, unpack_from
 import sys
@@ -45,7 +45,7 @@ for body,frame in zip(bodies,item['model']['frames'],strict=True):
 
 assert sum(b['mass'] for b in bodies)==50684
 height=sum(b['mass']*b['center_of_mass'][1] for b in bodies)/50684
-assert 1.14<height<1.15
+assert 1.04<height<1.05
 belly,rear,front,left,right=bodies[0]['shape'][:5]
 floor=belly['at'][1]-belly['box'][1]
 assert isclose(floor,.459)
@@ -81,6 +81,30 @@ def rotate(point,centre,angle,index=0):
 
 def sweep(axis):
     return [axis['min_deg']+(axis['max_deg']-axis['min_deg'])*i/10 for i in range(11)]
+
+# Project gravity onto the track plane using all five articulated bodies.
+# Assume full contact on a uniform slope with no external tool load. This
+# estimates pitch stability only, not available grip or a climb rating.
+half_run=(track['stations']-1)*track['spacing']/2
+assert isclose(half_run,1.735,abs_tol=.001)
+def balance(hoist,rip):
+    carrier,push,edge,links,teeth=[b['center_of_mass'] for b in bodies]
+    centres=[carrier,rotate(push,lift['at'],-hoist),rotate(edge,lift['at'],-hoist),
+             rotate(links,boom['at'],rip),
+             rotate(rotate(teeth,rack['at'],-rip),boom['at'],rip)]
+    return [sum(b['mass']*p[i] for b,p in zip(bodies,centres,strict=True))/50684
+            for i in (1,2)]
+
+raised_y,raised_z=balance(lift['max_deg'],boom['max_deg'])
+assert .20<raised_z<.24 and 1.21<raised_y<1.24
+for h in sweep(lift):
+    for r in sweep(boom):
+        y,z=balance(h,r)
+        assert .50<(half_run+z)/(2*half_run)<.60
+        assert half_run+z-y*tan(radians(45))>.70, 'rear tipping margin'
+        assert half_run-z-y*tan(radians(40))>.45, 'front tipping margin'
+print('D9 raised mass centre (height, forward) and static margin at 45 deg uphill (m)',
+      round(raised_y,3),round(raised_z,3),round(half_run+raised_z-raised_y,3))
 
 def poses(name,pin):
     if name=='lift':
