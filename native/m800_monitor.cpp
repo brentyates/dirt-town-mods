@@ -59,6 +59,8 @@ struct RoadFrame {
     Address site=0,machine=0;
     uint32_t tick=0;
     prairie::Profile profile{};
+    double lip=0;
+    bool trencher=false;
     bool sampled=false, ranges=false, mixed=false;
     float raw=0, cap=1;
     bool tracks=false;
@@ -123,6 +125,7 @@ bool lever(Address context,const char* key,size_t n,double* out,uint8_t* toggle)
     const std::string_view name(key,n);
     double value=0;
     if (name=="pf_live") value=road.sampled?23:0;
+    else if (name=="pf_tlip" && road.trencher && road.sampled) value=road.lip;
     else if (name=="pf_seat") value=(road.ranges && road.mixed)?23:0;
     else if (name=="pf_d9on") value=(road.tracks && road.mixed)?4:0;
     else if (name=="pf_d9th" && road.tracks && road.mixed) value=road.raw;
@@ -181,7 +184,9 @@ void step(Address site) {
         road.sampled=sampled;
         road.profile=data;
         // D9 uses the native tracked selector, separate from wheeled ranges.
-        road.ranges=!edge.dozer && originalMix && view.hasRanges(machine);
+        road.trencher=edge.trencher;
+        road.lip=edge.centre.y;
+        road.ranges=!edge.dozer && !edge.trencher && originalMix && view.hasRanges(machine);
         road.tracks=edge.dozer && originalMix && view.trackMixer(machine,road.lock,road.dead);
         if (!changed && prior.machine==machine && prior.site==site && now-prior.tick==1) {
             if (road.ranges && prior.ranges) road.cap=prior.cap;
@@ -192,6 +197,21 @@ void step(Address site) {
         }
         if (!sampled || now-previous<30) return;
         previous=now;
+        if (edge.trencher) {
+            // Compare the windrow behind the open left end of the pan with
+            // undisturbed terrain ahead. A slope can mimic spoil buildup.
+            const auto p=edge.carrier;
+            const auto a=edge.side, f=edge.forward;
+            const double x=p.x+3.25*a.x, z=p.z+3.25*a.z;
+            if (m800::finite(p) && std::abs(a.x*a.x+a.y*a.y+a.z*a.z-1)<.005) {
+                const auto behind=ml_ground(site,x-3.8*f.x,z-3.8*f.z);
+                const auto ahead=ml_ground(site,x-.8*f.x,z-.8*f.z);
+                ml_log("T320 tick=%u lip_xz=%.2f,%.2f bed_1m_back=%.3f left_behind=%.3f left_ahead=%.3f",
+                       now,edge.centre.x,edge.centre.z,
+                       road.lip-data.clearance[1]+data.behind[1],behind,ahead);
+            }
+            return;
+        }
         ml_log("%s tick=%u clearance_LCR=%.3f,%.3f,%.3f ahead_delta=%.3f,%.3f,%.3f "
                "behind_delta=%.3f,%.3f,%.3f",
                edge.scraper?"PS14":edge.dozer?"D9":"G14",now,

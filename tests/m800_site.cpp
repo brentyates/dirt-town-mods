@@ -320,10 +320,23 @@ int main() {
         ml_mod_switched(1);
         assert(run(88)==1);
     }
+    machine.name(8,"delivered_sc_t320");
+    bodies.name(0,"bar");
+    bodies.name(0x180,"carrier");
+    ids.put(0xe0+0xc0,Point{0,0,0});
+    ids.put(0xe0+0x80,Axis{1,0,0});
+    assert(run(99)==1 && request("pf_live")==23 && request("pf_tlip")==5);
+    assert(request("pf_seat")==0 && request("pf_d9on")==0 && request("pf_go00")==-999);
+    assert(std::abs(request("pf_map1")-2.9375)<1e-5);
+    assert(request("pf_map5")==.25 && request("pf_map8")==-.25);
+    seat.put(0x50,-1.f);
+    assert(run(100)==-1);
+    seat.put(0x50,1.f);
     machine.name(8,"delivered_sc_d9");
     bodies.name(0,"blade");
     bodies.name(0x180,"tractor");
     assert(run(101)==1 && request("pf_live")==23 && request("pf_seat")==0);
+    assert(request("pf_tlip")==-999);
     assert(request("pf_go00")==-999 && run(102)==1);
     assert(std::abs(request("pf_map1")-(3-2.188*.25))<.00001);
     assert(std::abs(request("pf_map3")-(3+2.188*.25))<.00001);

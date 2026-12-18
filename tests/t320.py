@@ -86,7 +86,7 @@ assert len(rig['pinned_ram'])==2
 
 # The carrier collision boxes omit the outer portion of the running tracks.
 # Check the pan and ladder against the full shoe width, including the idler arcs.
-floor,wall,end=carrier['shape'][-3:]
+apron,floor,wall,end=carrier['shape'][-4:]
 top=track['axle_y']+track['radius']
 assert floor['at'][1]-floor['box'][1] >= top+.05
 outer=track['x']+track['width']/2
@@ -121,6 +121,18 @@ def gap(a,b,t=0,bank=0):
     dx,dy,dz=x-u,y-v,z-w
     # Face normals alone give a conservative separating-axis test.
     h=abs(c)*j+abs(s)*k
+    if 'rot_deg' in b:
+        # The receiving apron has its own inclined face.
+        a=radians(b['rot_deg'][0])
+        for_y,for_z=cos(a),sin(a)
+        gaps=[]
+        for ny,nz,half in ((for_y,for_z,m),(-for_z,for_y,n)):
+            span=abs(sb*ny)*i+abs(cb*c*ny+s*nz)*j+abs(-cb*s*ny+c*nz)*k
+            gaps.append(abs(dy*ny+dz*nz)-span-half)
+        for nx,ny,nz,half in ((-sb*c,cb*c,s,j),(sb*s,-cb*s,c,k)):
+            span=abs(nx)*l+abs(ny*for_y+nz*for_z)*m+abs(nz*for_y-ny*for_z)*n
+            gaps.append(abs(dx*nx+dy*ny+dz*nz)-span-half)
+        return max(abs(dx)-cb*i-abs(sb)*h-l,*gaps)
     flat=abs(sb)*l+cb*m
     vertical=cb*dy-sb*dx
     return max(abs(dx)-cb*i-abs(sb)*h-l, abs(dy)-abs(sb)*i-cb*h-m,
@@ -143,10 +155,16 @@ joints={j['name']:j for j in item['joint']}
 path=[]
 for i in range(1,5):
     f=bodies[f'flight{i}']
-    assert 'cut' in f and f['grains'] and f['shape'][0]['box']==[.47,.117,.074]
-    assert f['inertia_box']==f['shape'][0]['box']
+    assert 'cut' in f and f['grains'] and len(f['shape'])==4
+    assert f['inertia_box']==[.47,.117,.074]
+    # The back, lip and two cheeks fit the same swept envelope at every phase.
+    for box in f['shape']:
+        for x,h,o,limit in zip(box['at'],box['box'],f['origin'],f['inertia_box']):
+            assert abs(x-o)+h<=limit+1e-6
+    back,lip,left,right=f['shape']
+    assert back['at'][2]<f['origin'][2]<lip['at'][2] and lip['at'][1]<f['origin'][1]
+    assert left['at'][0]<-.4 and right['at'][0]>.4
     assert abs(mesh_half_width[f['part']]-f['shape'][0]['box'][0])<.001
-    assert f['origin']==f['shape'][0]['at']
     for k in range(480):
         a=pi*(k%240)/240
         if k<240:
@@ -157,7 +175,7 @@ for i in range(1,5):
             j=joints[name]
             assert j['min']<=offset<=j['max']
         if i==1:
-            path.append(dict(at=[0,y,z],box=f['shape'][0]['box']))
+            path.append(dict(at=[0,y,z],box=f['inertia_box']))
 # Include straight runs and the gap at the static lip around the tail.
 for k in range(51):
     for y in (1.085,2.275):
@@ -213,13 +231,19 @@ for i in range(1,13):
     tilt=t+radians(shoe['rot_deg'][0])
     shoe_y=rotate(shoe['at'],t)[1]-shoe['box'][1]*abs(cos(tilt))-shoe['box'][2]*abs(sin(tilt))
     assert shoe_y>lowest,(depth,shoe_y)
-    # Ideal ballistic reach only. A point leaves the front of a rake on
-    # the deck tangent, with no slip, drag, other grains or impacts.
-    if depth<=2:
-        _,y,z=rotate([0,deck_y,pz+upper['box'][2]],t)
-        vy=-speed*sin(t)
-        drop=y-floor['at'][1]-floor['box'][1]
-        time=(vy+sqrt(vy**2+2*9.81*drop))/9.81
-        landing=z+speed*cos(t)*time
+    # Project a point at the inner face of the last guide tangent into
+    # the pan. Speed loss, bank and impacts are separate from pitch.
+    endplate=bar['shape'][-2]
+    theta=-radians(endplate['rot_deg'][0])
+    _,y,z=endplate['at']
+    _,h,d=endplate['box']
+    _,y,z=rotate([0,y+h*cos(theta)+d*sin(theta),z-h*sin(theta)+d*cos(theta)],t)
+    angle=theta+atan(d/(.774-h))-t
+    for speed_fraction in (1,.90):
+        v=speed*speed_fraction
+        flight=(floor['at'][2]-floor['box'][2]-z)/(v*cos(angle))
+        above=y+v*sin(angle)*flight-4.905*flight**2-1.18
+        assert above>0,(depth,speed_fraction,above)
+        landing=z+v*cos(angle)*(v*sin(angle)+sqrt((v*sin(angle))**2+19.62*(y-1.18)))/9.81
         assert abs(landing-paddle['at'][2])<paddle['box'][2],(depth,landing)
 print('T320 nominal depths and',poses,'boom poses passed, clearances in mm',round(lip*1000),round(clearance*1000))

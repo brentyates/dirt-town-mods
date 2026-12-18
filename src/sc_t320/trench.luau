@@ -44,6 +44,8 @@ local sections={
     {-.335,-2.48,.043,2.42,0}, {.395,-2.5,.055,2.5,0},
     {.19233,-5.77139,.16,.024,math.rad(14)}, {.46729,-5.64317,.16,.024,math.rad(36)},
     {.67420,-5.42129,.16,.024,math.rad(58)}, {.78292,-5.13805,.16,.024,math.rad(80)},
+    {-.774,-.8,.017,.8,0}, {-.771055,.067459,.017,.068,math.rad(-5)},
+    {-.747627,.200326,.017,.068,math.rad(-15)}, {-.701482,.327107,.017,.068,math.rad(-25)},
     {.855,-6.33,.18,.044,math.rad(-13.75)}
 }
 for _,s in ipairs(sections) do s.c,s.s=math.cos(s[5]),math.sin(s[5]) end
@@ -103,13 +105,11 @@ local function survey(graded)
     local bankDrop=.5*cutWidth*abs(lean)
     local bottom=math.min(tooth,low-bankDrop)
     local err=-depth-pivot-bottom
-    local heave=0
+    local p=carrier:position()
+    if not p or not valid(p.x) or not valid(p.y) or not valid(p.z) then return end
     if graded then
         local native=readGrade(hold,false)
-        local p=carrier:position()
-        if not valid(native) or abs(native)>12 or not p
-            or not valid(p.x) or not valid(p.y) or not valid(p.z) then return end
-        heave=p.y
+        if not valid(native) or abs(native)>12 then return end
         local x=p.x+1.68*cu.x-3.55*cf.x+sy*u.x+sz*f.x
         local z=p.z+1.68*cu.z-3.55*cf.z+sy*u.z+sz*f.z
         local hx,hz=(a*f.x-b*u.x)/span,(a*f.z-b*u.z)/span
@@ -118,7 +118,7 @@ local function survey(graded)
         local design=native+low
         err=math.max(design-low+bankDrop,design+slope*shift-tooth)
     end
-    return err,lean,pivot+bottom,cf.y,heave,ty*b-tz*a
+    return err,lean,pivot+bottom,cf.y,p.y,ty*b-tz*a
 end
 
 local function path(s)
@@ -173,9 +173,9 @@ end
 -- through a stalled tooth or advance a virtual chain through the soil.
 local function drive(dt,lag)
     local response=math.max(dt,.045)
-    -- Decreasing phase digs aft underneath, lifts at the buried tip
-    -- and pushes loose spoil forward over the deck toward the tray.
-    phase=(phase-chainSpeed*dt*clamp((.20-lag)/.10,0,1))%circuit
+    -- Down around the tail, up the uncut face on the underside,
+    -- around the head into the cross pan, then back on top.
+    phase=(phase+chainSpeed*dt*clamp((.20-lag)/.10,0,1))%circuit
     for _,f in ipairs(flights) do
         local u,h=path(phase+f.start)
         f.along:ask(clamp((u-f.x)/(2.45*response),-1,1),1)
@@ -245,6 +245,93 @@ local function release()
     if machine.lever("dig")>.5 then machine.release("dig") end
 end
 
+-- The native edge owns the final grade throughout. Limit the cut from
+-- incoming soil, never from the moving bottom directly under a scoop.
+local function incoming(lean,height)
+    if machine.is_copy and machine.is_copy() then return end
+    if machine.lever("pf_live")~=23 then return end
+    local lip=machine.lever("pf_tlip")
+    if not valid(lip) or abs(lip-height)>7 then return end
+    local function station(i)
+        local gap=machine.lever("pf_map"..i)
+        local delta=machine.lever("pf_map"..(i+3))
+        if not valid(gap) or not valid(delta) or abs(gap)>7 or abs(delta)>4 then return end
+        return lip+(2-i)*.25*lean-gap+delta
+    end
+    local l,c,r=station(1),station(2),station(3)
+    if l and c and r and abs(c-height)<6 then
+        return clamp(c,math.min(l,r),math.max(l,r))
+    end
+end
+
+local pass
+local function beginPass()
+    pass={cap=.35,rollback=0,retry=0,step=0,moving=0}
+    bog=0
+end
+
+local function passError(dt,graded,lean,height,floor,err,v,forward)
+    pass.retry=math.max(0,pass.retry-dt)
+    local ok,soil
+    if pass.retry==0 then
+        ok,soil=pcall(incoming,lean,height)
+        if not ok or not soil then pass.retry,soil=.5,nil end
+    end
+    if ok and soil then
+        -- Hold a world elevation while stationary even if the chain digs
+        -- away the sample. A recut starts with a fresh surface reading.
+        local advance=forward and v>.025 and bog==0 and v*dt or 0
+        local old=pass.surface or soil
+        pass.surface=clamp(soil,old-.45*advance,old+.55*dt)
+    end
+    if not pass.surface and graded then
+        local up,down=machine.pressed("higher"),machine.pressed("lower")
+        if up~=down then
+            pass.cap=clamp(pass.cap+(up and -.25 or .25),.1,3.5)
+            machine.toast(string.format("T320   Pass limit %.2f m below tracks",pass.cap))
+        end
+    end
+    local target=err
+    if pass.surface then
+        -- Ease the bite if the yoke cannot level the cutter.
+        local bite=.35-clamp((abs(lean)-.015)*2,0,.20)
+        target=math.max(err,pass.surface-bite-height-floor)
+        if not soil then target=math.max(0,target) end
+    elseif graded then
+        target=math.max(err,-pass.cap-floor)
+    end
+    return target,soil
+end
+
+-- A stalled hydrostat can read almost unloaded. Compare ground travel
+-- with the slower belt so a pivot or a braked stop cannot trip relief.
+local function protect(dt,angle,pitch,v,pedal)
+    local left,right=machine.track_speed()
+    local forward=pedal>.1 and not machine.braking() and abs(machine.lever("steering"))<.4
+    local slow=forward and v<.055
+    local belt=valid(left) and valid(right) and math.min(left,right) or 0
+    local load=machine.drive_load()
+    local slip=slow and belt>.035 and v<.42*belt
+    local pinned=slip or (slow and (v<-.025 or (valid(load) and load>.8)))
+    bog=clamp(bog+dt*(pinned and 1 or -2),0,.8)
+    -- A forced plunge can jack the tail up before the driver moves.
+    if not pass.pitch or v>.055 then pass.pitch=pitch end
+    local tipping=angle< -5 and v<.055 and pitch<pass.pitch-.035
+    pass.step=math.max(0,pass.step-dt)
+    if (bog>=.35 or tipping) and pass.step==0 and angle<0 then
+        pass.guard=math.min(0,angle+1.6)
+        pass.step=.5
+        trace=0
+    end
+    pass.moving=forward and v>.055 and pass.moving+dt or 0
+    if pass.moving>.18 and pass.guard then
+        pass.guard=pass.guard-1.4*dt
+        if pass.guard<angle-2 then pass.guard=nil end
+    end
+    pass.reason=tipping and "pitch" or slip and "slip" or pinned and "load" or pass.guard and "recover" or "clear"
+    return forward,pinned or tipping
+end
+
 local function reset()
     previousMode,baseline,fall,limited=nil,nil,nil,false
     lastSweep,previous=nil,nil
@@ -289,13 +376,15 @@ function step(dt)
     local x,y,lag,upper,err,lean,floor,pitch,height,reach
     if mode then
         if previousMode~=mode then
+            beginPass()
             baseline,fall,limited=nil,nil,false
             elapsed,trace=0,0
             lastPitch,lastHeight,assist=nil,nil,0
         end
         x,y=machine.joint("cast"),machine.joint("clear")
         lag,upper=measure(dt)
-        local unsafe=pedal<-.1 or v<-.12 or v>.65
+        pass.rollback=v<-.12 and pass.rollback+dt or 0
+        local unsafe=pedal<-.1 or v<-.30 or pass.rollback>=.25 or v>.65
         local ok
         ok,err,lean,floor,pitch,height,reach=pcall(survey,graded)
         if unsafe or not lag or not valid(x) or not valid(y) or not ok
@@ -310,14 +399,10 @@ function step(dt)
     end
     if mode then
         if previousMode~=mode then
-            if graded then machine.toast("T320   Following grade, cutter level across")
+            if graded then machine.toast("T320   Shallow passes to grade, drive hood first")
             else notice() end
         end
         elapsed=elapsed+dt
-        local pushing=pedal>.65 and v<.055 and not machine.braking()
-        local load=machine.drive_load()
-        -- Rollback can unload the transmission even with forward held.
-        bog=pushing and (v<-.025 or (valid(load) and load>.80)) and bog+dt or 0
         jam=lag>=.18 and jam+dt or 0
         if jam>2 or stuck>2 then
             release()
@@ -343,23 +428,39 @@ function step(dt)
     end
 
     local roll=abs(lean)>.0015 and clamp(-55*lean,-1,1) or 0
-    local correction=compensate(dt,pitch,height,reach)
+    local forward,guard=protect(dt,angle,pitch,v,pedal)
+    local final=err
+    local work,soil=passError(dt,graded,lean,height,floor,err,v,forward)
+    err=work
+    local correction=compensate(dt,pitch,(graded or pass.surface) and height or 0,reach)
     -- Never let a falling chassis-rate estimate override a low cutting edge.
     if err>.012 then correction=math.max(0,correction) end
-    local demand=clamp((abs(err)>.003 and 9*err or 0)+correction,-.58,1)
-    if elapsed<.4 or lag>.14 or stuck>.25 then demand=math.max(0,demand) end
-    if jam>.3 or bog>.45 or stuck>.5 then demand=angle<0 and 1 or 0 end
-    local atLimit=(abs(bank)>5.92 and bank*lean<0 and abs(lean)>.004)
-        or (angle< -62.92 and err<-.02) or (angle>6.92 and err>.02)
-    if atLimit and not limited then machine.toast("T320   Levelling or depth limit") end
-    limited=atLimit
+    local rate=pass.surface and height+floor<pass.surface+.12 and .22 or .58
+    local demand=clamp((abs(err)>.003 and 9*err or 0)+correction,-rate,1)
+    if pass.guard then demand=math.max(demand,clamp((pass.guard-angle)*1.8,-.2,.65)) end
+    if elapsed<.4 or guard or bog>.05 or pass.rollback>0 or lag>.14 or stuck>.25 then
+        demand=math.max(0,demand)
+    end
+    if jam>.3 or stuck>.5 then demand=angle<0 and 1 or 0 end
+    local limit
+    if abs(bank)>5.92 and bank*lean<0 and abs(lean)>.004 then limit="Bank limit, level the tracks"
+    elseif angle< -62.92 and err<-.02 then limit="Depth limit, lower the working bench"
+    elseif angle>6.92 and err>.02 then limit="Grade above boom reach"
+    elseif graded and floor+final< -3.55 then limit="Deep grade, may need a lower bench"
+    elseif pass.guard then limit="Easing cut to regain travel" end
+    limited=limit~=nil
+    if limit and elapsed>.7 and not pass[limit] then
+        machine.toast("T320   "..limit)
+        pass[limit]=true
+    end
     lift:ask(bounded(demand,angle,-63,7,8,dt),1)
     bankRam:ask(bounded(roll,bank,-6,6,6,dt),1)
     trace=trace-dt
     if trace<=0 then
         trace=2
-        print(string.format("T320 mode=%s floor=%.3f err=%.3f pitch=%.2f bank=%.2f cross=%.3f limit=%s boom=%.2f speed=%.2f phase=%.2f lag=%.3f upper=%s sweep=%s x=%.2f y=%.2f bog=%.2f lift=%.2f",
-            mode,floor,err,math.deg(math.asin(clamp(pitch,-1,1))),bank,cutWidth*lean,tostring(limited),angle,v,phase,lag,
-            upper and string.format("%.2f",upper) or "?",sweep,x,y,bog,demand))
+        print(string.format("T320 mode=%s floor=%.3f err=%.3f pitch=%.2f bank=%.2f cross=%.3f limit=%s boom=%.2f speed=%.2f phase=%.2f lag=%.3f upper=%s sweep=%s x=%.2f y=%.2f bog=%.2f lift=%.2f work=%.3f incoming=%s guard=%s",
+            mode,floor,final,math.deg(math.asin(clamp(pitch,-1,1))),bank,cutWidth*lean,tostring(limited),angle,v,phase,lag,
+            upper and string.format("%.2f",upper) or "?",sweep,x,y,bog,demand,err,
+            soil and string.format("%.3f",soil) or "?",pass.reason))
     end
 end

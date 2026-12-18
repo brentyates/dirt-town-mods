@@ -22,8 +22,10 @@ shape = [
  { box = [1.45,0.17,0.83], at = [0,2.74,-2.45] },
  { box = [0.11,0.92,0.34], at = [1.36,2.50,-3.41] },
  { box = [0.11,0.92,0.34], at = [-1.36,2.50,-3.41] },
+ # Sloped receiving lip between the tracks, below the chain head.
+ { box = [0.55,0.022,0.135], at = [0,1.079,-2.786], rot_deg = [-38.66,0,0], grains = true },
  # Open-ended cross trough, top of floor at 1.18 m.
- { box = [1.985,0.055,0.38], at = [0.825,1.125,-2.42], grains = true },
+ { box = [1.985,0.055,0.33], at = [0.825,1.125,-2.37], grains = true },
  { box = [1.985,0.29,0.035], at = [0.825,1.47,-2.065], grains = true },
  { box = [0.035,0.28,0.35], at = [-1.16,1.46,-2.42], grains = true }
 ]
@@ -43,13 +45,18 @@ shape = [
  { box = [0.20,0.32,2.56], at = [0,1.68,-6.05] },
  { box = [0.50,0.105,0.1175], at = [0,1.375,-8.5675] },
  { box = [0.44,0.043,2.42], at = [0,1.345,-6.03] },
- # Continuous carrying deck. The upper flights scrape toward the cross trough.
+ # Upper return guard and nose shroud.
  { box = [0.47,0.055,2.50], at = [0,2.075,-6.05] },
  # Keep loose spoil inside the rising turn. Leave the lower intake open.
  { box = [0.47,0.16,0.024], at = [0,1.87233,-9.32139], rot_deg = [14,0,0], ground = false },
  { box = [0.47,0.16,0.024], at = [0,2.14729,-9.19317], rot_deg = [36,0,0], ground = false },
  { box = [0.47,0.16,0.024], at = [0,2.35420,-8.97129], rot_deg = [58,0,0], ground = false },
  { box = [0.47,0.16,0.024], at = [0,2.46292,-8.68805], rot_deg = [80,0,0], ground = false },
+ # The last 1.6 m under the working run supports spoil into the drive turn.
+ { box = [0.47,0.017,0.8], at = [0,0.906,-4.35], ground = false },
+ { box = [0.47,0.017,0.068], at = [0,0.908945,-3.482541], rot_deg = [-5,0,0], ground = false },
+ { box = [0.47,0.017,0.068], at = [0,0.932373,-3.349674], rot_deg = [-15,0,0], ground = false },
+ { box = [0.47,0.017,0.068], at = [0,0.978518,-3.222893], rot_deg = [-25,0,0], ground = false },
  # Trailing shoe. The arch is carried rigidly by the bar.
  { box = [0.46,0.18,0.044], at = [0,2.535,-9.88], rot_deg = [-13.75,0,0] }
 ]
@@ -73,7 +80,12 @@ center_of_mass = [0, 1.085, -7.74]
 inertia_box = [0.47, 0.117, 0.074]
 cut = { sharpness = 0.018 }
 grains = true
-shape = [{ box = [0.47, 0.117, 0.074], at = [0, 1.085, -7.74] }]
+shape = [
+ { box = [0.47,0.117,0.030], at = [0,1.085,-7.784] },
+ { box = [0.47,0.022,0.044], at = [0,0.990,-7.710] },
+ { box = [0.020,0.081,0.044], at = [-0.45,1.093,-7.710] },
+ { box = [0.020,0.081,0.044], at = [0.45,1.093,-7.710] }
+]
 
 [[body]]
 name = "runner2"
@@ -93,7 +105,12 @@ center_of_mass = [0, 1.085, -4.36]
 inertia_box = [0.47, 0.117, 0.074]
 cut = { sharpness = 0.018 }
 grains = true
-shape = [{ box = [0.47, 0.117, 0.074], at = [0, 1.085, -4.36] }]
+shape = [
+ { box = [0.47,0.117,0.030], at = [0,1.085,-4.404] },
+ { box = [0.47,0.022,0.044], at = [0,0.990,-4.330] },
+ { box = [0.020,0.081,0.044], at = [-0.45,1.093,-4.330] },
+ { box = [0.020,0.081,0.044], at = [0.45,1.093,-4.330] }
+]
 
 [[body]]
 name = "runner3"
@@ -113,7 +130,12 @@ center_of_mass = [0, 2.275, -4.36]
 inertia_box = [0.47, 0.117, 0.074]
 cut = { sharpness = 0.018 }
 grains = true
-shape = [{ box = [0.47, 0.117, 0.074], at = [0, 2.275, -4.36] }]
+shape = [
+ { box = [0.47,0.117,0.030], at = [0,2.275,-4.404] },
+ { box = [0.47,0.022,0.044], at = [0,2.180,-4.330] },
+ { box = [0.020,0.081,0.044], at = [-0.45,2.283,-4.330] },
+ { box = [0.020,0.081,0.044], at = [0.45,2.283,-4.330] }
+]
 
 [[body]]
 name = "runner4"
@@ -133,7 +155,12 @@ center_of_mass = [0, 2.275, -7.74]
 inertia_box = [0.47, 0.117, 0.074]
 cut = { sharpness = 0.018 }
 grains = true
-shape = [{ box = [0.47, 0.117, 0.074], at = [0, 2.275, -7.74] }]
+shape = [
+ { box = [0.47,0.117,0.030], at = [0,2.275,-7.784] },
+ { box = [0.47,0.022,0.044], at = [0,2.180,-7.710] },
+ { box = [0.020,0.081,0.044], at = [-0.45,2.283,-7.710] },
+ { box = [0.020,0.081,0.044], at = [0.45,2.283,-7.710] }
+]
 
 [[body]]
 name = "shuttle"
@@ -150,9 +177,9 @@ part = "sweep"
 origin = [-1.05, 1.425, -2.43]
 mass = 140
 center_of_mass = [-1.05, 1.425, -2.43]
-inertia_box = [0.047, 0.22, 0.315]
+inertia_box = [0.047, 0.22, 0.255]
 grains = true
-shape = [{ box = [0.047, 0.22, 0.315], at = [-1.05, 1.425, -2.43], ground = false }]
+shape = [{ box = [0.047, 0.22, 0.255], at = [-1.05, 1.425, -2.43], ground = false }]
 
 [[joint]]
 name = "boom"

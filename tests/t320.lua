@@ -10,7 +10,8 @@ local rates={boom=8,bank=6,cast=2.25,clear=1.65}
 for i=1,4 do rates["feed"..i]=2.45 rates["rise"..i]=2.45 end
 for _,hz in ipairs({30,60,120}) do
     local dt=1/hz
-    local j,ask,key,freeze={},{},{dig=1,lift=0,bank=0,travel=0},{}
+    local j,ask,key,freeze={},{},{dig=1,lift=0,bank=0,travel=0,steering=0},{}
+    local soil,left,right,notices=nil,nil,nil,{}
     local seated,running,speed,load,brake=true,true,0,0,false
     for k in pairs(rates) do j[k]=0 end
     -- Synthetic chassis pitch and roll. Independent XYZ transforms for the
@@ -46,6 +47,8 @@ for _,hz in ipairs({30,60,120}) do
         {1.345,-6.03,.043,2.42},{2.075,-6.05,.055,2.50},
         {1.87233,-9.32139,.16,.024,14},{2.14729,-9.19317,.16,.024,36},
         {2.35420,-8.97129,.16,.024,58},{2.46292,-8.68805,.16,.024,80},
+        {.906,-4.35,.017,.8},{.908945,-3.482541,.017,.068,-5},
+        {.932373,-3.349674,.017,.068,-15},{.978518,-3.222893,.017,.068,-25},
         {2.535,-9.88,.18,.044,-13.75}}) do
         local t=rad(s[5] or 0)
         for _,h in ipairs({-s[3],s[3]}) do
@@ -92,10 +95,23 @@ for _,hz in ipairs({30,60,120}) do
         joint=function(k) return j[({["boom.lift"]="boom",["boom.bank"]="bank"})[k] or k] end,
         occupied=function() return seated end, running=function() return running end,
         forward_speed=function() return speed end, drive_load=function() return load end,
-        track_speed=function()return key.travel*.125,key.travel*.125 end,cut_force=function()return 1200 end,
-        braking=function() return brake end, lever=function(k)return assert(key[k]) end,
+        track_speed=function()return left or key.travel*.125,right or key.travel*.125 end,cut_force=function()return 1200 end,
+        braking=function() return brake end, lever=function(k)
+            if soil then
+                if k=="pf_live" then return 23 end
+                local lip=worldPoint(-.410,-5.135)
+                if k=="pf_tlip" then return lip end
+                local i=tonumber(k:match("^pf_map(%d)"))
+                if i then
+                    local _,_,l=axes(true)
+                    if i<=3 then return lip+(2-i)*.25*l.y-soil end
+                    return 0
+                end
+            end
+            return assert(key[k],k)
+        end,
         release=function(k)key[k]=0 end, pressed=function(k)return key[k]==1 end,
-        toast=function(msg) assert(msg:find("T320")) end
+        toast=function(msg) assert(msg:find("T320")) notices[msg]=(notices[msg] or 0)+1 end
     }
     dofile(script)
     local bottom,top,casts,prev,nose,head=0,0,0,0,0,0
@@ -118,14 +134,14 @@ for _,hz in ipairs({30,60,120}) do
             local r=math.sqrt(h*h+(u-math.clamp(u,0,5))^2)
             assert(r<.61 and r>.56, r)
             if i==1 and u>2 and u<3 then
-                if h<0 then assert(ask.feed1<=0) bottom=bottom+1
-                else assert(ask.feed1>=0) top=top+1 end
+                if h<0 then assert(ask.feed1>=0) bottom=bottom+1
+                else assert(ask.feed1<=0) top=top+1 end
             elseif u<-.52 then
-                assert(ask['rise'..i]>=0)
-                if ask['rise'..i]>.5 then nose=nose+1 end
-            elseif u>5.52 then
                 assert(ask['rise'..i]<=0)
-                if ask['rise'..i]<-.5 then head=head+1 end
+                if ask['rise'..i]<-.5 then nose=nose+1 end
+            elseif u>5.52 then
+                assert(ask['rise'..i]>=0)
+                if ask['rise'..i]>.5 then head=head+1 end
             end
         end
     end
@@ -140,7 +156,7 @@ for _,hz in ipairs({30,60,120}) do
         key[k]=0
     end
     tick()
-    assert(ask.feed1<0 and ask.feed3>0 and ask.boom==0)
+    assert(ask.feed1>0 and ask.feed3<0 and ask.boom==0)
     run(16)
     assert(bottom>hz*.75 and top>hz*.75 and casts>=3 and nose>hz and head>hz)
     assert(math.abs(depth()-1)<.01)
@@ -212,12 +228,14 @@ for _,hz in ipairs({30,60,120}) do
     running,seated=true,true
     key.dig=1
     dofile(script)
+    speed,key.travel=.11,1
     for _,angle in ipairs({4,-4,0}) do
         pitch,roll=angle,-angle
         run(10)
         local err,cross=floorError()
         assert(math.abs(err-.10)<.012 and math.abs(cross)<.005,err)
     end
+    soil=-2.4 -- finishing pass over a previously opened bed
     enabled=true
     gradient=-.02
     height=.25
@@ -303,14 +321,101 @@ for _,hz in ipairs({30,60,120}) do
     grade=-2.5
     run(14)
     assert(math.abs(floorError())<.02)
-    grade=-9
-    run(18)
+    grade,soil=-9,-3.6
+    speed,key.travel=.3,1
+    run(22)
     assert(j.boom<=-62.95 and j.boom>=-63)
-    key.travel,load=1,.98
+    speed,key.travel,load=0,1,.98
     run(1)
     assert(ask.boom>0)
     key.travel=-1
     tick()
     assert(not enabled and ask.boom>0 and ask.feed1==0)
+    -- Same sticks throughout. Simulate a fresh bed survey at each restart.
+    -- A stationary machine must never follow falling soil down into a hole.
+    run(12)
+    key.travel,load,speed=0,0,0
+    grade=-1.02
+    for _,level in ipairs({0,-.35,-.70}) do
+        enabled,soil=true,level
+        run(12)
+        local wanted=math.min(-level+.35,-grade)
+        assert(math.abs(depth()-wanted)<.01,depth())
+        soil=-3
+        run(2)
+        assert(math.abs(depth()-wanted)<.01)
+        enabled=false
+        run(8)
+    end
+    -- Valley's deep target and unloaded, slipping belts. Test at rest,
+    -- then replay the low-speed readings and change only travel to recover.
+    grade,soil,enabled=-4.30,0,true
+    notices={}
+    run(14)
+    assert(math.abs(depth()-.35)<.01)
+    key.travel,speed,left,right,load=1,.005,.105,.113,.01
+    brake=true
+    run(1)
+    brake,key.steering,left=false,1,-.105
+    run(1)
+    assert(math.abs(depth()-.35)<.01)
+    key.steering,left=0,.105
+    run(.6)
+    assert(ask.boom>0 and depth()<.30 and depth()>.19 and enabled)
+    local eased=depth()
+    key.travel=0
+    run(.75)
+    assert(depth()<=eased+.01)
+    key.travel,speed=1,.11
+    run(2)
+    assert(math.abs(depth()-.35)<.01)
+    speed=-.16
+    tick()
+    assert(enabled and ask.boom>=0)
+    speed=.11
+    run(.5)
+    assert(notices["T320   Deep grade, may need a lower bench"]==1)
+    -- During a stationary plunge, a sudden nose drop must not request
+    -- further lowering to compensate for the rising tail.
+    key.travel,speed,pitch=0,0,-3
+    tick()
+    assert(ask.boom>0 and enabled)
+    pitch=-8
+    speed,key.travel=.005,1
+    run(2)
+    assert(j.boom> -15 and enabled,j.boom)
+    speed=-.15
+    run(.3)
+    assert(not enabled and ask.feed1==0)
+    speed,pitch,key.travel,load=0,0,0,0
+    run(10)
+    -- No plugin. Explicit depth steps still cannot go below the sticks.
+    enabled,soil=true,nil
+    run(10)
+    assert(math.abs(depth()-.35)<.01)
+    adjust("lower",2)
+    run(5)
+    assert(math.abs(depth()-.85)<.01)
+    grade=-.60
+    run(3)
+    assert(math.abs(depth()-.60)<.01)
+    enabled=false
+    run(8)
+    -- Lose a linked survey mid-cut, then regain it. Bank saturation
+    -- shortens the bite and emits one warning per pass.
+    grade,enabled,soil=-4.30,true,0
+    run(1)
+    soil=nil
+    run(.75)
+    assert(ask.boom>=0)
+    soil,roll=0,10
+    run(12)
+    assert(depth()<.25 and j.bank< -5.95)
+    roll=0
+    run(4)
+    roll=10
+    run(4)
+    assert(notices["T320   Bank limit, level the tracks"]==1)
+    write('T320 progressive passes, Valley stall, relief depth, rollback and bank checks passed',hz,eased)
     write('T320 cutter circuits, sweep, depth, restart, takeover, relief and blocked tools passed',hz)
 end

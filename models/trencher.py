@@ -139,7 +139,8 @@ for s,k in sides:
 
 # Pan dimensions and the cross slide use the collision model as the datum.
 # The outside of the rear idler now passes under the trough.
-floor,wall,end=vehicle['body'][0]['shape'][-3:]
+apron,floor,wall,end=vehicle['body'][0]['shape'][-4:]
+box(*apron['at'],*(2*d for d in apron['box']),wear,apron['rot_deg'][0]*tau/360)
 for shape,color in [(floor,steel2),(wall,gold),(end,ochre)]:
     box(*shape['at'],*(2*d for d in shape['box']),color)
 px,py,pz=floor['at']
@@ -149,7 +150,7 @@ for z in (edge+.032,pz+hz):
     box(px,py,z,2*hx,.149,.065,ochre)
 for x in (-.79,.79):
     box(x,1.20,-1.951,.19,.182,.23,coal)
-    plate(x,.16,[(-2.792,1.07),(-2.13,.928),(-1.86,.927),(-1.86,1.145),(-2.792,1.122)],steel2)
+    plate(x,.16,[(edge,1.07),(-2.13,.928),(-1.86,.927),(-1.86,1.145),(edge,1.122)],steel2)
 for j in range(6):
     box(1.48+j*.22,py,edge-.004,.097,.142,.018,black,.31)
 for j in range(5):
@@ -169,14 +170,14 @@ for x in (-1.291,3.004):
     hub(x,gy,gz,.07,.173,ochre,10)
 # Left outfeed, under-bracing and a wear edge at the mouth.
 box(2.79,py,pz,.117,.134,2*hz,wear)
-for z in (-2.22,-2.727):
+for z in (-2.22,edge+.063):
     box(2.214,py-.078,z,1.161,.125,.127,coal)
     box(1.715,py-.05,z,.33,.085,.12,steel2)
 part('carrier')
 
 # Long chain bed with paired guide rails, wear strips, pins and idlers.
 box(0,1.68,-6.05,.4,.64,5.12,steel2)
-# The steel deck and nose hood follow the actual grain surfaces.
+# The return guard, nose shroud and curved throat follow the grain surfaces.
 shapes=vehicle['body'][1]['shape']
 for section in shapes[3:-1]:
     angle=section.get('rot_deg',[0])[0]*tau/360
@@ -186,6 +187,11 @@ for x in (-.16,.16):
     # Tie the pickup hood into the back of the clean-out shoe.
     rail(x,[(-9.17,2.14),(-9.86,2.48)],.047,ochre)
 for s,k in sides:
+    for z in (-5.045,-4.18,-3.59):
+        # Carry the throat from outside the travelling cups.
+        box(s*.49,1.212,z,.03,.64,.082,ochre)
+        box(s*.457,.891,z,.09,.032,.082,steel)
+        box(s*.455,1.51,z,.086,.04,.082,steel)
     x=s*.31
     box(x,1.68,-6.05,.22,.68,4.87,gold)
     box(x,1.345,-6.03,.24,.086,4.84,steel)
@@ -226,7 +232,7 @@ for s,k in sides:
             box(s*.447,y,z,.068,.10,.185,track,a)
             hub(s*.486,y,z,.035,.027,wear,8)
             # Staggered pointed tungsten inserts on angled holders.
-            t=a+.47
+            t=a-.47
             ox=s*.496
             base=(ox,y+.033*cos(a),z+.033*sin(a))
             root=V(base)
@@ -298,15 +304,16 @@ for i in range(1,5):
     box(x,y,z,.09,.15,.22,coal)
     part(runner,frames[runner])
     _,h,z=frames[flight]
-    box(0,h,z,.94,.135,.105,track)
-    for sign in (-1,1):
-        hub(sign*.31,h,z,.130,.113,steel,16)
-        hub(sign*.31,h,z,.067,.16,black,10)
+    # Open toward the tractor on the lower run. A shared back, bottom
+    # and outer cheeks carry six replaceable cupped teeth.
+    for section in vehicle['body'][1+2*i]['shape']:
+        box(*section['at'],*(2*v for v in section['box']),steel2)
     for j in range(6):
         x=(j-2.5)*.154
-        box(x,h,z,.103,.175,.114,steel2)
-        for sign in (-1,1):
-            box(x,h+sign*.099,z,.078,.034,.057,wear,sign*.15)
+        plate(x,.135,[(z-.014,h+.085),(z-.014,h-.092),(z+.074,h-.092),
+                      (z+.074,h-.061),(z+.021,h-.042),(z+.005,h-.012),
+                      (z+.005,h+.085)],wear)
+        box(x,h+.052,z+.012,.04,.031,.014,track)
     part(flight,frames[flight])
 # Nested sleeves retract with the paddle under the portal cross members.
 sx,sy,sz=frames['shuttle']
@@ -319,8 +326,8 @@ for z in (sz-.192,sz+.192):
     tube((sx,sy-.276,z),(sx,sy-.246,z),.064,ochre)
 part('shuttle',frames['shuttle'])
 x,h,z=frames['sweep']
-box(x,h,z,.094,.44,.63,gold)
-box(x+.042,h-.181,z,.032,.059,.616,wear)
+box(x,h,z,.094,.44,.51,gold)
+box(x+.042,h-.181,z,.032,.059,.496,wear)
 for j in (z-.192,z+.192):
     tube((x,h+.164,j),(x,h+.61,j),.033,wear)
 part('sweep',frames['sweep'])

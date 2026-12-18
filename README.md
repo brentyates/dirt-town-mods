@@ -19,7 +19,7 @@ python3 build.py
 python3 verify.py
 ```
 
-With a C++17 compiler available as `c++`, verification also tests the [offline M800 fracture prototype](docs/mac-scripting.md#offline-prototype). The optional Mac fleet plugin supplies nine terrain samples to D9, PS14 and G14, independent track control to D9 and a forward throttle limiter to both wheeled vehicles. It is excluded from the vehicle ZIPs.
+With a C++17 compiler available as `c++`, verification also tests the [offline M800 fracture prototype](docs/mac-scripting.md#offline-prototype). The optional Mac fleet plugin supplies nine terrain samples to T320, D9, PS14 and G14, independent track control to D9 and a forward throttle limiter to both wheeled vehicles. It is excluded from the vehicle ZIPs.
 
 The verification command rebuilds the releases, unpacks each ZIP into a temporary directory, checks the models and configuration, and runs offline controller simulations. Set `LUA` to a specific interpreter if needed. The [earlier Flower Hill test](docs/engineering.md#flower-hill-drive-on-mac) covered PS14 driving, grade control, loading and discharge. G14 v11 and PS14 v27 still need live grade checks.
 
@@ -27,7 +27,7 @@ The verification command rebuilds the releases, unpacks each ZIP into a temporar
 
 | ZIP in `dist/` | Contents |
 | --- | --- |
-| Prairie-Channel-T320-v6-Mac | 1 m chain trencher with grade hold, pitch compensation, automatic cross-levelling and left discharge |
+| Prairie-Channel-T320-v7-Mac | 1 m chain trencher with progressive digging, stall relief, cross-levelling and left discharge |
 | Prairie-D9-v10-Mac | High-drive crawler with semi-U blade, automatic bite reduction and compact rear counterweight |
 | PistenBully-600-Select-v3-Mac | [Local build](models/README.md#pistenbully-600-select) from the private simulator model with folding blade wings, grade hold and a passive rear finisher |
 | Prairie-Breaker-M800-v6-Mac | Tracked forestry mulcher with a 2.3 m drum, push frame, automatic head height and three speed ranges |
@@ -36,13 +36,17 @@ The verification command rebuilds the releases, unpacks each ZIP into a temporar
 
 Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
 
-### Prairie Channel T320 v6
+### Prairie Channel T320 v7
 
 The 1 m cutting lip runs midway between the tracks. With 2.2 m between the inner edges, a straight pass on level ground leaves 60 cm of support on each side before the banks slump. For a deeper pass, line up with the existing ditch before lowering the boom. On a tight curve the trailing cutter can take a different path from the tractor.
 
-Drive **yellow hood first**, with the boom trailing. The four moving rakes should rise at the buried end and travel up the top deck toward the tractor. The outer pick rows are fixed details. Start shallow to check for soil coming out on the left. The deepest cuts may need several passes.
+Drive **yellow hood first**, with the boom trailing. The four moving scoops go down around the buried tip, then up the underside toward the tractor. The upper run returns toward the tail. The fixed outer picks are visual details. Leave room on the left for spoil.
 
-For drainage, place and select a line of grade sticks at the intended **ditch floor**. Set the downstream end lower. A 2% fall means a 60 cm drop over 30 m. Check that the whole line stays within the boom’s reach. Leave room for the tail and for spoil on the left. Line up, select **1**, press **/** and let the cutter settle before driving forward. Use a higher offset for a shallow first pass, then lower it for the next pass.
+1. Select grade sticks at the final ditch floor. A 2% fall drops 60 cm over 30 m. Check the native offset before starting.
+2. Line up, select **1**, press **/** and creep forward. With the [Mac fleet plugin](docs/mac-scripting.md#terrain-readings-for-the-ps14-and-g14), the controller aims for up to 35 cm below incoming soil on each pass. It reduces the bite on uneven banks and stops lowering at the selected grade.
+3. Press **/** again to stow. Wait for the boom to clear before reversing. Return to the start, line up over the same ditch and repeat. Each engagement surveys the new surface. If the final grade is beyond the boom’s reach, lower the ground under the tracks first.
+
+These are package defaults. Personal travel bindings may swap the arrows.
 
 | Key | Action |
 | --- | --- |
@@ -52,13 +56,15 @@ For drainage, place and select a line of grade sticks at the intended **ditch fl
 | / (Grade hold) | Follow the selected grade, press again to stop and stow |
 | Comma / period | Lower / raise the native grade offset by 2 cm |
 | M | Start or stow a free cut without sticks |
-| K / L | Deepen / shallow the free cut by 25 cm, from 0.25 to 3 m. Starts at 1 m |
+| K / L | Deepen / shallow free cut by 25 cm (0.25–3 m, initially 1 m). Also adjust the pass limit when grading without terrain sensing |
 | W / S | Raise / lower the boom manually |
 | A / D | Raise the left / right end manually |
 
 Both modes compensate for pitch and keep the cutter level across the ditch within ±6° of bank travel. No tilt lock is required. Free cut measures vertically below the track centre and follows changes in chassis height. Only grade hold follows a surveyed fall. The native binding for Grade hold may differ on other profiles.
 
-Manual input on either axis cancels automation. Stow before turning tightly or reversing. The boom lifts if the machine keeps rolling back under forward power. Selecting reverse, rolling back faster than 0.12 m/s, driving above 0.65 m/s, losing grade or a persistent tool jam requests stow. The tracks can still move as the boom rises. If the limit warning appears, ease the bank or use a shallower grade. Keep a backup before trying a saved older machine. [Offline results and live checks](docs/engineering.md#prairie-channel-t320-v5).
+Without the plugin, grade mode starts each pass with a 35 cm limit below the track centre. Use K or L to set a deeper or shallower limit. Free cut then uses the requested depth directly. With the plugin, both modes use progressive bites.
+
+Manual lift or bank cancels automation. If the tracks slip, let the machine ease the cut and regain forward travel. Selecting reverse stows immediately. Brief rollback pauses lowering. Rollback faster than 0.12 m/s for 0.25 s, rollback faster than 0.30 m/s, forward speed over 0.65 m/s, grade loss or persistent tool blockage requests stow. The tracks can move while the boom rises. [Offline results and remaining live checks](docs/engineering.md#prairie-channel-t320-v7).
 
 ### Prairie D9 v10
 

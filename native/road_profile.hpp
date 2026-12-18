@@ -11,6 +11,9 @@ struct Edge {
     double half;
     bool scraper;
     bool dozer=false;
+    bool trencher=false;
+    Point carrier{};
+    Axis side{};
 };
 struct Profile {
     // Left, centre, right. Positive clearance means air under the edge.
