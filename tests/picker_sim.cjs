@@ -1,5 +1,5 @@
 const {spawn}=require('child_process'),readline=require('readline'),fs=require('fs');
-const opt=Object.assign({seed:1,soil:'drag',rocks:14,depth:0,wave:0,seconds:60,contacts:1,scale:1,log:0,dump:1,speed:.6},
+const opt=Object.assign({seed:1,soil:'drag',rocks:14,depth:.20,wave:0,seconds:60,scale:1,log:0,dump:1,speed:.6},
   JSON.parse(process.argv[6]||'{}'));
 const [,,rapier,itemFile,step,lua]=process.argv;
 const R=require(rapier),item=JSON.parse(fs.readFileSync(itemFile));
@@ -82,36 +82,41 @@ const V=a=>({x:a[0],y:a[1],z:a[2]});
  const inBox=(r,front=.35)=>{const p=r.body.translation(),b=box.translation(),q=box.rotation();
   const l=rot({x:-q.x,y:-q.y,z:-q.z,w:q.w},[p.x-b.x,p.y-b.y,p.z-b.z]);
   return Math.abs(l[0])<1.5&&l[2]>-1.65&&l[2]<front&&l[1]>-.05&&l[1]<2.4};
- let total=item.body.reduce((t,b)=>t+b.mass,0),phase='pick',clock=0,v=0,stats={peak:0,drag:0,stall:0,tilt:0},travel=0;
- let press='-',deeper=Math.round(opt.depth/.05);
- const frames=[];
+ let total=item.body.reduce((t,b)=>t+b.mass,0),phase='pick',clock=0,v=0,stats={peak:0,drag:0,stall:0,tilt:0,rakeContact:0},travel=0;
  for(let tick=0;tick<opt.seconds*60;tick++){
   clock+=dt;
   const q=car.rotation(),fwd=rot(q,[0,0,1]),lv=car.linvel();v=lv.x*fwd[0]+lv.y*fwd[1]+lv.z*fwd[2];
-  const p=box.translation(),f=rot(box.rotation(),[0,0,1]),c=car.translation();
-  const rows=[];
-  world.forEachCollider(k=>{if(k.owner!=='box')return;
-   world.contactPairsWith(k,o=>{const r=rocks.find(r=>r.c.handle===o.handle);if(!r)return;
-    world.contactPair(k,o,(m,flip)=>{const s=flip?o:k,tr=s.translation(),ro=s.rotation();
-     for(let i=0;i<m.numContacts();i++){if(m.contactDist(i)>.01)continue;const l=m.localContactPoint1(i);if(!l)continue;
-      const w=rot(ro,[l.x,l.y,l.z]);rows.push(tr.x+w[0],tr.y+w[1],tr.z+w[2])}})})});
-  const last=rocks.every(r=>inBox(r)||r.body.translation().z<p.z-1);
+  const p=box.translation(),c=car.translation();
+  if(opt.open){
+   for(const rock of rocks)world.contactPairsWith(rock.c,k=>{
+    if(k.owner!=='arm'&&k.owner!=='rake')return;
+    world.contactPair(rock.c,k,m=>{
+     for(let i=0;i<m.numContacts();i++)if(m.contactDist(i)<=0)stats.rakeContact++;
+    });
+   });
+  }
   if(phase==='pick'&&(c.z>(opt.finish??40)||clock>opt.seconds-(opt.dump?22:0))){phase=opt.dump?'lift':'done';stats.pickTime=clock;
    stats.held=rocks.filter(r=>inBox(r)).length;stats.heldMass=rocks.filter(r=>inBox(r)).reduce((t,r)=>t+r.mass,0);stats.caught=rocks.map(r=>inBox(r));stats.reached=rocks.map(r=>r.z<p.z);stats.where=rocks.map(r=>{const t=r.body.translation();return[+(t.z-p.z).toFixed(1),+(t.x-p.x).toFixed(1),+(t.y-ground(t.z)).toFixed(1)]})}
   if(phase==='done')break;
-  let lever={travel:0,pick:0,lift:0,curl:0,rake:0};
+  let lever={travel:0,lift:0,curl:0,rake:0};
   const a=joints.map(j=>wrap(angle(j))*D);
-  if(phase==='pick'){lever.travel=clock>2?1:0;lever.pick=1}
+  // Simulated driver holds the same three axes as the player. No contact
+  // or terrain measurements are passed into the vehicle controller.
+  if(phase==='pick'){
+   const pitch=a[0]+a[1],target=-Math.asin((opt.depth-.09)/.90)*D;
+   lever.travel=clock>2?1:0;
+   lever.lift=Math.max(-1,Math.min(1,3.2*(.03-(p.y-ground(p.z)))));
+   lever.curl=Math.max(-1,Math.min(1,.16*(target-pitch)));
+   lever.rake=opt.open?(clock<3?-1:0):(clock<2||(clock-2)%5.6>=2.9?-1:1);
+  }
   if(phase==='lift'){stats.lt??=clock;const t=clock-stats.lt;
-   if(t<3.5)lever.lift=0;else if(a[0]<49&&t<13)lever.lift=1;
+   if(t<3.5){if(a[0]+a[1]<17)lever.curl=1;}else if(a[0]<49&&t<13)lever.lift=1;
    else{stats.raised??=rocks.filter(r=>inBox(r,.95)).length;stats.up??=rocks.map(r=>inBox(r,.95));stats.height??=p.y-ground(p.z);
-    stats.dt??=clock;lever.curl=-1;if(clock-stats.dt>7){stats.left=rocks.filter(r=>inBox(r,.95)).length;break}}}
-  press='-';if(tick%2===0&&deeper!==0&&tick>4){press=deeper>0?'deeper':'shallower';deeper-=Math.sign(deeper)}
-  const line=[dt,v,p.y-ground(p.z),1,1,opt.contacts?0:1,p.x,p.y,p.z,...f,c.x,c.y,c.z,...a,lever.travel,lever.pick,lever.lift,lever.curl,lever.rake,press,
-   rows.length/3,...rows].map(x=>typeof x==='number'?+x.toFixed(5):x).join(' ');
+    stats.dt??=clock;lever.rake=-1;if(clock-stats.dt>2.5)lever.curl=-1;if(clock-stats.dt>7){stats.left=rocks.filter(r=>inBox(r,.95)).length;break}}}
+  const line=[dt,...a,lever.lift,lever.curl,lever.rake].map(x=>+x.toFixed(5)).join(' ');
   const out=(await ask(line)).split(' ').map(Number);
   if(opt.trace&&tick%opt.trace===0){const r=rocks[0],b=r.body.translation();
-   console.error(`t=${clock.toFixed(2)} v=${v.toFixed(2)} car=${c.z.toFixed(2)},${c.y.toFixed(2)} O=${p.z.toFixed(2)},${p.y.toFixed(2)} a=${a.map(x=>x.toFixed(1))} out=${out.map(x=>x.toFixed(2))} rock=${b.z.toFixed(2)},${b.y.toFixed(2)} free=${r.free?1:0}${r.sunk?1:0} rows=${rows.length/3} cut=${(stats.cut/1e3).toFixed(0)} held=${rocks.filter(r=>inBox(r)).length} near=${rocks.map((r,i)=>{const t=r.body.translation();return[i,(t.z-p.z).toFixed(1),(t.y-p.y).toFixed(1)]}).filter(q=>Math.abs(q[1])<2.2).map(q=>q.join(':'))}`)}
+   console.error(`t=${clock.toFixed(2)} v=${v.toFixed(2)} car=${c.z.toFixed(2)},${c.y.toFixed(2)} O=${p.z.toFixed(2)},${p.y.toFixed(2)} a=${a.map(x=>x.toFixed(1))} out=${out.map(x=>x.toFixed(2))} rock=${b.z.toFixed(2)},${b.y.toFixed(2)} free=${r.free?1:0}${r.sunk?1:0} cut=${(stats.cut/1e3).toFixed(0)} held=${rocks.filter(r=>inBox(r)).length} near=${rocks.map((r,i)=>{const t=r.body.translation();return[i,(t.z-p.z).toFixed(1),(t.y-p.y).toFixed(1)]}).filter(q=>Math.abs(q[1])<2.2).map(q=>q.join(':'))}`)}
   let flow=0;joints.forEach((j,i)=>flow+=Math.abs(out[i])*j.ram.rate_deg/D*j.ram.relief);
   const supply=Math.min(1,1.15*item.engine[0].power/Math.max(1,flow*.75));
   for(let s=0;s<SUB;s++){
@@ -172,5 +177,5 @@ const V=a=>({x:a[0],y:a[1],z:a[2]});
   fitHeld:rocks.filter((r,i)=>fit(r)&&stats.caught?.[i]).length,t:Math.round(stats.heldMass)/1000,raised:stats.raised,fitReached:rocks.filter((r,i)=>fit(r)&&stats.reached?.[i]).length,fitUp:rocks.filter((r,i)=>fit(r)&&stats.up?.[i]).length,left:stats.left,
   lip:+(stats.height??0).toFixed(2),stall:+stats.stall.toFixed(1),tilt:+stats.tilt.toFixed(1),drag:Math.round(stats.drag/1000),time:+(stats.pickTime??0).toFixed(0),
   rocks:opt.verbose?rocks.map((r,i)=>[+(2*Math.max(...r.half)).toFixed(2),Math.round(r.mass),+r.x.toFixed(2),+r.buried.toFixed(2),r.free?1:0,stats.caught?.[i]?1:0,...(stats.where?.[i]??[0])].join('/')):undefined,
-  tipped:stats.tipped,toast:[...new Set(err.match(/TOAST.*/g)||[])]}));
+  tipped:stats.tipped,rakeContact:stats.rakeContact,toast:[...new Set(err.match(/TOAST.*/g)||[])]}));
  process.exit(0)})();

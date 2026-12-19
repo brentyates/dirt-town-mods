@@ -82,7 +82,27 @@ The R30 is a 30.3 t tracked carrier with lift arms, a combing hopper and a two-l
 
 **Why a comb.** Rocks in the game stay fixed until a machine pushes hard enough, then become loose bodies. A solid blade has to move the soil as well. Twelve tines at 26 cm pitch put the push into the rock and let soil through. The rake provides the pull that a blade lacks. The rake does not collide with the ground, so it can sweep close to the comb without digging in.
 
-**Controller.** [picker.luau](../src/picker.luau) holds the tines 20 cm deep from the ground reading at the hopper. It falls back to the arm angles if that reading fails. A rake cycle starts when something other than ground, soil, trees or another machine touches the front of the comb. If contact readings are unavailable the rake cycles every 1.2 m. A blocked rake raises its path and passes over the rock.
+### R30 v5 manual sweeper and boulder clearance
+
+The driver confirmed the large rock was picked up manually. On v4 the initial teeth sat about 25 cm above the slats and the two upper links had 1.76 m between their inner collision faces. Manual control previously cycled continuously through pull and return. The previous log establishes the version but has no record of the exact manual pose or rock size.
+
+**Controls.** [The controller](../src/picker.luau) reads three independent axes. W/S raises and lowers, A/D rolls back and dumps, Q sweeps in and E lifts out to the [open stop](R30-open.jpg). Hold E before approaching a boulder. Either end stops there until the opposite key is pressed. Releasing the sweeper control holds at the current position. Lift retains the selected tilt. Bucket tilt and dumping leave the sweeper alone. AUTO, its depth controls and the contact-triggered cycle have been removed. Travel, steering, speeds, gamepad axes and vehicle ID are unchanged. The local loader, excavator and dozer tilt assignments already use A/D. No profile changes were required.
+
+**Geometry.** Moving both sets of arm links 35 cm outboard leaves 2.46 m between their collision faces. The brace runs through the elbow pivots. With the rake fully open, the lowest rake collider sits 2.407 m above the bars. A centred 2.30 m sphere swept along the level hopper has at least 102 mm clearance to the arm and rake collision boxes in the unloaded pose. The closest sampled mesh vertex has 29 mm clearance. The calculation covers overhead hardware only. A tilted or off-centre rock can still catch. The counterweight, slats, power, joint stops and hydraulic rates remain unchanged.
+
+**Offline checks.** All seven packages passed `python3 verify.py` with Lua, Luau, the Mac socket fixture and Rapier enabled. Manual checks at 30, 60 and 120 Hz covered release, reversal, both end stops, joint limits, a blocked pull, independent lift and curl, and seat changes. The geometry test now drives the packaged controller through opening, sweeping in and reopening. It samples unloaded joints at 10 Hz. Minimum sampled rake-to-hopper gap was 115 mm.
+
+**Simulated pickups.** The test driver operates the manual levers. The vehicle script receives no soil readings. Eight beds raised 50 of 54 in-size rocks reached, with none left after tipping. In one drag bed the driver stalled for much of the run and reached only one eligible rock. The new manual route differs from the v4 AUTO test, so the two pickup rates are not directly comparable.
+
+For a separate set of 24 trials the driver opened the sweeper, released it and scooped a single 2.3 m irregular boulder. Four shapes were tested at two burial fractions (5% and 18%) for each comb depth. No arm or sweeper contact was detected at the sampled frames. All lifted rocks cleared at dump. The routine verification includes the four deeper-burial cases with a 10 cm cut.
+
+| Requested cut | Raised at 5% burial | Raised at 18% burial |
+| --- | ---: | ---: |
+| 10 cm | 3/4 | 3/4 |
+| 15 cm | 2/4 | 0/4 |
+| 20 cm | 3/4 | 2/4 |
+
+These are simulated contacts and approximate soil forces. The game and optional retail ARM64 suite were not run. All six local v5 files matched the archive. Check the first manual pickup and release on uneven ground in-game. The [test route](../playtest/r30.json) now uses manual axes and still needs a live test with small rocks.
 
 ### R30 v4 rear counterweight
 

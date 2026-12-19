@@ -11,6 +11,7 @@ from tracked import (X, bpy, scene, black, steel, steel2, rim, coal, cab, window
 spec=tomllib.loads(Path('src/sc_r30/r30.toml').read_text())
 frames={f['body']:tuple(f['at']) for f in spec['model']['frames']}
 crawler=spec['track_pair'][0]
+arm_x=next(b for b in spec['body'] if b['name']=='arm')['shape'][0]['at'][0]
 chrome='D9DFDC'
 
 def beam(a,b,x,w,h,c):
@@ -183,9 +184,9 @@ for s in (-1,1):
     for z in (3.12,3.75): box(s*1.60,.84,z,.045,1.26,.07,darkred)
     logo(s,4.22,.92,1.588,.50,.23,'R30')
     logo(s,3.44,.96,1.588,.48,.10,'PRAIRIE')
-    plate(s*1.04,.07,[(2.70,1.42),(2.72,1.62),(2.94,1.75),(3.10,1.72),(3.10,1.54),(2.80,1.40)],steel2)
-    hub(s*1.10,1.62,3.02,.12,.20,coal)
-    hub(s*1.21,1.62,3.02,.075,.05,trim,6)
+    plate(s*1.45,.09,[(2.70,1.42),(2.72,1.62),(2.94,1.75),(3.10,1.72),(3.10,1.54),(2.80,1.40)],steel2)
+    hub(s*1.49,1.62,3.02,.12,.20,coal)
+    hub(s*1.60,1.62,3.02,.075,.05,trim,6)
     for e in (-.11,.11):
         plate(s*1.12+e,.035,[(2.50,.56),(2.56,.48),(2.74,.50),(2.74,.92),(2.60,.92)],steel2)
     for e in (-.098,.098):
@@ -200,7 +201,7 @@ part('box',frames['box'])
 pivot=(frames['arm'][2],frames['arm'][1])
 elbow=(frames['rake'][2],frames['rake'][1])
 for s in (-1,1):
-    x=s*.95
+    x=s*arm_x
     beam(pivot,elbow,x,.14,.19,red)
     beam((pivot[0]+.30,pivot[1]+.07),(elbow[0]-.30,elbow[1]-.07),x,.155,.07,steel2)
     hub(x,pivot[1],pivot[0],.135,.17,steel2)
@@ -211,19 +212,20 @@ for s in (-1,1):
     rail(x,[(3.06,1.69),(3.17,1.79),(4.45,2.085),(4.60,2.04)],.024,black)
     for z in (3.32,4.28):
         box(x,1.77+(z-3.06)*.231,z,.131,.142,.045,steel)
-    hub(s*.794,1.62,3.02,.133,.186,coal,12)
-    hub(s*.690,1.62,3.02,.089,.035,red,10)
-    hub(s*1.118,elbow[1],elbow[0],.132,.158,steel2,12)
-    hub(s*1.21,elbow[1],elbow[0],.087,.041,red,12)
+    hub(s*1.20,1.62,3.02,.133,.036,coal,12)
+    hub(s*1.174,1.62,3.02,.089,.018,red,10)
+    hub(s*1.425,elbow[1],elbow[0],.132,.054,steel2,12)
+    hub(s*1.46,elbow[1],elbow[0],.087,.018,red,12)
     for k in range(6):
-        hub(s*1.234,elbow[1]+.065*cos(k*tau/6),elbow[0]+.065*sin(k*tau/6),.012,.015,trim,6)
-tube((-.95,1.72,3.46),(.95,1.72,3.46),.05,steel2,10)
+        hub(s*1.474,elbow[1]+.065*cos(k*tau/6),elbow[0]+.065*sin(k*tau/6),.012,.015,trim,6)
+# Tie the arms together at the raised elbow, clear of the hopper throat.
+hub(0,elbow[1],elbow[0],.05,2*arm_x,steel2,10)
 part('arm',frames['arm'])
 
 tip=(4.45,.45)
 middle=(elbow[0]+.42*(tip[0]-elbow[0]),elbow[1]+.42*(tip[1]-elbow[1]))
 for s in (-1,1):
-    x=s*.95
+    x=s*arm_x
     beam(elbow,middle,x,.14,.17,red)
     hub(x,elbow[1],elbow[0],.115,.18,steel2)
     hub(x,elbow[1],elbow[0],.05,.20,trim)
@@ -309,4 +311,30 @@ cam.location=(-8.7,10.3,4.85)
 cam.rotation_euler=(V((0,-.46,1.24))-cam.location).to_track_quat('-Z','Y').to_euler()
 scene.render.resolution_percentage=100
 scene.render.filepath=str(Path('build/models/R30-rear.jpg').resolve())
+bpy.ops.render.render(write_still=True)
+
+# Render the E stop from the same two pivots as the packaged controller.
+# The exported mesh and station thumbnail stay at the neutral spawn pose.
+from math import acos
+def around(point,angle):
+    z,y=point
+    origin=Matrix.Translation((0,-z,y))
+    return origin @ Matrix.Rotation(-angle,4,'X') @ origin.inverted()
+
+open_line=next(line for line in Path('src/picker.luau').read_text().splitlines()
+               if line.startswith('local OPEN_Z,OPEN_Y='))
+goal=tuple(map(float,open_line.split('=')[1].split(',')))
+a,b=dist(pivot,elbow),dist(elbow,tip)
+bend=-acos((dist(pivot,goal)**2-a*a-b*b)/(2*a*b))
+def slope(start,end):
+    return atan2(end[1]-start[1],end[0]-start[0])
+upper=around(pivot,slope(pivot,goal)-atan2(b*sin(bend),a+b*cos(bend))-slope(pivot,elbow))
+lower=around(elbow,bend-slope(elbow,tip)+slope(pivot,elbow))
+for obj in scene.objects:
+    name=obj.name.split('.')[0]
+    if name=='arm': obj.matrix_world=upper
+    if name=='rake': obj.matrix_world=upper @ lower
+cam.location=(8.7,-12.6,4.5)
+cam.rotation_euler=(V((0,-1.5,1.52))-cam.location).to_track_quat('-Z','Y').to_euler()
+scene.render.filepath=str(Path('build/models/R30-open.jpg').resolve())
 bpy.ops.render.render(write_still=True)

@@ -65,7 +65,7 @@ int main(int argc,char** argv) {
     span(def+0x18,bodies,sizeof bodies);
     text(reinterpret_cast<Addr>(bodies),"box");
     span(def+0x7c0,axes,sizeof axes);
-    const char* labels[]={"travel","steering","brake","pick","lift","curl","rake","deeper"};
+    const char* labels[]={"travel","steering","brake","test_toggle","lift","curl","rake","test_press"};
     for (int i=0;i<8;i++) text(reinterpret_cast<Addr>(axes)+i*0xa0,labels[i]);
     axes[2*0xa0+0x30]=axes[3*0xa0+0x9c]=axes[7*0xa0+0x31]=1;
     enabled=true;

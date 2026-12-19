@@ -47,7 +47,7 @@ python3 playtest/bridge.py aim "$SESSION" 0.50 0.68
 
 `aim` projects a normalized point in the rendered viewport onto the ground up to 100 m away. The origin is top left. It ignores intervening props, machines and water. Check the camera and target before use. The driver does not move the desktop pointer or steer the camera.
 
-4. To run the example only when the lane and dump area are clear, use the following command. The R30 picks for eight metres, closes, lifts until the hopper pivot is 3.1 m above local ground, tips to −42°, then rolls back. It ends with the arms raised. This route still needs field testing.
+4. To run the example only when the lane and dump area are clear, use the following command. On a level lane with small rocks the R30 opens the sweeper, tips and lowers the comb, travels eight metres, sweeps in, curls back and lifts until the hopper pivot is 3.1 m above local ground. It opens the sweeper, tips to −42°, then rolls back. Skip this high lift for boulders. It ends with the arms raised. This route still needs field testing.
 
 ```sh
 python3 playtest/bridge.py run "$SESSION" playtest/r30.json --site 'Flower Hill' --vehicle sc_r30 --images

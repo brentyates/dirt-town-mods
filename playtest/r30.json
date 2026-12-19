@@ -1,8 +1,12 @@
 [
-  {"go": 8, "speed": 0.55, "axes": {"pick": 1}, "timeout": 45},
-  {"hold": 2},
+  {"hold": 3, "axes": {"rake": -1}},
+  {"hold": 3, "axes": {"curl": -0.35}, "until": ["box", "pitch", "<=", -6]},
+  {"hold": 5, "axes": {"lift": -0.25}, "until": ["box", "clearance", "<=", 0.06]},
+  {"go": 8, "speed": 0.55, "timeout": 45},
+  {"hold": 3, "axes": {"rake": 1}},
+  {"hold": 3, "axes": {"curl": 0.6}, "until": ["box", "pitch", ">=", 15]},
   {"hold": 8, "axes": {"lift": 1}, "until": ["box", "clearance", ">=", 3.1]},
-  {"hold": 1},
+  {"hold": 3, "axes": {"rake": -1}},
   {"hold": 8, "axes": {"curl": -1}, "until": ["box", "pitch", "<=", -42]},
   {"hold": 2},
   {"hold": 6, "axes": {"curl": 1}, "until": ["box", "pitch", ">=", 5]}

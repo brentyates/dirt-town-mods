@@ -208,7 +208,7 @@ def main():
                 subprocess.run([sys.executable, TESTS/'t320.py', folder],check=True)
                 test('t320.lua',folder/'trench.luau')
             elif folder.name=='sc_r30':
-                subprocess.run([sys.executable, TESTS/'picker.py', folder],check=True)
+                subprocess.run([sys.executable, TESTS/'picker.py', folder,lua],check=True)
                 test('picker.lua',folder/'picker.luau')
                 rapier,node=os.environ.get('RAPIER3D'),shutil.which('node')
                 if rapier and node:
@@ -225,6 +225,17 @@ def main():
                         delivered+=result['fitUp']
                     assert reached>0 and delivered>=.65*reached,(delivered,reached)
                     print(f'R30 rock bed delivered {delivered} of {reached} rocks in {len(runs)} runs')
+                    # Hold E to open, then let go and operate only the bucket.
+                    raised=0
+                    for seed in range(1,5):
+                        case=dict(seed=seed,open=True,only=2.3,rocks=1,seconds=44,finish=10,
+                                  speed=.34,width=.45,buried=.18,depth=.10)
+                        result=json.loads(subprocess.check_output([node,TESTS/'picker_sim.cjs',rapier,item,
+                            folder/'picker.luau',lua,json.dumps(case)],text=True))
+                        assert result['rakeContact']==0 and result['left']==0 and result['tilt']<10,result
+                        raised+=result['raised']
+                    assert raised>=2,raised
+                    print(f'R30 2.3 m boulders raised {raised} of 4, no sweeper contact')
                 else:
                     print('Skipping optional R30 rock bed (set RAPIER3D to a local rapier3d-compat and install node).')
             elif folder.name=='sc_pb600':

@@ -1,6 +1,7 @@
-from math import radians, degrees, sin, cos, dist, hypot, atan2, acos
+from math import radians, degrees, sin, cos, dist, hypot, atan2
 from pathlib import Path
 from struct import unpack_from
+import subprocess
 import sys
 import tomllib
 
@@ -21,12 +22,15 @@ i0=v0+28*nv
 names=list(parts)
 lengths={}
 rear=[]
+visible=set()
 for i in range(groups):
     part,slot,start,size,base=unpack_from('<5I',raw,first+i*20)
     assert part<n and slot in (5,10) and start+size<=ni and size%3==0
     indices=unpack_from(f'<{size}I',raw,i0+start*4)
     assert base+max(indices)<nv
     key=names[part]
+    if key in ('arm','rake'):
+        visible.update((key,*unpack_from('<3f',raw,v0+(base+j)*28)) for j in set(indices))
     if key=='carrier':
         rear.extend(p for j in set(indices)
                     if (p:=unpack_from('<3f',raw,v0+(base+j)*28))[2]<-2.56)
@@ -159,33 +163,59 @@ print('R30 static front limit, 6.575 t on raised lip, degrees v3/v4',
 
 arm_at=(bodies['arm']['origin'][2],bodies['arm']['origin'][1])
 hand_at=(bodies['rake']['origin'][2],bodies['rake']['origin'][1])
-first_link=dist(arm_at,hand_at)
-tooth=(4.45,.45)
-second_link=dist(hand_at,tooth)
-rest=atan2(hand_at[1]-arm_at[1],hand_at[0]-arm_at[0])
-rest_tip=atan2(tooth[1]-hand_at[1],tooth[0]-hand_at[0])
-route=[(5.10,1.80),(5.25,.24),(4.55,.38),(3.50,.50),(3.65,1.85)]
+# Follow the actual controller with unloaded rams through an open, pull and
+# full return. Include the rendered side hardware in the open-pose check.
+def sweep_poses():
+    step=folder/item['scripts']['step']
+    if not step.exists(): step=folder.parent/'picker.luau'
+    with subprocess.Popen([sys.argv[2] if len(sys.argv)>2 else 'lua',Path(__file__).with_name('picker_host.lua'),step],
+                          stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as host:
+        s=e=0.
+        for lever in (-1,1,-1):
+            for frame in range(120):
+                host.stdin.write(f'{1/30} 0 0 {s} {e} 0 0 {lever}\n')
+                host.stdin.flush()
+                _,_,a,b=map(float,host.stdout.readline().split())
+                s+=a*rams['shoulder']['rate_deg']/30
+                e+=b*rams['elbow']['rate_deg']/30
+                if frame%3==2: yield s,e,lever<0 and frame==119
+        host.stdin.close()
+        assert host.wait()==0
+
+floor=max(s['at'][1]+s['box'][1] for s in bars+tines)
+radius=1.15
+open_gap=1e9
+pass_gap=1e9
 inside=1e9
-for (z,y),(t,u) in zip(route,route[1:]+route[:1]):
-    for k in range(20):
-        goal=(z+(t-z)*k/20,y+(u-y)*k/20)
-        dz,dy=goal[0]-arm_at[0],goal[1]-arm_at[1]
-        d=hypot(dz,dy)
-        bend=-acos((d*d-first_link**2-second_link**2)/(2*first_link*second_link))
-        p=atan2(dy,dz)-atan2(second_link*sin(bend),first_link+second_link*cos(bend))
-        s=degrees(p-rest)
-        e=degrees(bend-rest_tip+rest)
-        assert joints['shoulder']['min_deg']<s<joints['shoulder']['max_deg']
-        assert joints['elbow']['min_deg']<e<joints['elbow']['max_deg']
-        for name in ('arm','rake'):
-            for shape in bodies[name]['shape']:
-                poly=rect(shape)
-                if name=='rake': poly=[turn(q,hand_at,e) for q in poly]
-                poly=[turn(q,arm_at,s) for q in poly]
-                for other in box['shape']:
-                    side=abs(shape['at'][0]-other['at'][0])-shape['box'][0]-other['box'][0]
-                    inside=min(inside,max(side,gap(poly,rect(other))))
+mesh_gap=1e9
+for s,e,opened in sweep_poses():
+    if opened:
+        for name,x,y,z in visible:
+            _,y0,z0=bodies[name]['origin']
+            pt=(z+z0,y+y0)
+            if name=='rake': pt=turn(pt,hand_at,e)
+            _,height=turn(pt,arm_at,s)
+            mesh_gap=min(mesh_gap,hypot(x,height-floor-radius)-radius)
+    assert joints['shoulder']['min_deg']<s<joints['shoulder']['max_deg']
+    assert joints['elbow']['min_deg']<e<joints['elbow']['max_deg']
+    for name in ('arm','rake'):
+        for shape in bodies[name]['shape']:
+            poly=rect(shape)
+            if name=='rake': poly=[turn(q,hand_at,e) for q in poly]
+            poly=[turn(q,arm_at,s) for q in poly]
+            if opened:
+                # Sweep a centred 2.3 m sphere over the bars. Projecting
+                # each collider across Z includes both inboard arms.
+                bottom=min(pt[1] for pt in poly)-floor
+                lateral=max(0,abs(shape['at'][0])-shape['box'][0])
+                pass_gap=min(pass_gap,hypot(lateral,max(0,bottom-radius))-radius)
+                if name=='rake': open_gap=min(open_gap,bottom)
+            for other in box['shape']:
+                side=abs(shape['at'][0]-other['at'][0])-shape['box'][0]-other['box'][0]
+                inside=min(inside,max(side,gap(poly,rect(other))))
 assert inside>.03,inside
+print(f'R30 open rake {open_gap:.3f} m above bars, 2.30 m sphere margin {pass_gap:.3f} m, mesh vertex margin {mesh_gap:.3f} m')
+assert open_gap>2.35 and pass_gap>.03 and mesh_gap>0
 
 frames=[f['body'] for f in item['model']['frames']]
 stroke={}
@@ -223,10 +253,12 @@ assert drive['rimpull']==530000 and 1.75<drive['rimpull']/(mass*9.81)<1.80
 assert sum(radians(r['rate_deg'])*r['relief'] for r in item['ram'])<1.75*engine['power']
 keys=[k.strip() for c in item['control'] for k in (c.get('key','').split(' / ') if c.get('key')!='/' else ['/']) if k.strip()]
 assert len(keys)==len(set(keys)) and not set(keys)&{'1','2','3'}
-pick,=(c for c in item['control'] if c['name']=='pick')
-# First key drives the positive direction. Dump requests negative curl.
-assert next(c['key'] for c in item['control'] if c['name']=='curl')=='E / Q'
-assert (pick['kind'],pick['key'])==('toggle','/')
+controls={c['name']:c for c in item['control']}
+assert set(controls)=={'travel','steering','brake','speed','lift','curl','rake'}
+# First key drives the positive direction.
+assert controls['lift']['key']=='W / S'
+assert controls['curl']['key']=='A / D' and controls['curl']['ends']==['dump','roll back']
+assert controls['rake']['key']=='Q / E' and controls['rake']['ends']==['open','sweep in']
 
 path=rig['path']['points']
 length=sum(dist(a,b) for a,b in zip(path,path[1:]+path[:1]))

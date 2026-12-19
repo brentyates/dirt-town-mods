@@ -93,8 +93,8 @@ origin = [0,1.62,3.02]
 mass = 380
 solver = { velocity_steps = 40, position_steps = 8 }
 shape = [
- { box = [0.07, 0.1, 0.825], at = [0.95, 1.80487, 3.82402], rot_deg = [-12.9491,0,0], ground = false },
- { box = [0.07, 0.1, 0.825], at = [-0.95, 1.80487, 3.82402], rot_deg = [-12.9491,0,0], ground = false }
+ { box = [0.07, 0.1, 0.825], at = [1.30, 1.80487, 3.82402], rot_deg = [-12.9491,0,0], ground = false },
+ { box = [0.07, 0.1, 0.825], at = [-1.30, 1.80487, 3.82402], rot_deg = [-12.9491,0,0], ground = false }
 ]
 
 [[body]]
@@ -105,8 +105,8 @@ mass = 520
 friction = 0.75
 solver = { velocity_steps = 40, position_steps = 8 }
 shape = [
- { box = [0.07, 0.09, 0.3255], at = [0.95, 1.6664, 4.59065], rot_deg = [96.5958,0,0], ground = false },
- { box = [0.07, 0.09, 0.3255], at = [-0.95, 1.6664, 4.59065], rot_deg = [96.5958,0,0], ground = false },
+ { box = [0.07, 0.09, 0.3255], at = [1.30, 1.6664, 4.59065], rot_deg = [96.5958,0,0], ground = false },
+ { box = [0.07, 0.09, 0.3255], at = [-1.30, 1.6664, 4.59065], rot_deg = [96.5958,0,0], ground = false },
  { box = [1.32, 0.09, 0.09], at = [0, 1.34305, 4.55326], ground = false },
  { box = [0.03, 0.045, 0.4495], at = [-1.3, 0.896525, 4.50163], rot_deg = [96.5958,0,0], ground = false },
  { box = [0.03, 0.045, 0.4495], at = [-1.04, 0.896525, 4.50163], rot_deg = [96.5958,0,0], ground = false },
@@ -207,13 +207,6 @@ positions = [0.34,0.60,1.0]
 start = 1
 
 [[control]]
-name = "pick"
-kind = "toggle"
-label = "AUTO rock picking"
-key = "/"
-pad = "X"
-
-[[control]]
 name = "lift"
 kind = "axis"
 label = "Lift arms"
@@ -226,28 +219,16 @@ name = "curl"
 kind = "axis"
 label = "Tip hopper"
 ends = ["dump","roll back"]
-key = "E / Q"
+key = "A / D"
 pad = "-RS x"
 
 [[control]]
 name = "rake"
 kind = "axis"
-label = "Rake by hand"
-ends = ["reverse cycle","advance cycle"]
-key = "A / D"
+label = "Rock sweeper"
+ends = ["open","sweep in"]
+key = "Q / E"
 pad = "LB + RS y"
-
-[[control]]
-name = "deeper"
-kind = "press"
-label = "Comb deeper"
-key = ","
-
-[[control]]
-name = "shallower"
-kind = "press"
-label = "Comb shallower"
-key = "."
 
 [[filter]]
 name = "mixer"

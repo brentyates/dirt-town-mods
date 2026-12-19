@@ -15,7 +15,8 @@ from controls import menu,parked,publish
 from report import highlights
 from driver import Driver,Halt,plan
 
-controls=['travel','steering','brake','pick','lift','curl','rake','deeper']
+# Two synthetic channels retain toggle and one-shot coverage on the fake seat.
+controls=['travel','steering','brake','test_toggle','lift','curl','rake','test_press']
 def frame(t=0,x=0,z=0,yaw=0,vehicle='sc_r30'):
     return dict(sample_ms=t,position=[x,0,z],yaw=yaw,controls=controls,ground=[0.]*18,near=[],vehicle=vehicle)
 
@@ -26,6 +27,8 @@ def rejected(fn):
 
 def courses():
     assert not highlights([])
+    route=json.loads((Path(__file__).resolve().parents[1]/'playtest/r30.json').read_text())
+    plan(route,['travel','steering','brake','speed','lift','curl','rake'],True)
     rows=[dict(sample=frame(x=x),image=i) for i,x in enumerate([0,1,2,3,2,1,0])]
     assert 3 in highlights(rows) and 6 not in highlights(rows)
     assert highlights([dict(sample=frame(yaw=y),image=i)
@@ -191,7 +194,7 @@ def session(host):
                 assert start['controls']==controls and 'box' in start['bodies']
                 link.send(bridge.AWAY)
                 for _ in range(25):
-                    f=link.send(bridge.DRIVE,{'travel':.6,'pick':1,'deeper':1})
+                    f=link.send(bridge.DRIVE,{'travel':.6,'test_toggle':1,'test_press':1})
                     time.sleep(.015)
                 assert f['position'][2]>100.15 and f['sent'][3]==1
                 time.sleep(.32)
@@ -204,7 +207,7 @@ def session(host):
                 args.action='run'
                 args.images=False
                 args.route=Path(root,'sample.json')
-                args.route.write_text('[{"go":0.75,"axes":{"pick":1}},{"hold":2,"axes":{"lift":1},"until":["box","clearance",">=",0.72]}]')
+                args.route.write_text('[{"go":0.75,"axes":{"rake":-1}},{"hold":2,"axes":{"lift":1},"until":["box","clearance",">=",0.72]}]')
                 bridge.run(link,args)
                 out,=Path(root).glob('pass-*')
                 frames=[json.loads(row) for row in (out/'trace.jsonl').read_text().splitlines()]

@@ -33,7 +33,7 @@ Review the outputs in `build/models`. Promote `breaker.mesh`, `track_rig.toml` a
 
 ## Rockhound R30
 
-Run `blender -b -t 6 --python-exit-code 1 -P models/picker.py` from the checkout root. The script reads part origins and track dimensions from `src/sc_r30/r30.toml`. Promote `r30.mesh`, `r30_rig.toml` and `sc_r30.jpg` together from `build/models` to `src/sc_r30` and copy `R30.jpg` and `R30-rear.jpg` into `docs`. The first five parts follow the vehicle frames. The counterweight is fixed to the carrier. `docs/R30-loaded.jpg` shows the earlier model in a simulated pass.
+Run `blender -b -t 6 --python-exit-code 1 -P models/picker.py` from the checkout root. The script reads part origins and track dimensions from `src/sc_r30/r30.toml`. Promote `r30.mesh`, `r30_rig.toml` and `sc_r30.jpg` together from `build/models` to `src/sc_r30` and copy `R30.jpg`, `R30-rear.jpg` and `R30-open.jpg` into `docs`. The first five parts follow the vehicle frames. The counterweight is fixed to the carrier. `docs/R30-loaded.jpg` shows the earlier model in a simulated pass.
 
 ## PistenBully 600 Select
 
