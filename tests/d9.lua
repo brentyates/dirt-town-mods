@@ -65,13 +65,18 @@ machine={
         if n=='pitch' then return s.rakeInput or 0 end
         if n:sub(1,3)=='pf_' then
             assert(not n:find('pf_go'))
-            if n:sub(1,5)=='pf_pb' then s.scrub=tonumber(n:sub(6)) end
+            assert(n:sub(1,5)~='pf_pb' and n~='pf_d9pv')
+            if s.survey then
+                if n=='pf_gdon' then return 31 end
+                if n=='pf_gdel' then return s.survey[1] end
+                if n=='pf_gdbk' then return s.survey[2] end
+            end
             if nativeLever then return nativeLever(n) end
             if s.plugin then
                 if n=='pf_d9on' then return 4 end
                 if n=='pf_d9th' then return s.travel end
                 if n=='pf_d9st' then return s.steering end
-                if n=='pf_d9tc' or n=='pf_d9pv' then return 0 end
+                if n=='pf_d9tc' then return 0 end
             end
             if not s.grid then error('no plugin') end
             if n=='pf_live' then return 23 end
@@ -90,7 +95,7 @@ local function start(hz)
 end
 local function tick()
     cmd={}
-    s.level,s.command,s.scrub=nil,nil,nil
+    s.level,s.command=nil,nil
     if nativeAdvance then
         s.p,s.q=nativeAdvance(s.mode or 0,s.travel,s.steering or 0,s.brake)
         s.tc=nativeLever('pf_d9tc')
@@ -98,7 +103,7 @@ local function tick()
     end
     s.z=s.z+dt*s.v
     step(dt)
-    if s.power and s.seat then assert(s.level and s.level==s.command) end
+    assert(s.level and s.level==s.command)
 end
 local function run(t)
     for i=1,math.floor(t/dt+.5) do tick() end
@@ -283,21 +288,26 @@ local function pivot(hz)
         for i=1,math.floor(3.5*hz) do
             tick()
             assert(not cmd.hoist and not cmd.roll and not s.held and s.level==-8.9)
-            if i*dt<.75 then assert((s.scrub or 0)<=10) end
-            if i*dt>1.15 then assert(s.scrub==19,'missed sustained manual pivot stall') end
         end
-        for i=1,math.ceil(.25*hz) do s.x=i*.09*dt tick() end
-        assert(s.scrub==10,'slow drift kept extra assist')
-        run(1.2)
-        assert(s.scrub==19)
         s.steering=-sign
-        tick()
-        assert(not s.scrub)
-        run(1.2)
-        assert(s.scrub==19)
+        run(.3)
+        assert(not cmd.hoist and not cmd.roll)
         s.travel=1
         tick()
-        assert(not s.scrub and not cmd.hoist)
+        assert(not cmd.hoist)
+    end
+    for _,sign in ipairs({-1,1}) do
+        start(hz)
+        s.travel,s.steering,s.v,s.load,s.cut=0,sign,0,1,33827
+        s.l,s.r,s.grid=.9*sign,-.9*sign,{-.12,.1,.1,0,0,0,0,0,0}
+        assert(run(.4)==0,'lifted before belt slip was sustained')
+        assert(run(.8)>0 and cmd.hoist<=.40,'spinning belts hid a blocked pivot')
+        for i=1,hz do s.heading=-sign*math.rad(20)*i*dt tick() end
+        assert(cmd.hoist==0,'kept lifting while turning')
+        s.heading=0
+        tick()
+        for i=1,hz do s.heading=sign*math.rad(20)*i*dt tick() end
+        assert(cmd.hoist>0,'counted rotation the wrong way as progress')
     end
     for _,v in ipairs({.50,-.36,-.121,-.119,0,.119,.121}) do
         for _,sign in ipairs({-1,1}) do
@@ -328,27 +338,9 @@ local function pivot(hz)
         start(hz)
         s.travel,s.steering,s.v,s.l,s.r,s.load,s.plugin=0,sign,0,0,0,1,true
         s.cut,s.mode,s.grid=33827,1,{.14,.1,-.091,0,0,0,0,0,0}
-        run(.17)
-        assert(not s.scrub)
-        assert(run(.5)>0 and s.scrub==10)
+        assert(run(.6)>0)
         s.lift_pin=10
         assert(run(.1)==0,'stale grid allowed unlimited lift')
-        s.steering=-sign
-        tick()
-        assert(not s.scrub)
-        run(.6)
-        assert(s.scrub==10)
-        for i=1,hz do s.heading=math.rad(12)*i*dt tick() end
-        assert(not s.scrub,'kept reducing grip at speed')
-        run(.7)
-        assert(s.scrub==10)
-        for i=1,hz do s.x=i*dt*.3 tick() end
-        assert(not s.scrub,'kept reducing grip during slide')
-        run(.7)
-        assert(s.scrub==10)
-        s.brake=1
-        tick()
-        assert(not s.scrub)
     end
     if not nativeAdvance then
         start(hz)
@@ -384,6 +376,23 @@ local function pivot(hz)
         tick()
     end
     assert(trace:find('side_mps=1.000',1,true) and trace:find('yaw_dps=10.00',1,true),trace)
+    for _,sign in ipairs({-1,1}) do
+        start(hz)
+        s.survey,s.grid={-.65,.535*sign},{.08,.08,.08,0,0,0,0,0,0}
+        s.v,s.l,s.r,s.load,s['ball.tilt']=1.6,1.6,1.6,.5,-10.26*sign
+        s.err,s.cross=-.65,3
+        assert(run(.5)<0,'surveyed grade froze with tilt near its stop')
+        s.survey,s.err,s.cross=nil,-.65,.535*sign
+        assert(run(.5)==0 and cmd.roll==0,'native pad jump was not held')
+    end
+    for _,case in ipairs({'seat','power'}) do
+        start(hz)
+        s.lift=1
+        run(.1)
+        s.lift,s[case]=0,false
+        tick()
+        assert(s.level==0 and not cmd.hoist)
+    end
     write('D9 pivot, entry limit, takeover and motion logging passed',hz,'Hz')
 end
 

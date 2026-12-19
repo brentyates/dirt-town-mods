@@ -12,6 +12,32 @@ Review every grading technique or defect for both the Prairie Cut PS14 and Prair
 - Compare previous and new ZIP contents and preserve vehicle IDs. Build one archive per vehicle on main. Run the manual controls, bail and auto-eject checks against the same PS14 ZIP. Use commits for rollback.
 - Verify on an expendable site in the game when available. Check raised and lowered targets, grade changes on actual slopes, changing load, manual takeover, cab controls and saving/reloading. Report simulator-only results as such.
 
+## D9 v22 compared with the stock dozer
+
+The game stores its own dozer in a packed file that we did not open. The reference values come from three published machines built from it. The Mezzgo D11 is a uniform 5.4 times the stock power (810 against 150 kW) and weighs 105.2 t, which puts the stock dozer at about 19.5 t. That agrees with the 36 kPa in the [v8 review](#d9-v8-drive-and-source-review). Its drawbar sits at the game's 2 MN limit, so the stock drawbar is at least 370 kN or 1.94 times its weight. This is an inference, not a reading of the stock file.
+
+**Drawbar.** The D9 had 540 kN, 1.09 times its weight. The drive limits each track to half of that. The v20 and v21 logs show both tracks held at the limit during stalled turns, and the v21 assist reached its ceiling without moving the tractor. V22 sets 965 kN, 1.94 times the weight. Engine power stays at 328 kW, so the extra pull is only available at low speed. The two-stage plugin assist from v19–v21 is removed, along with the [alternating boost](#flower-hill-v21-drive-and-alternating-pivot-assist) it caused.
+
+The [retail drive test](../tests/mac_tracks.py) turns both machines for two seconds in first range with 61/39 support. Resistance is a yaw moment divided by vehicle weight. Values are degrees turned to the left. V22 turns further than the stock scale in both directions in all 12 combinations of friction and resistance tested.
+
+| Ground friction | Resistance, m | Stock scale | D9 v21, no plugin | D9 v21, full assist | D9 v22 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0.60 | 0.50 | 5.7 | 48.5 | 54.2 | 57.7 |
+| 0.85 | 0.30 | 57.2 | 44.3 | 61.7 | 63.3 |
+| 0.85 | 0.50 | 26.8 | 2.6 | 55.1 | 54.9 |
+| 1.20 | 0.15 | 51.7 | 1.7 | 54.9 | 54.8 |
+| 1.20 | 0.50 | 15.1 | 1.3 | 43.0 | 45.3 |
+
+**AUTO past the tilt stop.** V16 froze the blade whenever the requested side slope was more than 20 cm beyond the tilt range, because the native PAD reading could jump by metres. [Nine-point grading](#nine-point-stick-grading) removed those jumps in v17 but the freeze remained. On the v21 drive the blade stayed put while the tractor drove on, ending 1.16 m above the ground and 1.87 m above grade. With surveyed or smoothed readings V22 holds tilt at the stop and keeps following height. The freeze still applies to the native reading.
+
+**Smaller corrections.** A pivot where the belts spin but the heading does not change now counts as stuck after half a second, and rotation the wrong way no longer counts as progress. The levelling axis is now set on every tick, including after leaving the seat or stopping the engine, as the reference scripts do. PB600 v10 gets the same levelling change.
+
+**Remaining differences from stock.** The blade lifts at 11°/s and tilts at 8.5°/s against about 29 and 23°/s. The longer arm brings edge speed to about 0.75 against 1.0 m/s in lift and 0.32 against 0.8 m/s in tilt. These are unchanged because of the rule on hydraulic rates. AUTO still limits each pass to 8–14 cm with the plugin, where stock goes straight for grade. The M800, T320 and PB600 pull 0.83, 1.13 and 0.89 times their weight. They were not changed. The wheeled G14 and PS14 have no track drawbar, and neither has the tilt freeze.
+
+**Checks.** All six archives passed `python3 verify.py --retail` with D9 v22 and PB600 v10. The optional Mac switch SDK checks were skipped. In the 11 D9 push runs, travel rose in nine, was level in one and fell from 4.00 to 3.93 m in one, which cut 1.070 m³ instead of 0.967. All ten runs that cut soil moved more than v21. The run that stalls on v21 still stalls, at 1.67 m of travel. The five-second ramp went from 4.92 to 4.99 m on firm ground and from 4.26 to 4.34 m with low grip.
+
+**Outstanding.** V22 and the rebuilt plugin have not been installed or driven in the game. Check a loaded turn in both directions and an AUTO pass on a side slope steeper than the blade can tilt.
+
 ## D9 v21 track assist for stalled turns
 
 The v20 Flower Hill drive recorded 47 manual samples, including 43 with full left steering and zero travel. In the last 3.5 s, track pull held at −324/+324 kN with the full 20% boost and scrub step 10. The D9 turned about 0.14° in the wrong direction. The lift pin stayed at −8.9°, the lowest edge sample was 16.3–23.7 cm below ground and cutting force ranged from 56.8 to 101.7 kN. That proves the old assist could saturate with almost no rotation. The log cannot isolate blade drag from track or hull resistance.

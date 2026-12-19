@@ -15,23 +15,12 @@ static uintptr_t current;
 static unsigned char received[0xe4];
 static bool fallback(Address,const char*,size_t,double*,uint8_t*) { return false; }
 static void seatInput(Address,const void* p) { std::memcpy(received,p,sizeof received); }
-static float testForce=0;
-static float testGrip[2];
-static DriveResult driveInput(Address,Address grip,Address,Address,unsigned flags,float,float,float,
-                              float range,float load,float speed,float force) {
-    assert(range==.33f && load==0 && speed==1 && flags==0);
-    testForce=force;
-    std::memcpy(testGrip,reinterpret_cast<const void*>(grip),sizeof testGrip);
-    return {0x1122334455667788ULL,1};
-}
 extern "C" uintptr_t ml_slide() { return 0; }
 extern "C" int ml_hook(uintptr_t target,const uint8_t*,void* handler,void** out) {
     if (target==0x100162f70 && handler==reinterpret_cast<void*>(lever))
         *out=reinterpret_cast<void*>(fallback);
     else if (target==0x10014bac8 && handler==reinterpret_cast<void*>(mix))
         *out=reinterpret_cast<void*>(seatInput);
-    else if (target==0x100243fe0 && handler==reinterpret_cast<void*>(driveTracks))
-        *out=reinterpret_cast<void*>(driveInput);
     else return -1;
     return 0;
 }
@@ -656,75 +645,17 @@ int main() {
         belts.put(0xdc,258000.f);
         belts.put(0x54,-195000.f);
         belts.put(0xcc,193000.f);
-        def.put(0xe8,540000.f);
-        def.put(0x7fc,2.25f);
-        def.put(0x800,.75f);
-        auto test=[&](float left,float brake=0,bool other=false) {
-            auto rc=driveTracks(belts.addr(),def.addr()+0x7fc,def.addr()+0x80,
-                                machine.addr()+0x143c+(other?4:0),0,left,-left,brake,.33f,0,1,1);
-            assert(rc.loads==0x1122334455667788ULL && rc.flag==1 && untouched());
-            assert(testGrip[0]==2.25f);
-            return testForce;
-        };
         ++seq;
         drive(0,-1);
-        assert(test(-1)==1 && request("pf_d9pv")==0);
+        assert(untouched());
         assert(request("pf_d9nl")==240 && request("pf_d9nr")==258);
         assert(request("pf_d9fl")==-195 && request("pf_d9fr")==193);
-        for (float sign:{-1.f,1.f}) {
-            drive(0,sign);
-            assert(test(sign,0,true)==1 && test(-sign)==1 && test(sign,.2f)==1);
-            assert(test(sign*.4f)==1 && test(sign)==1.2f && testGrip[1]==.75f);
-            request("pf_d9pv");
-            assert(request("pf_pb00")==-999 && request("pf_pb20")==-999);
-            assert(request("pf_pb10")==10);
-            drive(0,sign);
-            assert(test(sign,.2f)==1 && testGrip[1]==.75f);
-            assert(test(sign)==1.2f && std::abs(testGrip[1]-.52f)<.0001f);
-            request("pf_d9pv");
-            assert(request("pf_pb19")==19);
-            drive(0,sign);
-            assert(request("pf_d9br")==10);
-            assert(test(sign,.2f)==1 && testGrip[1]==.75f);
-            assert(test(sign,0,true)==1 && testGrip[1]==.75f);
-            machine.put(0x1440,.3f);
-            assert(test(sign)<1.2f && std::abs(testGrip[1]-.52f)<.0001f);
-            machine.put(0x1440,.2f);
-            assert(std::abs(test(sign)-(1+.2*.4/.45+.075))<.0001);
-            assert(std::abs(testGrip[1]-.4075f)<.0001f);
-            machine.put(0x1440,0.f);
-            assert(std::abs(test(sign)-1.35f)<.0001f && std::abs(testGrip[1]-.295f)<.0001f);
-            request("pf_d9pv");
-            assert(request("pf_pb19")==19);
-            drive(0,-sign);
-            assert(request("pf_d9br")==19);
-            assert(test(-sign)==1.2f && testGrip[1]==.75f);
-            request("pf_d9pv");
-            drive(0,sign);
-            assert(test(sign)==1.2f && testGrip[1]==.75f);
-            request("pf_d9pv");
-            drive(0,sign);
-            assert(std::abs(request("pf_d9pv")-20)<.01);
-            machine.put(0x1440,.375f);
-            assert(std::abs(test(sign)-1.1f)<.0001f);
-            machine.put(0x1440,.61f);
-            assert(test(sign)==1);
-            machine.put(0x1440,0.f);
-            drive(.1f,sign);
-            assert(test(sign)==1);
-            request("pf_d9pv");
-            drive(0,sign,1);
-            assert(test(sign)==1);
-            request("pf_d9pv");
-        }
-        ++seq;
-        drive(0,1);
-        assert(test(1)==1);
+        assert(request("pf_d9pv")==-999 && request("pf_pb19")==-999);
         machine.put(0xf30,Address{});
         machine.put(0xf38,Address{});
         drive(0);
         assert(request("pf_d9nl")==-999);
-        std::cout<<"D9 pivot force isolation, speed taper and track loads passed\n";
+        std::cout<<"D9 track load readings passed\n";
     }
 #ifdef PRAIRIE_LUA
     edgePose=&ids;

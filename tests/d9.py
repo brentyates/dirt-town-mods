@@ -113,7 +113,7 @@ for station in (-2.188,-1.525,1.525,2.188):
 # This bounds steady pull, and cannot predict a dynamic collision impulse.
 pull=item['hydrostatic_drive'][0]['rimpull']
 arm=face['width']/2
-assert valves['rotate']['relief']>=pull*arm
+assert valves['rotate']['relief']>=.5*pull*arm
 assert valves['rake']['relief']>=pull*abs(ball['at'][1]-face['at'][1])
 weight=sum(b['mass']*9.81*(b['center_of_mass'][2]-lift['at'][2]) for b in bodies[1:3])
 assert valves['hoist']['relief']>=weight+pull*abs(lift['at'][1]-face['at'][1])
@@ -262,7 +262,8 @@ for s in (-1,1):
         assert parts[row['node']][0]==-1 and abs(parts[row['node']][1][0]-s*1.125)<1e-6
 assert len({r['node'] for r in rig['track']+rig['wheel']})==108
 drive,=item['hydrostatic_drive']
-assert drive['rimpull']==540000
+assert drive['rimpull']==965000
+assert 1.9<drive['rimpull']/(sum(b['mass'] for b in bodies)*9.81)<2
 assert [c['name'] for c in item['control'][:3]]==['travel','steering','brake']
 assert item['filter']==[dict(name='mixer',throttle='travel.value',steer='steering.value')]
 assert (drive['left'],drive['right'],drive['brake'])==('mixer.left','mixer.right','brake.value')

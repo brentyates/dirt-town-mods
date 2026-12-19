@@ -68,7 +68,7 @@ class Tracks:
         left,right,applied=(g.number(arm.UC_ARM64_REG_S0+i) for i in (8,10,9))
         return (left,right),applied,g.number(arm.UC_ARM64_REG_S0)
 
-    def demand(self,share,request,measured,brake=0,dt=None,pivot=False,scrub=0):
+    def demand(self,share,request,measured,brake=0,dt=None):
         # Use the previous solve's feedback. x3 is the measured carrier
         # speed at each track. No accessory power draw or engine derate.
         g=self.g
@@ -80,28 +80,7 @@ class Tracks:
             g.call(0x243fe0,BELTS,GRIP,PARAMS,SPEED,0)
         else:
             (left,right),applied,_=self.controls(dt,share,request,brake)
-            if pivot:
-                # Enter the installed drive at the same call boundary as
-                # the loader, with the operator holding a full pivot.
-                g.run(0x14d1a4,0x14d1d4)
-                assert g.number(arm.UC_ARM64_REG_S6)==1 and applied==0
-                assert g.cpu.reg_read(arm.UC_ARM64_REG_X3)==SPEED
-                peak=max(map(abs,measured))
-                if min(abs(left),abs(right))>.45 and left*right<0 and peak<.6:
-                    extra=max(0,scrub-10)*min(1,max(0,(.30-peak)/.20))
-                    self.scalar(6,1+.2*min(1,(.60-peak)/.45)+extra*.15/9)
-                    if scrub:
-                        assert 1<=scrub<=19 and g.cpu.reg_read(arm.UC_ARM64_REG_X1)==GRIP
-                        # Temporary x1 pair, as in the Mac callback. Poison it
-                        # after the call to catch later reads of the pointer.
-                        g.put(GRIP+16,'ff',2.25,.75-.023*min(10,scrub)-.025*extra)
-                        g.cpu.reg_write(arm.UC_ARM64_REG_X1,GRIP+16)
-                g.run(0x14d1d4,0x14d1d8,2000)
-                if scrub:
-                    g.put(GRIP+16,'ff',float('nan'),float('nan'))
-                    assert g.read(GRIP,'ff')==(2.25,.75)
-            else:
-                g.run(0x14d1a4,0x14d1d8,2000)
+            g.run(0x14d1a4,0x14d1d8,2000)
         self.load,=unpack('<f',pack('<I',g.cpu.reg_read(arm.UC_ARM64_REG_W0)))
 
     def feedback(self,dt):
@@ -248,11 +227,11 @@ def check_pivot_feedback(g,item):
             tracks=Tracks(g,item)
             _,_,left,right=g.drive(share,dict(travel=0,steering=-1))
             for _ in range(hz//2):
-                tracks.demand(share,(left,right),(0,0),dt=dt,pivot=True)
+                tracks.demand(share,(left,right),(0,0),dt=dt)
             for ratio,speeds in ((.9799,(0,0)),(.9801,(0,0)),(1,(0,0)),(1,(.03,-.012))):
                 for row,sign,normal,v in zip(tracks.rows,(-1,1),(267400,171700),speeds):
                     target,_,limit=g.read(row+0x44,'fff')
-                    assert sign*target>1 and abs(limit-324000)<1
+                    assert sign*target>1 and abs(limit-tracks.drive['rimpull']/2)<1
                     g.put(row+0x5c,'fff',sign*ratio*limit*dt,normal*v,normal)
                 tracks.feedback(dt)
                 if ratio<.98:
@@ -262,34 +241,56 @@ def check_pivot_feedback(g,item):
     print('D9 loaded belt speed at the 98% force threshold passed in all ranges at 30/60/120 Hz')
 
 
-def check_pinned_feedback(g,item):
-    """Reproduce the v21 Flower Hill feedback cycle at stationary contact."""
+def stock_scale(item):
+    return dict(item,
+        body=[dict(item['body'][0],mass=19484)],
+        engine=[dict(item['engine'][0],power=150000)],
+        track_pair=[dict(item['track_pair'][0],x=.967,spacing=.445,radius=.4,width=.84,
+                         longitudinal_friction=2.25,lateral_friction=1.0)],
+        hydrostatic_drive=[dict(item['hydrostatic_drive'][0],rimpull=370000,top_speed=2.6,
+                                pivot_speed=.44,turn_speed=.28,stroke_s=.52,brake_rise_s=.1)])
+
+
+def resisted_pivot(g,item,sign,drag,mu):
+    zero=(0,0,0)
     dt=1/60
-    for share in g.ranges:
-        tracks=Tracks(g,item)
-        request=g.drive(share,dict(travel=0,steering=-1))[-2:]
-        for _ in range(60):
-            tracks.demand(share,request,(0,0),dt=dt,pivot=True,scrub=19)
+    g.seat(item)
+    share=g.ranges[0]
+    mass=sum(b['mass'] for b in item['body'])
+    shoe,=item['track_pair']
+    n,x=shoe['stations'],shoe['x']
+    tracks=Tracks(g,item)
+    request=g.drive(share,dict(travel=0,steering=sign))[-2:]
+    body=RigidBody(g,mass,(3*mass,)*3,dt,gravity=zero)
+    unit=mass*9.81/(2*(n+4))
+    v=w=zero
+    angle=0
+    for _ in range(120):
+        limit=drag*mass*9.81
+        torque=max(-limit,min(limit,w[1]*3*mass/dt))
+        free,omega=body.forces((0,0,0,1),v,w,zero,(0,-torque,0))
+        speeds=(free[2]-x*omega[1],free[2]+x*omega[1])
+        tracks.demand(share,request,speeds,dt=dt)
+        points=[(side,(x*(1-2*side),0,(i-(n-1)/2)*shoe['spacing']),speeds[side],
+                 unit*(3 if i in (0,n-1) else 1)*(1.22 if side==(sign>0) else .78))
+                for side in (0,1) for i in range(n)]
+        tracks.stations(dt,zero,(0,0,1),points,(mu,mu))
+        v,w=tracks.apply(dt,(1,0,0),range(2*n))
+        angle+=degrees(w[1])*dt
+    return -sign*angle
 
-        def sample(measured):
-            tracks.demand(share,request,measured,dt=dt,pivot=True,scrub=19)
-            # Imposed support and available pull. Only the lighter track
-            # can slip at full assist. No moving soil or blade simulation.
-            for row,sign,normal,cap in zip(tracks.rows,(-1,1),(302100,152400),(400000,350700)):
-                limit,=g.read(row+0x48,'f')
-                g.put(row+0x5c,'fff',sign*min(cap,limit)*dt,0.,normal)
-            tracks.feedback(dt)
-            assert abs(tracks.belts[0])<.001
-            return limit/1000,tracks.belts[1]
 
-        # Keep the v21 baseline separate from a stationary carrier input.
-        history=[sample(tracks.belts) for _ in range(10)]
-        for high,low in zip(history[2::2],history[3::2]):
-            assert abs(high[0]-364.5)<.1 and .46<high[1]<.48
-            assert abs(low[0]-285.9)<.2 and abs(low[1])<.001
-        for _ in range(6):
-            assert abs(sample((0,0))[0]-364.5)<.1
-    print('D9 v21 pinned feedback cycle reproduced in all ranges at 60 Hz')
+def check_against_stock(g,item):
+    stock=stock_scale(item)
+    for mu in (.6,.85,1.2):
+        for drag in (0,.15,.3,.5):
+            for sign in (-1,1):
+                base=resisted_pivot(g,stock,sign,drag,mu)
+                ours=resisted_pivot(g,item,sign,drag,mu)
+                assert ours>=base,(mu,drag,sign,base,ours)
+            print('D9 pivot in 2 s, friction, drag (weight m), stock scale / D9 degrees',
+                  mu,drag,round(base,1),round(ours,1))
+    g.seat(item)
 
 
 def pivot_sweep(g,item,d9=False):
@@ -301,7 +302,7 @@ def pivot_sweep(g,item,d9=False):
     n,x=shoe['stations'],shoe['x']
     low,_,high=g.ranges
 
-    def turn(sign,share,end_weight,lateral=None,assist=False,loaded=0,ease=False,second=False):
+    def turn(sign,share,end_weight,lateral=None):
         config=item if lateral is None else dict(item,track_pair=[dict(shoe,lateral_friction=lateral)])
         tracks=Tracks(g,config)
         _,_,left,right=g.drive(share,dict(travel=0,steering=sign))
@@ -316,37 +317,12 @@ def pivot_sweep(g,item,d9=False):
               for side in (0,1) for i in range(n)]
         v=w=zero
         angle=0
-        level=window=pinned=0
-        slow=stalled=False
-        for tick in range(120 if loaded else 60):
-            # Stress case with 61/39 support and imposed yaw resistance.
-            # No blade, slope, moving grains or free lateral drift.
-            torque=max(-loaded,min(loaded,w[1]*3*mass/dt))
-            free,omega=body.forces((0,0,0,1),v,w,zero,(0,-torque,0))
+        for _ in range(60):
+            free,omega=body.forces((0,0,0,1),v,w,zero,zero)
             speeds=(free[2]-x*omega[1],free[2]+x*omega[1])
-            tracks.demand(share,(left,right),speeds,dt=dt,pivot=assist and tick>0,
-                          scrub=round(10*level))
-            # Supply the same ramp as the script for a held, loaded turn.
-            # The packaged script and release gates run separately in d9.lua.
-            if ease:
-                window+=degrees(w[1])*dt
-                if (tick+1)%6==0:
-                    slow,stalled=abs(window)<.6,abs(window)<.25
-                    window=0
-                pinned=pinned+dt if second and (stalled or (level>1 and slow)) else 0
-                if tick>=12:
-                    target=1.9 if pinned>=.7 else int(slow)
-                    level=max(level-dt*(4 if level>1 else 1.5),min(target,level+dt*3))
-            if assist:
-                assert g.read(PARAMS+0x68,'ff')==(540000,328000)
-                limit=364501 if second else 324001
-                assert all(g.read(row+0x48,'f')[0]<=limit for row in tracks.rows)
+            tracks.demand(share,(left,right),speeds,dt=dt)
             points=[(side,p,speeds[side],load) for side,p,load in rows]
-            if loaded:
-                points=[(side,p,speed,load*(1.22 if side==(sign>0) else .78))
-                        for side,p,speed,load in points]
-            mu=1.2 if loaded else .85
-            tracks.stations(dt,zero,(0,0,1),points,(mu,mu))
+            tracks.stations(dt,zero,(0,0,1),points,(.85,.85))
             v,w=tracks.apply(dt,(1,0,0),range(2*n))
             angle+=degrees(w[1])*dt
         return -sign*angle
@@ -363,22 +339,7 @@ def pivot_sweep(g,item,d9=False):
         assert reduced+.01>=ends
     if d9:
         check_pivot_feedback(g,item)
-        check_pinned_feedback(g,item)
-        for sign in (-1,1):
-            before=turn(sign,low,10,assist=True,loaded=130000)
-            after=turn(sign,low,10,assist=True,loaded=130000,ease=True)
-            print('D9 resisted pivot over two seconds (degrees)',sign,round(before,2),round(after,2))
-            assert after>before+2 and before>=0
-            for drag in (330000,480000):
-                v20=turn(sign,low,10,assist=True,loaded=drag,ease=True)
-                v21=turn(sign,low,10,assist=True,loaded=drag,ease=True,second=True)
-                print('D9 fixed resistance (N m), direction, v20/v21 degrees',drag,sign,round(v20,2),round(v21,2))
-                assert v21>v20+.5
-        assisted=turn(-1,low,10,assist=True)
-        opposite=turn(1,low,10,assist=True)
-        assert assisted>ends and abs(opposite-assisted)<.05
-        print('D9 first second with end loading, unassisted and assisted (degrees)',
-              round(ends,2),round(assisted,2))
+        check_against_stock(g,item)
     return tuple(round(a,2) for a in (even,ends,mirror,fast,reduced))
 
 

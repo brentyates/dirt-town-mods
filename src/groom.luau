@@ -187,6 +187,7 @@ function step(dt)
     if not usable(dt) or dt<=0 or dt>.12 or not machine.running() or not machine.occupied() then
         grooming,backing=false,false
         resetBlade()
+        level:set(lift:command())
         return
     end
     local pair=machine.lever("wings")

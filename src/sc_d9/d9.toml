@@ -208,7 +208,7 @@ right = "mixer.right"
 brake = "brake.value"
 range = { share = "speed.value" }
 top_speed = 3.222222
-rimpull = 540000
+rimpull = 965000
 stroke_s = 0.40
 brake_rise_s = 0.14
 pivot_speed = 0.86

@@ -49,7 +49,7 @@ for _,hz in ipairs({30,60,120}) do
     for i=1,math.ceil((t or dt)/dt)do
       asks={}
       step(dt)
-      if s.seat and s.engine then assert(asks.level) end
+      assert(asks.level)
       s.press=false
       s.pin=s.pin+(asks.hoist or 0)*14*dt
       s.roll=s.roll+(asks.roll or 0)*8*dt
@@ -133,8 +133,8 @@ for _,hz in ipairs({30,60,120}) do
   s.travel=0;s.v=0;run();assert(asks.lift_rear==0)
   s.travel=1;run();assert(asks.lift_rear=='float')
   s.rear=1;run();s.rear=0;run();assert(not asks.lift_rear)
-  s.press=true;run();s.seat=false;run();assert(not next(asks))
+  s.press=true;run();s.seat=false;run();asks.level=nil;assert(not next(asks))
   s.seat=true;run();assert(not asks.lift_rear)
-  s.engine=false;run();assert(not next(asks))
+  s.engine=false;run();asks.level=nil;assert(not next(asks))
   print('PB600 lift, grade, crossfall, bog relief, wings, rear float and reversal passed',hz,'Hz')
 end
