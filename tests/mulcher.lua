@@ -93,6 +93,19 @@ for _,hz in ipairs({30,60,120}) do
     s.travel=1;run(1);assert(centre()>.59)
     s.lift=-1;run(dt);assert(ask==-1 and s.mulch==0 and drive==0)
     s.lift=0;run(1);assert(drive==0 and ask==0)
+    reset(hz)
+    s.mulch=1
+    run(3)
+    local start=s.angle
+    s.v,s.left,s.right=.005,.11,.12
+    for i=1,hz do
+        s.rows=(i-1)%(hz/10)>=hz/15 and {} or {{body="drum",against="wood",force=18000}}
+        run(dt)
+    end
+    assert(s.angle>start+2 and s.angle<=start+3.2,'interrupted timber hits jammed the carrier')
+    s.rows,s.v={},1
+    run(3)
+    assert(math.abs(s.angle-start)<.6)
     for _,kind in ipairs({"tree","wood"}) do
         reset(hz)
         s.mulch=1

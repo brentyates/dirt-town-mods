@@ -64,11 +64,11 @@ end
 -- location is not a terrain probe. Keep a short trail when backing up a
 -- pass so a retraced line has measured soil in front of the tool.
 local trail, slot, time = {}, 0, 0
-local previousX, previousZ, base, gradient, traction, lastSpeed
+local previousX, previousZ, base, gradient, traction, filteredSpeed
 local surface,trend
 local function resetRoad()
     if slot~=0 then trail,slot={},0 end
-    previousX,previousZ,base,gradient,traction,lastSpeed=nil,nil,nil,nil,0,nil
+    previousX,previousZ,base,gradient,traction,filteredSpeed=nil,nil,nil,nil,0,nil
     surface,trend=nil,nil
     time=0
 end
@@ -76,7 +76,7 @@ resetRoad()
 
 -- Preserve the reverse survey through the stop before a forward pass.
 local function brakeRoad(dt)
-    base,gradient,surface,trend,traction,lastSpeed=nil,nil,nil,nil,0,nil
+    base,gradient,surface,trend,traction,filteredSpeed=nil,nil,nil,nil,0,nil
     time=time+dt
 end
 
@@ -244,20 +244,34 @@ local function preview(tool,scout,x,y,z,heading,v)
     return forecast,distance,false
 end
 
+-- Contact rows may expose a magnitude or a vector. A sideways rub
+-- on a wing should not count as vertical support or cutting resistance.
+local function groundLoad(force,u,f)
+    local kind=type(force)
+    if kind=="table" or kind=="userdata" or kind=="vector" then
+        local x,y,z=force.x,force.y,force.z
+        if type(x)~="number" or type(y)~="number" or type(z)~="number" then return 0 end
+        local support=x*u.x+y*u.y+z*u.z
+        local drag=x*f.x+y*f.y+z*f.z
+        force=math.sqrt(support*support+drag*drag)
+    end
+    return type(force)=="number" and force>0 and force<1e8 and force or 0
+end
+
 -- Only a loaded ground contact near the physical lip identifies a side.
 -- Project onto local +X (left). Ignore impacts on the floor, frame or wood.
 local function edgeHits(tool,name,x,y,z,u,f,half)
     local ax,ay,az=u.y*f.z-u.z*f.y,u.z*f.x-u.x*f.z,u.x*f.y-u.y*f.x
     local left,right=0,0
     for _,hit in ipairs(tool:contacts()) do
-        if hit.body==name and hit.against=="ground" and not hit.machine and hit.at
-            and type(hit.force)=="number" and hit.force>0 and hit.force<1e8 then
+        if hit.body==name and hit.against=="ground" and not hit.machine and hit.at then
             local dx,dy,dz=hit.at.x-x,hit.at.y-y,hit.at.z-z
             local across=dx*ax+dy*ay+dz*az
             if math.abs(across)<=half+.08 and math.abs(dx*f.x+dy*f.y+dz*f.z)<.23
                 and math.abs(dx*u.x+dy*u.y+dz*u.z)<.20 then
-                if across>half*.45 then left=math.max(left,hit.force)
-                elseif across< -half*.45 then right=math.max(right,hit.force) end
+                local load=groundLoad(hit.force,u,f)
+                if across>half*.45 then left=math.max(left,load)
+                elseif across< -half*.45 then right=math.max(right,load) end
             end
         end
     end
@@ -282,10 +296,12 @@ local function road(hold,dt,name,scoutName,half,up,forward,err,v,pedal,force)
         ahead,distance,inferred=grid.front,1,false
     end
     local read,drive=pcall(machine.drive_load)
-    local fading=lastSpeed and (lastSpeed-v)>.30*dt
-    lastSpeed=v
-    if pedal>=.70 and v>=0 and v<1.65 and force>=15000 and read and usable(drive)
-        and drive>=.86 and drive<=1.01 and (fading or v<.45) then
+    -- Keep a short speed history only during a loaded push. Repeated
+    -- readings between wheel updates should not erase a falling trend.
+    local loaded=pedal>=.70 and v>=0 and v<1.65 and force>=15000 and read
+        and usable(drive) and drive>=.86 and drive<=1.01
+    filteredSpeed=loaded and (v+((filteredSpeed or v)-v)*.07/(.07+dt)) or nil
+    if loaded and (filteredSpeed-v>.022 or v<.45) then
         traction=math.min(.25,traction+dt)
     else
         traction=math.max(0,traction-2*dt)

@@ -301,6 +301,15 @@ local function push(dt,err,a,s)
             s.recoverLift=min(.45,(-grid.clearance-.035)*7,reentry)
         end
     end
+    -- Catch a collapsing push while the blade still has forward travel.
+    -- A slow start alone is not enough. Require a measured loss of
+    -- speed, a loaded drive and a buried edge at the same time.
+    if losing and heavy and buried and v>.12 and peak>.65 and abs(s.steer)<.2 then
+        local drop=peak-v
+        if drop>.16 then
+            s.recoverLift=max(s.recoverLift or 0,min(.45,(drop-.16)*1.5,(-grid.clearance-.02)*6))
+        end
+    end
     shallowPass(grid,err,s)
     protected=s.guard or anchor~=nil or s.passFloor~=nil
     return max((anchor or 0)+relief,s.preview)

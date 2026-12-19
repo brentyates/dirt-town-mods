@@ -449,6 +449,16 @@ for _,hz in ipairs({30,60,120})do
         end
         write('D9 moving grade, worst absolute error (m)',moving,hz,'Hz')
         assert(moving<.04)
+        for _,load in ipairs({.4,.98}) do
+            start(hz)
+            s.grid={-.12,-.12,-.12,0,0,0,0,0,0}
+            s.v,s.l,s.r,s.load,s.cut=1,1,1,load,1600
+            run(.2)
+            s.v=.60
+            tick()
+            if load>.9 then assert(cmd.hoist>.15,'late relief during a collapsing push')
+            else assert(cmd.hoist<=.01,'unloaded slowdown raised the blade') end
+        end
         start(hz)
         s.v,s.l,s.r,s.load=.56,1.2,1.16,.97
         s.grid={.02,.13,.18,0,0,0,0,0,0}

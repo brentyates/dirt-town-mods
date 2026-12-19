@@ -333,7 +333,10 @@ local function protect(dt,angle,pitch,v,pedal,height,floor,reach)
         pass.step=.5
         trace=0
     end
-    pass.moving=forward and v>.055 and pass.moving+dt or 0
+    -- A partial pedal can regain traction below the normal crawl speed.
+    -- Require both belts to move with the tractor before easing back in.
+    local crawling=v>.025 and not pinned and belt>0 and v>=.7*math.max(left,right)
+    pass.moving=forward and not tipping and (v>.055 or crawling) and pass.moving+dt or 0
     if pass.moving>.18 and pass.guard then
         pass.guard=pass.guard-1.4*dt
         if pass.guard<angle-2 then pass.guard=nil end

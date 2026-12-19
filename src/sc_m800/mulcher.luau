@@ -140,7 +140,11 @@ function step(dt)
         slipping=slower>.06 and v<.5*slower
         request=math.max(0,request)
     end
-    stopped=blockedTravel and stopped+dt or 0
+    -- Individual teeth briefly clear a trunk. Decay the evidence between
+    -- hits, but never start a lift without fresh contact on this tick.
+    if blockedTravel then stopped=math.min(.45,stopped+dt)
+    elseif straight and v<.07 then stopped=math.max(0,stopped-dt)
+    else stopped=0 end
     local near=timber or (gap or nominal)<clearance+.12
     bog=straight and near and valid(drive) and drive>.84 and bog+dt or 0
     retry=math.max(0,retry-dt)
@@ -148,7 +152,7 @@ function step(dt)
         -- Actual shaft failure remains independent of carrier relief.
         floorAngle=math.min(24,math.max(floorAngle or angle,angle+6))
         recovery=.45
-    elseif bog>.35 or stopped>=(slipping and .18 or .40) then
+    elseif bog>.35 or (blockedTravel and stopped>=(slipping and .18 or .40)) then
         -- Anchor the limit to the initial bite. Repeated timber samples
         -- must not ratchet a rotating head up to the transport stop.
         entry=entry or angle

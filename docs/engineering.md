@@ -12,6 +12,20 @@ Review every grading technique or defect for both the Prairie Cut PS14 and Prair
 - Compare previous and new ZIP contents and preserve vehicle IDs. Build one archive per vehicle on main. Run the manual controls, bail and auto-eject checks against the same PS14 ZIP. Use commits for rollback.
 - Verify on an expendable site in the game when available. Check raised and lowered targets, grade changes on actual slopes, changing load, manual takeover, cab controls and saving/reloading. Report simulator-only results as such.
 
+## Recovery under load
+
+These are offline comparisons with the previous six packages at `3fd81e7`. All six new cases failed against the earlier controllers. Power, grip, geometry, valve rates, bindings and IDs stay unchanged. No save or grade stick is needed.
+
+| Vehicle | What changed | Measured effect |
+| --- | --- | --- |
+| D9 v14 | On a straight push, ease the bite as speed falls under heavy drive load with a buried edge. The extra request is limited by burial and capped at 45% lift. It needs the terrain profile. | On the hard rise the D9 travelled 4.03 m and cut 982 L, up from 3.33 m and 769 L. Slow ticks fell from 55 to 0. On low grip they fell from 31 to 3 with cut increasing from 734 to 777 L. The firm pass stayed at 4.74 m and 2,269 L. |
+| PS14 v31 and G14 v15 | Check vertical and fore-aft components of contact vectors at both outer corners. Retain scalar support. Track speed loss over a short interval under load so repeated readings between drops do not reset relief. | Both machines halted descent on the first loaded sample and lifted on sustained contact. A sideways rub and wood contact left lowering available. In the stepped slowdown at 60 Hz, lift requests rose from zero to 22% on PS14 and 86% on G14. A 0.01 m/s oscillation alone caused no lift. |
+| PB600 v7 | Hold the edge between closely spaced impacts. Only a fresh bog adds to the limited recovery height. | During one second of intermittent cutting the blade rose 39–45 mm. Previously it descended 112 mm. |
+| M800 v9 | Let evidence of a blockage fade between tooth strikes. Require renewed contact to initiate timber relief. | The head rose about 3° instead of staying pinned, then returned within 0.6° of the start after clearing. This checks head motion only. |
+| T320 v10 | Allow gentle re-entry below 0.055 m/s when both belts move, speed agrees with the belts and the tractor has stopped tipping. | At 0.04 m/s with spinning tracks the guard held. After grip returned, depth reached 347 mm of a 350 mm target in five seconds, up from 73 mm. |
+
+The D9 measurements use the [coupled push](#d9-push-test-and-fleet-control-changes) at 60 Hz. The two five-second stress cases must each spend fewer than ten ticks below 0.15 m/s after the first second and meet minimum travel and cut volumes. On the hard rise a track station penetrated the test bed by up to 84 mm during the final 20 ticks. Before that interval the crawler had already covered 3.72 m and cut 919 L. Treat the final stretch cautiously because the fixture approximates track support. The soft bed still reaches the chassis guard, now at 4.57 s versus 4.67 s before. Its shorter run limits comparisons. Do not infer improved flotation. The remaining rows use packaged scripts with prescribed inputs at 30, 60 and 120 Hz. PB600 and M800 lose contact for 33 ms out of every 100 ms. The road tests supply both vector and scalar force formats. The live contact format, terrain samples, recovery on a bank, timber fracture and final trench profile need in-game checks.
+
 ## Terrain smoothing
 
 D9 v12, G14 v13, PS14 v29 and PB600 v5 add [Smooth terrain](grade-sticks.md) through the Apple Silicon fleet plugin. The terrain adapter feeds the existing grade controller, tilt limits, pump and load relief. The PS14 already has a cutting-lip measurement here, so skip its native bowl-to-knife correction. Power, rates, capacities, vehicle IDs, grade sticks and saves are unchanged. T320 and M800 keep their existing packages.
@@ -89,7 +103,7 @@ Run `python3 verify.py --retail` on the supported Mac. Open `build/d9-push.html`
 
 **Regression coverage.** The D9, M800, PB600 and T320 have 360 steady drive checks across three ranges and three tick rates. Additional tests exercise history wraparound, gear changes, reversals, brake application and release, spring loading and unloading, a 1:3 split of contact load, lateral slip and driving on one or neither belt. The D9 reaches full straight demand in 24 ticks at 60 Hz. A stationary 1 mm deflection gives about 20.3 kN per D9 station before bearing limits. A 1 mm compression in a single tick gives about 49.9 kN.
 
-**Offline results.** Slow ticks count speeds below 0.15 m/s after the first second. Settlement is the maximum permanent compression of a cell. Sink is the deepest shoe bottom below the current surface. The two maxima can occur at different locations and times. The side view is a schematic. Small changes in particle contacts can change the last ticks.
+**D9 v13 baseline before the [recovery update](#recovery-under-load).** Slow ticks count speeds below 0.15 m/s after the first second. Settlement is the maximum permanent compression of a cell. Sink is the deepest shoe bottom below the current surface. The two maxima can occur at different locations and times. The side view is a schematic. Small changes in particle contacts can change the last ticks.
 
 | D9 v13 | Duration | Travel | Cut | Slow ticks | Settlement | Peak sink |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

@@ -370,6 +370,15 @@ for _,hz in ipairs({30,60,120}) do
     key.travel=0
     run(.75)
     assert(depth()<=eased+.01)
+    -- Recovered at part pedal. Hold through belt spin, then settle
+    -- back into the pass even below the old 55 mm/s speed threshold.
+    key.travel,speed,left,right=.4,.04,.12,.12
+    run(.45)
+    assert(depth()<=eased+.01)
+    left,right=.045,.043
+    run(5)
+    assert(math.abs(depth()-.35)<.015,'rescue stayed latched at part pedal')
+    left,right=.105,.113
     key.travel,speed=1,.11
     run(2)
     assert(math.abs(depth()-.35)<.01)

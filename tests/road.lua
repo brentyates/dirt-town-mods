@@ -30,7 +30,7 @@ local function body(part)
         contacts=function()
             if s.failHits then error('no contact data') end
             if not s.hit then return {} end
-            return {{body=name,against=s.material,at=vec(s.hit*half*.87,10,s.z+s.offset),force=23000}}
+            return {{body=name,against=s.material,at=vec(s.hit*half*.87,10,s.z+s.offset),force=s.rowForce or 23000}}
         end
     }
 end
@@ -92,6 +92,32 @@ end
 if not nativeAdvance then
     for _,hz in ipairs({30,60,120}) do
         dt=1/hz
+        -- One embedded outer corner can be the only loaded part of
+        -- the tool. Ignore sideways rubbing and non-soil impacts.
+        for _,side in ipairs({-1,1}) do
+            start()
+            s.hit,s.err,s.speed,s.drive=side,-.127,.04,.98
+            s.rowForce=vec(24000,0,0)
+            assert(run(.6)<0,'lateral scrape lifted the tool')
+            s.rowForce=vec(0,4000,-4000)
+            s.material='wood'
+            assert(run(.6)<0,'wood triggered soil relief')
+            s.material='ground'
+            assert(run(dt)>=0,'drove into a loaded corner')
+            assert(run(.6)>0,'failed to lift on vector contact')
+        end
+        -- Quantised wheel motion alternates flat and falling readings.
+        start()
+        s.drive,s.force=.97,24000
+        for i=1,hz do
+            s.speed=1.2+(i%2)*.01
+            assert(run(dt)<=.01,'speed jitter triggered relief')
+        end
+        for i=1,math.floor(.24*hz) do
+            if i%2==1 then s.speed=s.speed-2*dt end
+            run(dt)
+        end
+        assert((scraper and -cmd.height or cmd.raise)>.01,'missed stepped deceleration')
         for _,force in ipairs({6000,43320}) do
             for _,grid in ipairs({false,true}) do
                 start()

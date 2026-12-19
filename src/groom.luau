@@ -37,12 +37,7 @@ local function wingLoad(name,up,forward)
     local peak=0
     for _,hit in ipairs(machine.body(name):contacts()) do
         if hit.body==name and hit.against=="ground" and not hit.machine then
-            local f=hit.force
-            if type(f)~="number" then
-                local support=f.x*up.x+f.y*up.y+f.z*up.z
-                local drag=f.x*forward.x+f.y*forward.y+f.z*forward.z
-                f=math.sqrt(support*support+drag*drag)
-            end
+            local f=groundLoad(hit.force,up,forward)
             if f>peak and f<1000000 then peak=f end
         end
     end
@@ -87,10 +82,14 @@ local function blade(dt,travel)
         if v<.43 then
             local ok,single,slipping=pcall(sections,v)
             bog=(heavy and not (ok and single)) or (ok and slipping)
-            if bog then request=math.max(0,request) end
         end
-        slow=bog and slow+dt or 0
-        if slow>=.18 then
+        -- A chattering cutting edge can unload for a frame. Count only
+        -- net loaded time and require fresh evidence before lifting.
+        if bog then slow=math.min(.3,slow+dt)
+        elseif v<.15 and abs(machine.lever("steering"))<.2 then slow=math.max(0,slow-dt)
+        else slow=0 end
+        if slow>0 then request=math.max(0,request) end
+        if bog and slow>=.18 then
             -- Keep the original cap through intermittent contact.
             ceiling=ceiling or height+.20
             floorHeight=math.min(ceiling,(floorHeight or height)+.21*dt)

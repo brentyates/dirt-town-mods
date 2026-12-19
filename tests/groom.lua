@@ -57,7 +57,18 @@ for _,hz in ipairs({30,60,120}) do
       assert(s.pin>=-16.2501 and s.pin<=24.2501 and math.abs(s.roll)<=7.5001)
     end
   end
-  s.roll,s.force,s.v=0,32000,.04
+  -- A noisy cut can drop out for 33 ms every tenth of a second.
+  s.roll,s.v,s.belt=0,.04,.16
+  local before=edge()
+  for i=1,hz do
+    s.force=(i-1)%(hz/10)>=hz/15 and 0 or 35000
+    run()
+    assert(edge()>=before-1e-5,'blade descended between impacts')
+  end
+  assert(edge()>before+.035,'intermittent bog never released blade')
+  s.travel,s.force,s.belt,s.pin=0,0,nil,0
+  run()
+  s.travel,s.roll,s.force,s.v=1,0,32000,.04
   run()
   assert(asks.hoist==0)
   run(.25)

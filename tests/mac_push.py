@@ -472,6 +472,12 @@ def run_push(g,item,source,exe,directory,env):
     assert abs(fixed[-1]['v'])<.05 and loose[-1]['pos'][2]>fixed[-1]['pos'][2]+.6
     assert max(f['force'] for f in hard)>500000 and hard[-1]['volume']>.25
     assert sum(f['v']<.15 for f in hard[60:])<35 and min(f['edge'][1] for f in hard[60:])>-.05
+    # Limit near-stalls over the full five seconds. Require excavation
+    # and forward travel so simply lifting clear cannot pass.
+    for bed,cut,distance in [('Hard',.88,3.8),('Loose',.72,3.6)]:
+        run=results[bed]['frames']
+        slow=sum(f['v']<.15 for f in run[60:])
+        assert slow<10 and run[-1]['volume']>cut and run[-1]['pos'][2]+3.2>distance,(bed,slow,run[-1]['volume'],run[-1]['pos'])
     packed=results['Normal']['frames']
     rigid=results['Rigid']['frames']
     assert rigid[:50]==packed[:50] and packed[-1]['rut']>0
