@@ -88,12 +88,13 @@ class Tracks:
                 assert g.cpu.reg_read(arm.UC_ARM64_REG_X3)==SPEED
                 peak=max(map(abs,measured))
                 if min(abs(left),abs(right))>.45 and left*right<0 and peak<.6:
-                    self.scalar(6,1+.2*min(1,(.60-peak)/.45))
+                    extra=max(0,scrub-10)*min(1,max(0,(.30-peak)/.20))
+                    self.scalar(6,1+.2*min(1,(.60-peak)/.45)+extra*.15/9)
                     if scrub:
-                        assert 1<=scrub<=10 and g.cpu.reg_read(arm.UC_ARM64_REG_X1)==GRIP
+                        assert 1<=scrub<=19 and g.cpu.reg_read(arm.UC_ARM64_REG_X1)==GRIP
                         # Temporary x1 pair, as in the Mac callback. Poison it
                         # after the call to catch later reads of the pointer.
-                        g.put(GRIP+16,'ff',2.25,.75-.023*scrub)
+                        g.put(GRIP+16,'ff',2.25,.75-.023*min(10,scrub)-.025*extra)
                         g.cpu.reg_write(arm.UC_ARM64_REG_X1,GRIP+16)
                 g.run(0x14d1d4,0x14d1d8,2000)
                 if scrub:
@@ -270,7 +271,7 @@ def pivot_sweep(g,item,d9=False):
     n,x=shoe['stations'],shoe['x']
     low,_,high=g.ranges
 
-    def turn(sign,share,end_weight,lateral=None,assist=False,loaded=False,ease=False):
+    def turn(sign,share,end_weight,lateral=None,assist=False,loaded=0,ease=False,second=False):
         config=item if lateral is None else dict(item,track_pair=[dict(shoe,lateral_friction=lateral)])
         tracks=Tracks(g,config)
         _,_,left,right=g.drive(share,dict(travel=0,steering=sign))
@@ -285,12 +286,12 @@ def pivot_sweep(g,item,d9=False):
               for side in (0,1) for i in range(n)]
         v=w=zero
         angle=0
-        level=window=0
-        slow=False
+        level=window=pinned=0
+        slow=stalled=False
         for tick in range(120 if loaded else 60):
-            # Stress case with 61/39 support and imposed resistance up to
-            # 130 kN m. No blade, slope, moving grains or free lateral drift.
-            torque=max(-130000,min(130000,w[1]*3*mass/dt)) if loaded else 0
+            # Stress case with 61/39 support and imposed yaw resistance.
+            # No blade, slope, moving grains or free lateral drift.
+            torque=max(-loaded,min(loaded,w[1]*3*mass/dt))
             free,omega=body.forces((0,0,0,1),v,w,zero,(0,-torque,0))
             speeds=(free[2]-x*omega[1],free[2]+x*omega[1])
             tracks.demand(share,(left,right),speeds,dt=dt,pivot=assist and tick>0,
@@ -300,13 +301,16 @@ def pivot_sweep(g,item,d9=False):
             if ease:
                 window+=degrees(w[1])*dt
                 if (tick+1)%6==0:
-                    slow=abs(window)<.6
+                    slow,stalled=abs(window)<.6,abs(window)<.25
                     window=0
+                pinned=pinned+dt if second and (stalled or (level>1 and slow)) else 0
                 if tick>=12:
-                    level=max(0,min(1,level+dt*(3 if slow else -1.5)))
+                    target=1.9 if pinned>=.7 else int(slow)
+                    level=max(level-dt*(4 if level>1 else 1.5),min(target,level+dt*3))
             if assist:
                 assert g.read(PARAMS+0x68,'ff')==(540000,328000)
-                assert all(g.read(row+0x48,'f')[0]<=324001 for row in tracks.rows)
+                limit=364501 if second else 324001
+                assert all(g.read(row+0x48,'f')[0]<=limit for row in tracks.rows)
             points=[(side,p,speeds[side],load) for side,p,load in rows]
             if loaded:
                 points=[(side,p,speed,load*(1.22 if side==(sign>0) else .78))
@@ -330,10 +334,15 @@ def pivot_sweep(g,item,d9=False):
     if d9:
         check_pivot_feedback(g,item)
         for sign in (-1,1):
-            before=turn(sign,low,10,assist=True,loaded=True)
-            after=turn(sign,low,10,assist=True,loaded=True,ease=True)
+            before=turn(sign,low,10,assist=True,loaded=130000)
+            after=turn(sign,low,10,assist=True,loaded=130000,ease=True)
             print('D9 resisted pivot over two seconds (degrees)',sign,round(before,2),round(after,2))
             assert after>before+2 and before>=0
+            for drag in (330000,480000):
+                v20=turn(sign,low,10,assist=True,loaded=drag,ease=True)
+                v21=turn(sign,low,10,assist=True,loaded=drag,ease=True,second=True)
+                print('D9 fixed resistance (N m), direction, v20/v21 degrees',drag,sign,round(v20,2),round(v21,2))
+                assert v21>v20+.5
         assisted=turn(-1,low,10,assist=True)
         opposite=turn(1,low,10,assist=True)
         assert assisted>ends and abs(opposite-assisted)<.05

@@ -40,7 +40,7 @@ Use **Left Shift + /** for terrain smoothing on the D9, G14, PS14 or PB600 with 
 | ZIP in `dist/` | Contents |
 | --- | --- |
 | Prairie-Channel-T320-v11-Mac | 1 m chain trencher with progressive digging, stall relief, cross-levelling and left discharge |
-| Prairie-D9-v20-Mac | High-drive crawler with semi-U blade, automatic bite reduction and compact rear counterweight |
+| Prairie-D9-v21-Mac | High-drive crawler with semi-U blade, automatic bite reduction and compact rear counterweight |
 | PistenBully-600-Select-v9-Mac | [Local build](models/README.md#pistenbully-600-select) from the private simulator model with folding blade wings, grade hold and a passive rear finisher |
 | Prairie-Breaker-M800-v10-Mac | Tracked forestry mulcher with a 2.3 m drum, push frame, automatic head height and three speed ranges |
 | Prairie-Line-G14-v17-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
@@ -78,7 +78,7 @@ Without the plugin, grade mode starts each pass with a 35 cm limit below the tra
 
 Manual lift or bank cancels automation. If the tracks slip, let the machine ease the cut and regain forward travel. Once both tracks grip again the boom can ease back in even at a slow crawl. Selecting reverse stows immediately. Holding the brake or rolling back faster than 0.025 m/s pauses automatic lowering. Rollback faster than 0.12 m/s for 0.25 s, rollback faster than 0.30 m/s, forward speed over 0.65 m/s, grade loss or persistent tool blockage requests stow. The tracks can move while the boom rises. [Offline results and remaining live checks](docs/engineering.md#prairie-channel-t320-v8).
 
-### Prairie D9 v20
+### Prairie D9 v21
 
 ![Prairie D9 showing the compact counterweight and drawbar](docs/D9-rear.jpg)
 
@@ -106,9 +106,11 @@ With the [Mac fleet plugin](docs/mac-scripting.md#fleet-plugin-on-apple-silicon)
 
 The plugin also eases off a single spinning track when driving straight under load. It works in forward and reverse with the blade in manual or AUTO. Steer or brake for immediate control. No new key is required. For a tight pivot, release travel and hold the left or right arrow.
 
+With the Mac plugin, keep holding **Left** or **Right** if the D9 struggles to turn under load. After about 0.8 seconds of very little movement, the tracks can pull harder and slide sideways more easily. The extra assistance tapers off as the D9 turns and drops out if the tractor starts drifting. In manual, the blade stays at the height you set. A buried corner can still block the turn.
+
 During a steering-only pivot, AUTO holds blade height and pauses automatic tilt. If a loaded blade stalls the turn, AUTO lifts until the turn frees up or the lowest measured point clears the ground by about 8 cm. The lift is limited to 60 cm from entry and the available arm travel. Without terrain samples the limit is 18 cm. Releasing the turn eases the blade back to grade. Manual lift still takes over immediately.
 
-Blade reset, bite relief and three ranges work with a regular Steam launch too. The Mac plugin adds low-speed pivot force, independent track control and nine-point sensing. If the D9 barely turns under load, the plugin briefly reduces sideways track resistance. It restores grip as the turn picks up and cancels the reduction if it detects sideways sliding. See the [offline pivot checks](docs/engineering.md#d9-v20-turning-under-load).
+Blade reset, bite relief and three ranges work with a regular Steam launch too. See the [offline pivot checks](docs/engineering.md#d9-v21-track-assist-for-stalled-turns).
 
 
 ### PistenBully 600 Select v9

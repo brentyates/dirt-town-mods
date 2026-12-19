@@ -12,6 +12,22 @@ Review every grading technique or defect for both the Prairie Cut PS14 and Prair
 - Compare previous and new ZIP contents and preserve vehicle IDs. Build one archive per vehicle on main. Run the manual controls, bail and auto-eject checks against the same PS14 ZIP. Use commits for rollback.
 - Verify on an expendable site in the game when available. Check raised and lowered targets, grade changes on actual slopes, changing load, manual takeover, cab controls and saving/reloading. Report simulator-only results as such.
 
+## D9 v21 track assist for stalled turns
+
+The v20 Flower Hill drive recorded 47 manual samples, including 43 with full left steering and zero travel. In the last 3.5 s, track pull held at −324/+324 kN with the full 20% boost and scrub step 10. The D9 turned about 0.14° in the wrong direction. The lift pin stayed at −8.9°, the lowest edge sample was 16.3–23.7 cm below ground and cutting force ranged from 56.8 to 101.7 kN. That proves the old assist could saturate with almost no rotation. The log cannot isolate blade drag from track or hull resistance.
+
+V21 leaves manual height under operator control. The second stage changes only the paired drive call. It requires the existing pivot conditions plus 0.70 s below 2.5°/s, forward speed magnitude below 0.18 m/s and measured lateral speed below 0.06 m/s. After engagement the rotation threshold rises to 6°/s to avoid dropping out at the first motion. The extra nine steps take about 0.3 s to reach full effect and taper with belt speed. At 0.06 m/s of drift the script drops to the original stage. Above 0.14 m/s it cancels both lateral reductions. Travel, braking or reversal cancels the pending correction in the drive callback. See [force and friction limits](mac-scripting.md#fleet-plugin-on-apple-silicon). The PS14 and G14 have wheel drives and no steering-only track pivot.
+
+Replaying quarter-second samples at 60 Hz, v21 requested step 19 through the final 210 ticks. Neither manual controller commanded hoist or tilt. The [packaged controller tests](../tests/d9.lua) also check mirrored steering, 30/60/120 Hz, drift, reversal and travel. The native test checks the per-call friction pair, force taper and cancellation.
+
+The [retail drive test](../tests/mac_tracks.py) now includes 330 and 480 kN m of imposed yaw resistance with the same 61/39 support split and end-weighted contacts. Over two seconds the left turn increased from 2.79° to 7.33° and 4.71° respectively. The right turn increased from 2.83° to 7.37° and 4.74°. In a separate 3.5 s check feeding the simulated motion back through each packaged Lua script with fixed manual height, left rotation at 330 kN m rose from 5.08° to 12.48°. At 480 kN m it reached 8.10°. At zero and 130 kN m the scripts turned equally far.
+
+With sideways speed imposed at different points in the 100 ms sampling window, the script withdrew the second stage at 0.09 m/s and both reductions at 0.22 m/s within 0.16 s at 30, 60 and 120 Hz. The plugin acts on the next drive tick. A sensitivity test with a constant transverse force of 0.26 times vehicle weight in either direction produced 0.23–0.33 m of drift over 3.5 s in both versions. Neither reached the second stage. Sideways drift can still limit the available assistance.
+
+All six archives passed `python3 verify.py --retail`. The installed D9 v21 and signed fleet plugin matched the verified files and the backup matched v20.
+
+The artificial resistance represents a range of loads. There is no moving bank or blade collision in this test, and baseline rotation exceeded the real drive. Live validation remains open. Check for steps 11–19, up to 35% boost, positive left yaw and sideways drift on the same hillside. If it stays pinned, compare a turn with the blade raised manually.
+
 ## D9 v20 turning under load
 
 The [Flower Hill log](#flower-hill-v19-drive-and-the-belt-speed-cutoff) showed a buried tip after all 18 cm of relief. During a resisted AUTO pivot the hoist now follows the minimum of the three current edge clearances, including through a brief cut-force drop. It stops unloading on breakaway or at 8 cm clearance, tapers near the target and limits rise to 60 cm from entry or the mechanical stop. Without terrain readings, the previous 18 cm limit applies. Manual height, float and unlocked tilt keep priority.
@@ -24,7 +40,7 @@ The [retail ARM64 test](../tests/mac_tracks.py) uses first range, end-weighted c
 
 In a separate 60 Hz check, the packaged Lua controller consumed simulated position, heading, drive load and belt feedback through a test bridge. Applying its requests to the next drive calculation yielded 13.28° left and 13.42° right under the same imposed load. Both free-turn controls reached 64.14° in two seconds without requesting reduced grip. All six archives passed `python3 verify.py --retail`. The installed v20 D9 and signed fleet plugin matched the staged files and the previous pair was backed up.
 
-Pending live validation on Flower Hill. Compare a loaded pivot with a raised-blade turn nearby. Check heading change, sideways speed, `scrub_step`, lift and edge clearance together. A blade at its mechanical stop or a bank against the track can still hold the machine.
+The [v20 drive](#d9-v21-track-assist-for-stalled-turns) tested manual mode. AUTO still needs live validation. Compare a loaded pivot with a raised-blade turn nearby. Check heading change, sideways speed, `scrub_step`, lift and edge clearance together. A blade at its mechanical stop or a bank against the track can still hold the machine.
 
 ## D9 v19 loaded pivots
 

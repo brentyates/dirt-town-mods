@@ -273,6 +273,32 @@ local function shallowCuts(hz)
 end
 
 local function pivot(hz)
+    -- Flower Hill manual left hold, mirrored for right steering. No
+    -- automatic hoist/tilt command, even with a buried blade and full load.
+    for _,sign in ipairs({-1,1}) do
+        start(hz)
+        s.held,s.plugin,s.mode,s.lift_pin=false,true,1,-8.9
+        s.travel,s.steering,s.v,s.load,s.cut=0,sign,-.03,1,81041
+        s.l,s.r,s.grid=-.03,-.03,{-.166,.02,.08,0,0,0,0,0,0}
+        for i=1,math.floor(3.5*hz) do
+            tick()
+            assert(not cmd.hoist and not cmd.roll and not s.held and s.level==-8.9)
+            if i*dt<.75 then assert((s.scrub or 0)<=10) end
+            if i*dt>1.15 then assert(s.scrub==19,'missed sustained manual pivot stall') end
+        end
+        for i=1,math.ceil(.25*hz) do s.x=i*.09*dt tick() end
+        assert(s.scrub==10,'slow drift kept extra assist')
+        run(1.2)
+        assert(s.scrub==19)
+        s.steering=-sign
+        tick()
+        assert(not s.scrub)
+        run(1.2)
+        assert(s.scrub==19)
+        s.travel=1
+        tick()
+        assert(not s.scrub and not cmd.hoist)
+    end
     for _,v in ipairs({.50,-.36,-.121,-.119,0,.119,.121}) do
         for _,sign in ipairs({-1,1}) do
             start(hz)

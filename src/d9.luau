@@ -145,7 +145,7 @@ end
 
 -- Belt feedback can read zero at the force limit. Use actual heading to
 -- judge progress and drop assistance if the tractor starts sliding sideways.
-local turnPose,turnAge,turnWindow,scrub=nil,0,0,0
+local turnPose,turnAge,turnWindow,scrub,pinnedTime=nil,0,0,0,0
 local function breakaway(dt,s)
     if not s or s.skip~="pivot" or not s.trim or not s.l or s.pedal~=0 or
         abs(s.steer)<.85 or abs(s.v)>=.65 or s.load<.86 or s.load>1.01 then
@@ -156,19 +156,29 @@ local function breakaway(dt,s)
     if not pose then turnPose=nil return end
     pose.steer=s.steer
     if not turnPose or turnPose.steer*s.steer<=0 then
-        turnPose,turnAge,turnWindow,scrub=pose,0,0,0
+        turnPose,turnAge,turnWindow,scrub,pinnedTime=pose,0,0,0,0
         return
     end
     turnAge,turnWindow=turnAge+dt,turnWindow+dt
     if turnWindow>=.099 then
         local drift,yaw=motion(turnPose,pose,turnWindow)
         if not drift or abs(drift)>.14 then turnPose=nil return end
-        pose.yaw=abs(yaw)
+        pose.yaw,pose.drift=abs(yaw),abs(drift)
         turnPose,turnWindow=pose,0
     end
     s.yaw=turnPose.yaw
-    if turnAge<.20 or not s.yaw then return end
-    scrub=clamp(scrub+dt*(s.yaw<6 and 3 or -1.5),0,1)
+    if not s.yaw then return end
+    -- The original ten steps can leave both belts pinned under a loaded
+    -- blade. Only gear down further after the first stage has had time to
+    -- turn the tractor. Restore side support as soon as drift develops.
+    -- Keep the lower gearing through initial movement to avoid repeatedly
+    -- stalling at the entry threshold.
+    local pinned=abs(s.v)<.18 and turnPose.drift<.06 and s.yaw<(scrub>1 and 6 or 2.5)
+    pinnedTime=pinned and min(.7,pinnedTime+dt) or 0
+    if turnAge<.20 then return end
+    if turnPose.drift>=.06 or abs(s.v)>=.18 then scrub=min(1,scrub) end
+    local target=s.yaw>=6 and 0 or (pinnedTime>=.7 and 1.9 or 1)
+    scrub=clamp(target,scrub-dt*(scrub>1 and 4 or 1.5),scrub+dt*3)
     local steps=math.floor(scrub*10+.5)
     if steps>0 then machine.lever(string.format("pf_pb%02d",steps)) end
 end

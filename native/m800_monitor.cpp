@@ -108,17 +108,24 @@ DriveResult driveTracks(Address belts,Address grip,Address config,Address speeds
             road.boost=.20f*std::min(1.f,(.60f-peak)/.45f);
             // s6 scales half the rated drawbar force at +0x24408c. Leave
             // the shared configuration, speed and power budget untouched.
-            force+=road.boost;
             // D2C66119 copies both friction values from x1 during this call.
             // Ease lateral scrub only while the same turn is still requested.
             if (road.readyScrub*road.steer>0) {
                 std::memcpy(pair,reinterpret_cast<const void*>(grip),sizeof pair);
                 if (pair[0]==2.25f && pair[1]==.75f) {
                     road.scrub=std::abs(road.readyScrub);
-                    pair[1]-=.023f*road.scrub;
+                    // Steps 11–19 are a second reduction for a pinned turn.
+                    // Taper the added pull and scrub relief together as the
+                    // faster belt moves. No change to forward friction.
+                    if (peak>=.30f) road.scrub=std::min(10,road.scrub);
+                    const float extra=std::max(0,road.scrub-10)*
+                        std::clamp((.30f-peak)/.20f,0.f,1.f);
+                    road.boost+=extra*(.15f/9);
+                    pair[1]-=.023f*std::min(10,road.scrub)+.025f*extra;
                     grip=reinterpret_cast<Address>(pair);
                 }
             }
+            force+=road.boost;
         }
     }
     return originalDrive(belts,grip,config,speeds,flags,left,right,brake,range,load,speed,force);
@@ -229,7 +236,7 @@ bool lever(Address context,const char* key,size_t n,double* out,uint8_t* toggle)
                road.raw==0 && road.brake==0 && std::abs(road.steer)>=.85f &&
                key[5]>='0' && key[5]<='1' && key[6]>='0' && key[6]<='9') {
         const int steps=(key[5]-'0')*10+key[6]-'0';
-        if (steps<1 || steps>10) return false;
+        if (steps<1 || steps>19) return false;
         road.requestedScrub=road.steer>0?steps:-steps;
         value=steps;
     } else if (road.measured && (name=="pf_d9nl" || name=="pf_d9nr"))
