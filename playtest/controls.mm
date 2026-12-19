@@ -59,7 +59,7 @@ extern "C" void ml_dev(Addr site,const char* args,Logger log,Addr slide) {
     }
     log("Station check %s tick=%u pending=%u",cmd,tick,unsigned(get<uint8_t>(site+0x10518)));
     bool supported=false;
-    for (const auto* id:{"sc_breaker800","sc_d9","sc_r30","sc_t320","sc_pb600","sc_line14","sc_ps14"})
+    for (const auto* id:{"sc_breaker800","sc_d9","sc_r30","sc_t320","sc_pb600","sc_line14","sc_ps14","sc_c600","sc_b16"})
         if (item==id) supported=true;
     const auto& io=ImGui::GetIO();
     if (!supported || io.WantTextInput || io.WantCaptureKeyboard || ImGui::IsAnyItemActive() ||
@@ -96,6 +96,9 @@ extern "C" void ml_dev(Addr site,const char* args,Logger log,Addr slide) {
         if (label==name) {
             if (index!=n) return;
             index=i;
+            double point[3];
+            ml_pose(list[i],point);
+            log("Station %s pose %.3f %.3f %.3f yaw %.5f",key,point[0],point[1],point[2],ml_yaw(list[i]));
         }
         if (label=="forward_station" || label=="truck_forward_station") {
             double p[3];
@@ -123,7 +126,7 @@ extern "C" void ml_dev(Addr site,const char* args,Logger log,Addr slide) {
         log("Station exit on foot=%d",ml_controlled(site)==localWalker);
     } else if (op=="deliver" && station && index==n && get<uint8_t>(site+0x10518)!=1) {
         // The same one-item order the station issues. Never buy, recover
-        // an existing vehicle, request a trailer or send a vehicle back.
+        // an existing vehicle, request a stock trailer or send a vehicle back.
         const Order order{item,""};
         reinterpret_cast<void(*)(Addr,const Order*)>(slide+0x1008e71ec)(site,&order);
     } else if (op=="seat" && index<n && list[index]!=car &&

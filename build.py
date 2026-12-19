@@ -47,6 +47,10 @@ def vehicle(folder):
     base = SRC / folder
     version = tomllib.loads((base / 'mod.toml').read_text())['version']
     instruments = (SRC / 'hydraulics.luau').read_text() + '\n'
+    if folder == 'sc_iron':
+        files = {folder+'/'+f.name:f.read_bytes() for f in base.iterdir()
+                 if f.suffix in {'.toml','.mesh','.jpg','.luau'}}
+        return package(f'Prairie-Iron-C600-B16-v{version}-Mac', files)
     if folder == 'sc_m800':
         files = {f.name: f.read_bytes() for f in base.iterdir()
                  if f.suffix in {'.toml','.mesh','.jpg','.luau'}}
@@ -92,7 +96,7 @@ def vehicle(folder):
 
 def build():
     archives = [vehicle('sc_g14'), vehicle('sc_prairie'), vehicle('sc_m800'), vehicle('sc_d9'),
-                vehicle('sc_t320'), vehicle('sc_r30')]
+                vehicle('sc_t320'), vehicle('sc_r30'), vehicle('sc_iron')]
     if pb_assets():
         archives.append(vehicle('sc_pb600'))
     return archives

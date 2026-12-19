@@ -83,7 +83,7 @@ bool identify(Addr site,Addr car) {
     if (!car || ml_is_walker(car)) return false;
     auto name=label(car+8);
     bool match=false;
-    for (auto id:{"sc_d9","sc_r30","sc_line14","sc_ps14","sc_t320","sc_breaker800","sc_pb600"})
+    for (auto id:{"sc_d9","sc_r30","sc_line14","sc_ps14","sc_t320","sc_breaker800","sc_pb600","sc_c600"})
         if (name==std::string("delivered_")+id) match=true;
     if (!match) return false;
     Addr owners;

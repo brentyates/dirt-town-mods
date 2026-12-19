@@ -2,6 +2,7 @@
 
 Unofficial construction mods for the Steam edition of Dirt Town on Mac. The focus is believable machinery, readable controls and the game's existing difficulty.
 
+![Prairie Iron C600 tractor and B16 belly dump](docs/Iron.jpg)
 ![Prairie Channel T320 chain trencher](docs/T320.jpg)
 ![Prairie D9 hillside crawler](docs/D9.jpg)
 ![Prairie Rockhound R30 rock picker](docs/R30-loaded.jpg)
@@ -40,6 +41,7 @@ Use **Left Shift + /** for terrain smoothing on the D9, G14, PS14 or PB600 with 
 
 | ZIP in `dist/` | Contents |
 | --- | --- |
+| Prairie-Iron-C600-B16-v1-Mac | Separate C600 6×6 gravel tractor and B16 tridem belly dump with adjustable road spreading |
 | Prairie-Rockhound-R30-v5-Mac | Tracked rock picker with a 3 m comb, manual sweeper and a high-dump hopper |
 | Prairie-Channel-T320-v12-Mac | 1 m chain trencher with progressive digging, stall relief, cross-levelling and left discharge |
 | Prairie-D9-v22-Mac | High-drive crawler with semi-U blade, automatic bite reduction and compact rear counterweight |
@@ -49,6 +51,18 @@ Use **Left Shift + /** for terrain smoothing on the D9, G14, PS14 or PB600 with 
 | Prairie-PS14-v33-Mac | Scraper with powered cross-levelling, a hydraulic paddle elevator, [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
 
 Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
+
+### Prairie Iron C600 and B16
+
+Order **both** machines at the station. Drive the C600. Use a clear, level pad and line up straight. The B16 has a small auxiliary drive for station delivery. Use the tractor for hauling.
+
+1. Hold **E** to retract the gate plunger, then **S** to lower the fifth wheel. Back slowly under the neck until the pin is centred in the socket above the tandem. Stop and hold **W** until the landing pads lift. Pull forward gently to check the connection.
+2. Load a small scoop first. Use graded haul roads and broad turns. The physical coupling can come apart on abrupt crests. The game does not report a confirmed lock.
+3. Press **/** to arm road spreading. Start near walking speed, around 3–4 km/h. Press **,** for less gravel and **.** for more. Try **6/20** for finer material and **14/20** for coarse material. The numbers are opening settings. Watch the strip behind the trailer and trim for the actual mix.
+4. Spread mode opens farther as you accelerate, starts closing when you stop or back up and limits operation to 4 m/s (14.4 km/h). Allow for hydraulic travel. Press **/** again before the end of a pass to retract fully.
+5. For manual dumping, tap or hold **Q** to open and **E** to close. Either takes over from spread mode. Release to hold the plunger. To uncouple, stop on level ground, hold **E** until fully retracted, then hold **S** until the trailer rests on the pads and pull straight away.
+
+The tractor has no measurement of gravel flow or finished depth. A second B16 cannot attach behind the first. [Design and test limits](docs/engineering.md#prairie-iron-c600-and-b16).
 
 ### Prairie Rockhound R30 v5
 

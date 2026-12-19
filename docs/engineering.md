@@ -1122,3 +1122,26 @@ Manual raising and lowering both released grade. The closed-apron start kept ord
 New and fully raised correspond to zero degrees. Positive rotation about the local X axis lowers the bail. The body, joint, pump consumer, control and mesh parts are appended so existing identifiers and joint order remain intact. The tractor gives 180 kg to the new bail body. Rated engine, drive and cutting systems are unchanged. The foremost fixed cushion bottom moved from 0.739 to 1.020 m in the neutral frame. Other parts of the machine sit lower. This number only describes the leading face.
 
 `tests/bail.py` reads the packaged mesh anchors and shape tables. It checks cylinder extension, stow, clearance throughout the swing and ten raised-bail push positions and first contact in ten straight-line pull positions. It assumes rigid wheels on level ground. It does not establish contact forces, retention over bumps, multiplayer stability or save compatibility. A parked PS14 v13 cycled the bail down and back up on Flower Hill. Two-machine contact remains untested. The G14 has no corresponding coupling hardware. Its controller and clearance tests still run in the combined suite.
+
+## Prairie Iron C600 and B16
+
+One archive contains two station items. The C600 has a steer axle and driven tandem, a separate fifth-wheel slider and a concentric gate plunger. The B16 is an independent machine with a tridem, fixed landing shoes, a grain-contact shell and a gravity-return sector. Only the door plate in the moving sector bears grains. The loader offered only the tractor when the trailer had no seat. The B16 therefore keeps its own operator position and a low-power yard drive. Neither vehicle requires the playtest bridge for normal use.
+
+The silhouette and hardware follow the [Midland Canadian MX brochure](https://midlandtrailers.com/wp-content/themes/midland/downloads/brochures/bottom-dump/MX%20Series-CDN.pdf) and [MX product description](https://midlandtrailers.com/trailer/mx-series/). The B16 has straight sides, a 1.32 m upper wall, sloping end covers, ladder, legs, dual tyres, reflective sill tape and an open roll tarp. Its clear opening measures about 2.32 × 5.73 m. The estimated 27.7 m³ to the rim is geometric space only. Do not infer a safe payload from it.
+
+The Mac custom hitch schema lists stock types. A physical collar, backing stop and socket couple these two items instead. A raised saddle carries the trailer and a plunger operates a single cross gate through low side levers. That differs from the real MX double air gates. The design has no positive lock signal, independent rear coupler or second control circuit. It is a single trailer. Allow for pitch, side clearance, tridem scrub and hitch separation on severe terrain.
+
+**Live background test on Flower Hill.** Both station items were delivered independently. During initial staging a test placement exceeded the site boundary and the game logged a driven machine beyond the edge. The test used the normal respawn and station flow to recover the tractor and redeliver the missing trailer. The game saved normally. No save file or grade stick was edited. The in-bounds staging used the loader to line up the unoccupied test vehicles. Reverse approach, pickup, towing, gate movement and uncoupling used vehicle inputs.
+
+The revised trailer pitched from −1.56° to +2.32° on pickup. The tractor moved 2.88 m and the trailer moved 2.85 m. The fully open sector reached 14.46° relative to the bin and returned to within 0.01° of shut. The trailer moved about 2 mm during a 1.9 m departure after uncoupling. The first overhead view showed two projecting neck webs, corrected in the mesh. The coupled rig survived a normal reload. On the final empty crawl, the spread plunger reached about 1.06 m, returned to 0.42 m of free stroke when stopped, and retracted to about 0.005 m on cancellation. The player-facing setting changed from 6 to 7. The rig was saved coupled with spreading off.
+
+**Offline tests.** `tests/iron.py` checks both packaged definitions, rig registration, nominal dimensions, pin height and gate sweep. `tests/iron.lua` runs the actual controller against simulated rams at 30, 60 and 120 Hz. The control target is 0.90 m plus 0.04 m per setting and a bounded speed correction. It senses plunger travel and vehicle motion. It cannot read gate angle, material flow or surface depth from the trailer.
+
+The isolated Mac Metal fixture drops 66 loose grains on the packaged slopes at fixed gate angles. Counts below the throat after 123 ticks (2.05 s) were as follows.
+
+| Diameter | Shut | 6° | 10° | 14.46° |
+| --- | ---: | ---: | ---: | ---: |
+| 10 cm | 0 | 44 | 66 | 66 |
+| 20 cm | 0 | 0 | 36 | 66 |
+
+The early sample keeps discharged grains inside the synthetic 8 m bed. A longer exploratory run at partial opening exceeded that boundary. The fixture uses installed grain kernels, prescribed geometry and synthetic particles. The background game did not haul a live load. Test actual crushed rock, metering on grades, loaded braking, gate closing under pressure, tight turns and long hauls before relying on uniform coverage.

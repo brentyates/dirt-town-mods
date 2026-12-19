@@ -61,6 +61,9 @@ def courses():
               ready=True,epoch=2,tick=100,position=[1,2,3])
     later=dict(seat,tick=120)
     assert parked(seat,later)
+    walker=dict(seat,vehicle='',tick=0,ready=False)
+    assert parked(walker,dict(walker,epoch=26))
+    assert not parked(walker,dict(walker,tick=3))
     for k,v in dict(background=False,active=True,braking=True,vehicle='',ready=False,
                     epoch=3,tick=101,position=[1,2,3.1]).items():
         assert not parked(seat,dict(later,**{k:v}))

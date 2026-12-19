@@ -320,9 +320,9 @@ static int push(GPU& g) {
     return 0;
 }
 
-// Drop a layer through the lifted picker. One spatial bin indexes the
+// Drop a layer into a picker or belly dump. One spatial bin indexes the
 // actual boxes, with the same packed offsets as Bed::plate above.
-static int sieve(GPU& g) {
+static int sieve(GPU& g, bool belly=false) {
     float radius;
     int n;
     while(std::cin>>radius>>n){
@@ -341,7 +341,7 @@ static int sieve(GPU& g) {
             for(int j=0;j<3;j++) std::cin>>box[j];
             for(int j=0;j<3;j++) std::cin>>box[16+j];
             float a=0;
-            check(bool(std::cin>>a),"missing picker geometry");
+            check(bool(std::cin>>a),"missing hopper geometry");
             box[4]=1;
             box[9]=box[14]=std::cos(a);
             box[10]=std::sin(a);
@@ -349,21 +349,28 @@ static int sieve(GPU& g) {
             box[0]+=4;
             box[1]+=1;
         }
-        // Centre one row on the slots, the other between slot and bar.
+        // For the picker, alternate rows on and offset from the slots.
         constexpr int count=11*6;
         u(b.p)[0]=u(b.p)[10]=count;
         for(int i=0;i<count;i++){
             auto a=f(b.grains)+12*i;
-            a[0]=4+(i%11-5)*.26f+((i/11)%2)*.085f;
-            a[1]=1.52f;
-            a[2]=3.22f+(i/11)*.31f;
+            a[0]=belly?4+(i%11-5)*.20f:4+(i%11-5)*.26f+((i/11)%2)*.085f;
+            a[1]=belly?3.45f:1.52f;
+            a[2]=belly?4+(i/11-2.5f)*.74f:3.22f+(i/11)*.31f;
             u(b.grains)[12*i+7]=1;
             u(b.grains)[12*i+11]=10<<8;
         }
-        for(int tick=0;tick<60;tick++) b.step(count);
+        // Measure partial flow before the discharged grains roll off the bed.
+        for(int tick=0;tick<(belly?123:60);tick++) b.step(count);
         int through=0;
         for(int i=0;i<count;i++){
             auto a=f(b.grains)+12*i;
+            if(belly){
+                check(u(b.grains)[12*i+7] && a[1]>0 && a[1]<4 &&
+                      a[0]>0 && a[0]<8 && a[2]>0 && a[2]<8,"grain left belly test bed");
+                if(a[1]<1.38f) through++;
+                continue;
+            }
             check(u(b.grains)[12*i+7] && a[1]>0 && a[1]<3 &&
                   std::abs(a[0]-4)<1.51f && a[2]>2.8f && a[2]<5.25f,"grain left sieve");
             if(a[1]<.8f) through++;
@@ -378,6 +385,7 @@ int main(int argc,char** argv) {
         check(argc>=3,"expected shader directory and shoe width");
         GPU g(argv[1]);
         if(std::string(argv[2])=="--settle") { soil(g,3); return 0; }
+        if(std::string(argv[2])=="--belly") return sieve(g,true);
         if(std::string(argv[2])=="--sieve") return sieve(g);
         if(std::string(argv[2])=="--push") return push(g);
         for(int scene=0;scene<3;scene++)soil(g,scene);

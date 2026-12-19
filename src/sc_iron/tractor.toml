@@ -1,0 +1,23 @@
+[[road_wheel]]
+wheel = 0
+part = "wheel0"
+
+[[road_wheel]]
+wheel = 1
+part = "wheel1"
+
+[[road_wheel]]
+wheel = 2
+part = "wheel2"
+
+[[road_wheel]]
+wheel = 3
+part = "wheel3"
+
+[[road_wheel]]
+wheel = 4
+part = "wheel4"
+
+[[road_wheel]]
+wheel = 5
+part = "wheel5"

@@ -1,0 +1,13 @@
+format = 2
+id = "sc_iron"
+name = "Prairie Iron - C600 and B16"
+author = "Shift Change"
+version = 1
+
+[[item]]
+id = "sc_c600"
+file = "c600.toml"
+
+[[item]]
+id = "sc_b16"
+file = "b16.toml"

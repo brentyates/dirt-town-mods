@@ -29,16 +29,20 @@ def publish(path,data):
 def parked(first,last):
     if any(not s['background'] or s['active'] or s['braking'] for s in (first,last)):
         return False
-    if first['vehicle']!=last['vehicle'] or first['epoch']!=last['epoch']:
+    if first['vehicle']!=last['vehicle']:
         return False
     if not last['vehicle']:
-        return True  # The native callback must confirm a local walker.
+        # The seat epoch resets every tick on foot. The callback also
+        # checks for a local walker before issuing a station order.
+        return all(not s['tick'] and not s['ready'] for s in (first,last))
+    if first['epoch']!=last['epoch']: return False
     return (first['ready'] and last['ready'] and last['tick']-first['tick']>=8 and
             math.dist(first['position'],last['position'])<=.025)
 
 
 def action(session,site,key,vehicle):
-    if key not in ('status','exit','deliver','seat','close') or vehicle not in VEHICLES or site=='start':
+    allowed = VEHICLES | {'sc_b16'} if key in ('status','deliver') else VEHICLES
+    if key not in ('status','exit','deliver','seat','close') or vehicle not in allowed or site=='start':
         raise ValueError('Invalid station request')
     with contextlib.closing(Link(session)) as link:
         link.send()

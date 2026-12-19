@@ -17,13 +17,21 @@ HERE=Path(__file__).resolve().parent
 ROOT=HERE.parent
 
 
-def fleet(archives=None):
+def fleet(archives=None, trailers=None):
     result={}
     for archive in sorted(archives or (ROOT/'dist').glob('*.zip')):
         with ZipFile(archive) as package:
             manifest,=[f for f in package.namelist() if f.endswith('/mod.toml')]
             meta=tomllib.loads(package.read(manifest).decode())
             name=meta['id']
+            if name=='sc_iron':
+                # The tractor and yard trailer have no fleet range selector.
+                # Pass the actual trailer from the ZIP to the grain fixture.
+                trailer,=[i for i in meta['item'] if i['id']=='sc_b16']
+                if trailers is not None:
+                    assert name not in trailers
+                    trailers[name]=tomllib.loads(package.read(name+'/'+trailer['file']).decode())
+                continue
             assert name not in result, f'Duplicate {name} release'
             item=tomllib.loads(package.read(name+'/'+meta['item'][0]['file']).decode())
             source=package.read(name+'/'+item['scripts']['step']).decode()
@@ -315,7 +323,8 @@ def run_fleet(path,archives=None):
     from mac_hydraulics import check_load
     from mac_drawbar import compare
     g=Retail(path)
-    machines=fleet(archives)
+    trailers={}
+    machines=fleet(archives,trailers)
     from playtest import retail
     retail(path,machines)
     for name,(item,source) in machines.items():
@@ -339,7 +348,7 @@ def run_fleet(path,archives=None):
     compare(g,machines)
     if sys.platform=="darwin":
         from mac_soil import run_metal
-        run_metal(path,machines,curves,g,courses["sc_t320"]["shoulder"]["residual"])
+        run_metal(path,machines,curves,g,courses["sc_t320"]["shoulder"]["residual"],trailers.get('sc_iron'))
 
 
 def compose(axes,angles):

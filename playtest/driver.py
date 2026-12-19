@@ -2,7 +2,7 @@
 import math
 
 TRACKED={'sc_d9','sc_breaker800','sc_t320','sc_pb600','sc_r30'}
-VEHICLES=TRACKED | {'sc_line14','sc_ps14'}
+VEHICLES=TRACKED | {'sc_line14','sc_ps14','sc_c600'}
 BRAKE={'travel':0.,'steering':0.,'brake':1.}
 
 

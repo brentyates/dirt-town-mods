@@ -81,6 +81,9 @@ def check_mod(base):
                     assert sorted(xyz)==[0,0,1]
                     order.append((1,2,0).index(xyz.index(1)))
                 assert order and order==sorted(set(order)), f"{j['name']}: expected ram axes in Y, Z, X order"
+        if base.name=='sc_iron':
+            # Two independently ordered vehicles, no speed selector.
+            continue
         if base.name in {'sc_m800','sc_r30'}:
             assert (base/d['scripts']['step']).is_file()
             assert not d.get('grade_hold') and not d.get('axle')
@@ -173,7 +176,7 @@ def main():
         if luau:
             luau_test(luau,TESTS/file,arguments)
     vehicles = build()
-    assert len(vehicles) in (6,7)
+    assert len(vehicles) in (7,8)
     seen = set()
     steps = {}
     for path in vehicles:
@@ -187,7 +190,10 @@ def main():
             if folder.name in {'sc_d9','sc_g14','sc_prairie','sc_pb600'}:
                 step,=folder.glob('*.luau')
                 test('smooth.lua',folder.name,step)
-            if folder.name=='sc_m800':
+            if folder.name=='sc_iron':
+                subprocess.run([sys.executable,TESTS/'iron.py',folder],check=True)
+                test('iron.lua',folder/'tractor.luau')
+            elif folder.name=='sc_m800':
                 subprocess.run([sys.executable, TESTS/'mulcher.py', folder],check=True)
                 test('mulcher.lua',folder/'mulcher.luau')
                 cxx=shutil.which('c++')
@@ -283,7 +289,7 @@ def main():
                 test('knife.lua', controller, boxes)
                 test('cut_load.lua', controller, str(sum(b['mass'] for b in ps['body'])),
                      str(ps['engine'][0]['power']), str(ps['wheel_drive'][0]['rimpull']))
-    assert seen-{'sc_pb600'} == {'sc_prairie', 'sc_g14', 'sc_m800', 'sc_d9', 'sc_t320', 'sc_r30'}
+    assert seen-{'sc_pb600'} == {'sc_prairie', 'sc_g14', 'sc_m800', 'sc_d9', 'sc_t320', 'sc_r30', 'sc_iron'}
     if 'sc_pb600' not in seen:
         with tempfile.TemporaryDirectory() as temp:
             script=Path(temp)/'groom.luau'

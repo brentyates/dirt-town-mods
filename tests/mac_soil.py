@@ -156,7 +156,34 @@ def sieve(exe,directory,env,item):
         else: assert slats==0
 
 
-def run_metal(path,fleet,curves,g,profile):
+def belly(exe,directory,env,item):
+    _,hopper,sector=item['body']
+    gate,=[s for s in sector['shape'] if s.get('grains')]
+    assert hopper['grains']
+    cases=[]
+    for radius,deg in ((r,d) for r in (.05,.10) for d in (0,6,10,14.46)):
+        a=math.radians(-deg)
+        _,pin,_=sector['origin']
+        x,y,z=gate['at']
+        moved=[x,pin+(y-pin)*math.cos(a)-z*math.sin(a),z*math.cos(a)+(y-pin)*math.sin(a)]
+        cases.append(f"{radius} {len(hopper['shape'])+1}")
+        for sh in [*hopper['shape'],dict(gate,at=moved,rot_deg=[-deg,0,0])]:
+            x,y,z=sh['at']
+            pitch,yaw,roll=sh.get('rot_deg',[0,0,0])
+            assert yaw==roll==0
+            cases.append(' '.join(map(str,[x,y,z+4,*sh['box'],math.radians(pitch)])))
+    result=subprocess.check_output([exe,directory,'--belly'],input='\n'.join(cases),
+                                   text=True,env=env,timeout=100)
+    runs=[list(map(int,row.split())) for row in result.splitlines()]
+    assert len(runs)==8 and all(n==66 for _,n in runs)
+    for i,size in enumerate((10,20)):
+        closed,low,high,opened=[v for v,_ in runs[4*i:4*i+4]]
+        print('B16',size,'cm grains through at 0, 6, 10 and 14.46 degrees',closed,low,high,opened)
+        assert closed==0 and low<high<=opened and opened>=55
+        assert low>0 if i==0 else low==0
+
+
+def run_metal(path,fleet,curves,g,profile,trailer=None):
     directory=path.parent/'shaders'
     for name,digest in SHADERS.items():
         if hashlib.sha256((directory/(name+'.metallib')).read_bytes()).hexdigest()!=digest:
@@ -171,6 +198,8 @@ def run_metal(path,fleet,curves,g,profile):
         output=subprocess.check_output([exe,directory,*args],text=True,env=env,timeout=120)
         if 'sc_r30' in fleet:
             sieve(exe,directory,env,fleet['sc_r30'][0])
+        if trailer:
+            belly(exe,directory,env,trailer)
         drain(exe,directory,env,profile)
         from mac_push import run_push
         run_push(g,*fleet['sc_d9'],exe,directory,env)

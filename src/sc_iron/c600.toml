@@ -1,0 +1,275 @@
+name = "Prairie Iron C600 - 6x6 tractor"
+
+[scripts]
+step = "tractor.luau"
+
+[[body]]
+name = "truck"
+part = "truck"
+mass = 11600
+center_of_mass = [0,1.31,0.48]
+inertia_box = [1.03,1.13,3.34]
+hull = true
+solver = { velocity_steps = 40, position_steps = 8 }
+shape = [
+ {box=[0.52,0.20,3.75],at=[0,0.93,0.10]},
+ {box=[1.20,0.21,0.15],at=[0,0.92,4.02]},
+ {box=[0.76,0.62,1.12],at=[0,1.78,2.69]},
+ {box=[1.05,0.91,0.92],at=[0,2.24,0.69]},
+ {box=[1.20,0.29,0.83],at=[0,1.02,0.75]},
+ {box=[1.00,0.22,0.12],at=[0,0.95,-3.62]}
+]
+
+# A lifting fifth wheel. Its collar registers in the B16 receiver.
+[[body]]
+name = "saddle"
+part = "saddle"
+origin = [0,1.22,-2.10]
+mass = 660
+inertia_box = [0.63,0.34,0.48]
+friction = 0.25
+solver = { velocity_steps = 48, position_steps = 10 }
+shape = [
+ {box=[0.54,0.085,0.43],at=[0,1.175,-2.10],ground=false},
+ {box=[0.145,0.135,0.145],at=[0,1.38,-2.10],ground=false},
+ {box=[0.105,0.05,0.105],at=[0,1.535,-2.10],ground=false}
+]
+
+# Independent ejector through the centre of the collar.
+[[body]]
+name = "pushrod"
+part = "pushrod"
+origin = [0,1.56,-2.10]
+mass = 145
+inertia_box = [0.09,0.52,0.09]
+friction = 0.18
+solver = { velocity_steps = 48, position_steps = 10 }
+shape = [{box=[0.09,0.065,0.09],at=[0,1.50,-2.10],ground=false}]
+
+[[joint]]
+name = "fifth"
+kind = "slider"
+parent = "truck"
+child = "saddle"
+at = [0,1.22,-2.10]
+axis = [0,1,0]
+min = 0
+max = 0.68
+
+[[joint]]
+name = "outlet"
+kind = "slider"
+parent = "saddle"
+child = "pushrod"
+at = [0,1.56,-2.10]
+axis = [0,1,0]
+min = 0
+max = 1.86
+
+[[seat]]
+name = "cab"
+body = "truck"
+eye = [0.53,2.78,0.93]
+fov_deg = 82
+chase_focus = { body = "truck", at = [0,0,-2.6], up = 1.64 }
+chase_distance_scale = 1.62
+
+[[control]]
+name = "travel"
+label = "Drive"
+kind = "axis"
+ends = ["reverse","forward"]
+key = "Up / Down"
+pad = "-LS y"
+
+[[control]]
+name = "steering"
+label = "Steer"
+kind = "axis"
+ends = ["right","left"]
+key = "Left / Right"
+pad = "-LS x"
+
+[[control]]
+name = "brake"
+label = "Brake"
+kind = "hold"
+key = "Space"
+pad = "B"
+
+[[control]]
+name = "lift"
+label = "Fifth wheel (stopped)"
+kind = "axis"
+ends = ["lower","raise"]
+key = "W / S"
+pad = "-RS y"
+
+[[control]]
+name = "door"
+label = "Belly gate"
+kind = "axis"
+ends = ["close","open"]
+key = "Q / E"
+pad = "LB + RS y"
+
+[[control]]
+name = "spread"
+kind = "press"
+label = "Road spread on/off"
+key = "/"
+pad = "X"
+
+[[control]]
+name = "less"
+kind = "press"
+label = "Less gravel"
+key = ","
+
+[[control]]
+name = "more"
+kind = "press"
+label = "More gravel"
+key = "."
+
+[[engine]]
+name = "diesel"
+seat = "cab"
+idle_rpm = 650
+rated_rpm = 1950
+start_s = 1.55
+
+[[pump]]
+name = "pto"
+engine = "diesel"
+
+[[ram]]
+name = "hoist"
+joint = "fifth"
+pump = "pto"
+rate = 0.38
+relief = 265000
+
+[[ram]]
+name = "gate"
+joint = "outlet"
+pump = "pto"
+rate = 0.58
+relief = 36000
+
+[wheels]
+radius = 0.61
+width = 0.47
+rim_radius = 0.31
+mass = 193
+tyre_freq = 4.3
+tyre_damping = 0.92
+friction = 0.98
+keyed = 0.29
+rolling_resistance = 0.027
+tyre_pressure = 375
+
+[[axle]]
+name = "steer"
+body = "truck"
+z = 2.96
+y = 0.61
+track = 2.08
+mount = "tyre"
+oscillate = { pivot_y = 0.72, roll_max_deg = 9, roll_rate = 1.05, roll_friction = 0.045 }
+
+[[axle]]
+name = "lead"
+body = "truck"
+z = -1.51
+y = 0.61
+track = 2.08
+mount = "tyre"
+
+[[axle]]
+name = "rear"
+body = "truck"
+z = -2.93
+y = 0.61
+track = 2.08
+mount = "tyre"
+
+[[bogie]]
+name = "tandem"
+axles = ["lead","rear"]
+pitch_max_deg = 14
+rate = 0.85
+
+[[road_drive]]
+name = "drive"
+engine = "diesel"
+axles = ["steer","lead","rear"]
+four_wheel_drive = true
+throttle = "travel.value"
+brake = "brake.value"
+steer = "steering.value"
+steer_max_deg = 41
+steer_rate = 1.18
+brake_torque = 19500
+max_speed = 13.4
+limited_slip = 1.28
+engine_torque = 2310
+torque_curve = [0.78,1.0,0.86]
+engine_inertia = 4.6
+gear_ratios = [13.1,9.1,6.28,4.38,3.05,2.17,1.56,1.13,0.88]
+reverse_ratios = [-12.8,-8.5]
+differential_ratio = 9.7
+
+[[recovery]]
+body = "truck"
+side = "front"
+at = [0,0.91,4.19]
+
+[[recovery]]
+body = "truck"
+side = "rear"
+at = [0,0.90,-3.76]
+
+[warning_light]
+part = "truck"
+at = [0.78,3.36,0.72]
+
+[[engine_voice]]
+name = "sound"
+engine = "diesel"
+gain = 0.135
+cylinders = 6
+pipe_m = 1.82
+muffler_m = 0.91
+stack_m = 1.52
+turbo = 0.05
+mode_q = 2.6
+outlet_hz = 980
+fan = 0.025
+
+[model]
+file = "c600.mesh"
+rig = "tractor.toml"
+frames = [{body="truck",at=[0,0,0]},{body="saddle",at=[0,1.22,-2.10]},{body="pushrod",at=[0,1.56,-2.10]}]
+
+[[lamp]]
+part = "truck"
+at = [-1.01,1.31,3.93]
+aim = [-0.085,-0.19,1]
+
+[[lamp]]
+kind = "tail"
+part = "truck"
+at = [-0.78,0.98,-3.76]
+aim = [0,-0.08,-1]
+
+[[lamp]]
+part = "truck"
+at = [1.01,1.31,3.93]
+aim = [0.085,-0.19,1]
+
+[[lamp]]
+kind = "tail"
+part = "truck"
+at = [0.78,0.98,-3.76]
+aim = [0,-0.08,-1]

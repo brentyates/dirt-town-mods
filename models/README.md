@@ -1,6 +1,6 @@
 # Geometry
 
-The D9, G14, PS14, T320, M800 and R30 use checked-in meshes. The grader used Blender 4.3.2 and the v25 scraper was rebuilt with Blender 5.2.1. Both use DejaVu Sans Condensed Bold and Bold Oblique. Set `DEJAVU_DIR` to the directory containing `DejaVuSansCondensed-Bold.ttf` and `DejaVuSansCondensed-BoldOblique.ttf`. The default is the Linux DejaVu font directory. On a Mac the Blender executable is normally `/Applications/Blender.app/Contents/MacOS/Blender`.
+The D9, G14, PS14, T320, M800, R30, C600 and B16 use checked-in meshes. The grader used Blender 4.3.2 and the v25 scraper was rebuilt with Blender 5.2.1. Both use DejaVu Sans Condensed Bold and Bold Oblique. Set `DEJAVU_DIR` to the directory containing `DejaVuSansCondensed-Bold.ttf` and `DejaVuSansCondensed-BoldOblique.ttf`. The default is the Linux DejaVu font directory. On a Mac the Blender executable is normally `/Applications/Blender.app/Contents/MacOS/Blender`.
 
 Run these commands from the checkout root. Use a fresh background Blender process for each script. The scripts initialize an empty scene.
 
@@ -42,3 +42,7 @@ The model comes from a private 1:7 simulator export. Keep the source geometry, c
 Run `python3 verify.py` from the checkout root to build and check all available vehicles. The packager invokes Blender when the model needs rebuilding. It checks `BLENDER`, then the executable search path, then the standard Mac application path. The converter uses Blender's Python and NumPy. The local build used Blender 5.2.1.
 
 To force a new conversion, run `blender -b -t 6 --python-exit-code 1 -P models/pb600.py` and then `python3 verify.py`. The converter writes `pb600.mesh`, `snowcat_rig.toml`, `sc_pb600.jpg` and front and rear previews (`PB600.jpg` and `PB600-rear.jpg`) under the ignored `build/models` directory. The three package assets can be reused without the original export. With neither the export nor cached assets, verification still exercises the PB600 controller and builds the other vehicles.
+
+## Prairie Iron
+
+Run `blender -b -t 6 --python-exit-code 1 -P models/iron.py` from the repository root. Inspect `C600.jpg`, `B16.jpg` and the coupled `Iron.jpg` in `build/models`. Promote both meshes, both rig TOMLs and the two `sc_*.jpg` station cards to `src/sc_iron` together. Copy `Iron.jpg` to `docs`. Each mesh has three independent body frames and six wheel groups. The preview assembles the two models at a representative saddle height and pitch. Keep the live gate sweep clear of both the throat and the landing shoes.
