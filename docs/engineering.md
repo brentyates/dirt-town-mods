@@ -12,6 +12,23 @@ Review every grading technique or defect for both the Prairie Cut PS14 and Prair
 - Compare previous and new ZIP contents and preserve vehicle IDs. Build one archive per vehicle on main. Run the manual controls, bail and auto-eject checks against the same PS14 ZIP. Use commits for rollback.
 - Verify on an expendable site in the game when available. Check raised and lowered targets, grade changes on actual slopes, changing load, manual takeover, cab controls and saving/reloading. Report simulator-only results as such.
 
+## Steering from rest
+
+The D9 v17 Flower Hill run recorded 34 full-left samples with zero travel demand. All had zero differential trim and 33 reported full drive load. In three consecutive manual samples the blade had 38–41 cm minimum clearance and zero cutting force. Left speed was 0.01 m/s and right speed was 0.03–0.04 m/s. These are periodic readings. The log lacks track contact loads, surface friction, selected range, brake pressure and measured yaw rate. It contains no equivalent full-right sample.
+
+The earlier pivot check put one contact at the middle of each belt. That verified drive direction but gave lateral friction no lever arm to oppose rotation. The [pivot sweep](../tests/mac_tracks.py) now runs the Mac mixer, drive histories, paired hydrostat, contact impulses and Jolt velocity calculations at 60 Hz with every station active. Full steering alone requests opposing belts on all four machines. The D9's settled range 1 target is ±1.056 m/s. Its pivot speed setting caps the range share, so increasing 0.86 has no effect in ranges 1 and 2.
+
+The table shows degrees turned in the first second from rest. The level fixture uses a material coefficient of 0.85 and a common squared radius of gyration of 3 m². End loading assigns each outermost station ten times the normal load of each interior station, holding total weight constant. Both directions matched in this case. The last column changes only lateral friction in the fixture.
+
+| Machine | Even, range 1 | End loaded, range 1 | End loaded, range 3 | End loaded, range 1 with lateral 0.60 |
+|---|---:|---:|---:|---:|
+| D9 | 27.04 | 0.69 | 0.72 | 30.15 |
+| M800 | 15.66 | 0.28 | 0.28 | 10.84 |
+| PB600 | 25.48 | 14.32 | 18.91 | 23.84 |
+| T320 | 0.25 | 0.03 | 29.49 | 0.17 |
+
+The D9's 540 kN drawbar limit and 1.125 m track offset give at most 607.5 kN·m of turning moment. In this fixture the opposing lateral friction limit rises from 419 to 637 kN·m as weight shifts out to the ends. That can stall the turn even with both belts commanded fully. This is a plausible mechanism on uneven ground. The fixture omits soil displacement, tools, slopes and dynamic redistribution of weight. Check live station loads and yaw before tuning. Reducing lateral grip globally could worsen sidehill drift. The T320's 5% crawl range separately limits pivots. The wheeled G14 and PS14 do not use the track mixer. No vehicle settings changed.
+
 ## Nine-point stick grading
 
 The D9 v17, G14 v17, PS14 v33 and PB600 v9 use the selected ROAD or PAD through the Mac fleet plugin. Use the normal grade key. The plugin measures nine equally spaced design elevations along the physical cutting edge. The PB600 uses the rigid centre section. The [fit](../native/blade_grade.hpp) takes the line between the tips as its reference and limits each sample's departure from that line to 40 mm before least squares. It constrains each fitted end to within 25 mm of the sampled tip before the rate limit.

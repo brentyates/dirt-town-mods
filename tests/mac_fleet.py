@@ -323,10 +323,12 @@ def run_fleet(path,archives=None):
         holds=grades(g,item) if 'grade_hold' in item else 0
         print(name,samples,'drives,',motion_tests(g),'motion readings,',moves,'valve commands,',holds,'grade poses,',
               gimbals(g,item),'gimbal poses passed')
-    from mac_tracks import track_tests
+    from mac_tracks import pivot_sweep, track_tests
     for name,(item,_) in machines.items():
         if 'hydrostatic_drive' in item:
             print(name,track_tests(g,item),'paired track cases passed')
+            print(name,'pivot degrees in 1 s (even, ends L/R, ends high, ends lateral 0.60)',
+                  pivot_sweep(g,item))
     trim_tests(g,machines['sc_d9'][0])
     moving_tests(g,machines)
     curves=wheel_tests(g,machines)

@@ -1,5 +1,5 @@
 """D2C66119 paired hydrostat, station grouping and static-ground impulses."""
-from math import isfinite
+from math import degrees, isfinite
 from struct import pack, unpack
 
 from mac_controls import MACHINE, STACK, arm
@@ -215,6 +215,53 @@ def check_contacts(g,item,hz):
             assert abs(v[0])<.1 and abs(v[2]-(a+b)/(hz*50000))<1e-6
             turns.append(w[1])
     assert turns[0]<0<turns[1] and abs(sum(turns))<1e-6
+
+
+def pivot_sweep(g,item):
+    """One second from rest, with lateral contact at every authored station."""
+    zero=(0,0,0)
+    dt=1/60
+    mass=sum(b['mass'] for b in item['body'])
+    shoe,=item['track_pair']
+    n,x=shoe['stations'],shoe['x']
+    low,_,high=g.ranges
+
+    def turn(sign,share,end_weight,lateral=None):
+        config=item if lateral is None else dict(item,track_pair=[dict(shoe,lateral_friction=lateral)])
+        tracks=Tracks(g,config)
+        _,_,left,right=g.drive(share,dict(travel=0,steering=sign))
+        assert (left,right)==(sign,-sign)
+        # Level, symmetric test bed in the carrier frame. Constrain pitch
+        # and roll by placing the mass centre in the contact plane. Use a
+        # common squared radius of gyration of 3 m² to isolate track settings.
+        body=RigidBody(g,mass,(3*mass,)*3,dt,gravity=zero)
+        unit=mass*9.81/(2*(n-2+2*end_weight))
+        rows=[(side,(x*(1-2*side),0,(i-(n-1)/2)*shoe['spacing']),
+               unit*(end_weight if i in (0,n-1) else 1))
+              for side in (0,1) for i in range(n)]
+        v=w=zero
+        angle=0
+        for _ in range(60):
+            body.forces((0,0,0,1),v,w,zero,zero)
+            speeds=(v[2]-x*w[1],v[2]+x*w[1])
+            tracks.demand(share,(left,right),speeds,dt=dt)
+            points=[(side,p,speeds[side],load) for side,p,load in rows]
+            tracks.stations(dt,zero,(0,0,1),points,(.85,.85))
+            v,w=tracks.apply(dt,(1,0,0),range(2*n))
+            angle+=degrees(w[1])*dt
+        return -sign*angle
+
+    # A centre contact has no lever arm for sideways scrub. Keep both
+    # directions in this test even when belt requests are exactly opposite.
+    even=turn(-1,low,1)
+    ends=turn(-1,low,10)
+    mirror=turn(1,low,10)
+    fast=turn(-1,high,10)
+    reduced=turn(-1,low,10,.60)
+    assert even>0 and min(ends,mirror)>-.01 and abs(ends-mirror)<.05
+    if shoe['lateral_friction']>.60:
+        assert reduced+.01>=ends
+    return tuple(round(a,2) for a in (even,ends,mirror,fast,reduced))
 
 
 def track_tests(g,item):
