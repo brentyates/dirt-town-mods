@@ -269,19 +269,33 @@ static int push(GPU& g) {
     f(b.p)[5]=radius;
     f(b.p)[6]=.65f;
     f(b.p)[104]=1/mass;
+    // Keep the 8 m cutting lane inside a 16 m collision field. Ejected
+    // grains may spill over its side edges during a long push.
+    constexpr int margin=16;
+    constexpr float offset=.25f*margin;
+    f(b.p)[7]=f(b.p)[22]=16;
+    u(b.p)[9]=64+64*65536;
     int count=0,added;
     std::cout<<std::setprecision(9);
     while(std::cin>>added){
         check(added>=0 && added<=256-count,"one workgroup exceeded");
         float pose[15];
         for(auto& v:pose) std::cin>>v;
-        b.plate(pose[0],pose[1],pose[2],width,height,depth,pose[3],pose[5]);
+        b.plate(pose[0]+offset,pose[1],pose[2]+offset,width,height,depth,pose[3],pose[5]);
+        f(b.tools)[1376*4]=1.f/16;
         auto box=f(b.tools)+1377*4;
         box[21]=pose[4];
         for(int i=0;i<9;i++) box[4+i+i/3]=pose[6+i];
-        for(int i=0;i<1024;i++) std::cin>>f(b.ground)[i];
+        float lane[1024];
+        for(float& v:lane) std::cin>>v;
+        for(int z=0;z<64;z++) for(int x=0;x<64;x++){
+            int col=std::clamp(x-margin,0,31),row=std::clamp(z-margin,0,31);
+            f(b.ground)[64*z+x]=lane[32*row+col];
+        }
         for(int i=count;i<count+added;i++){
             for(int j=0;j<3;j++) std::cin>>f(b.grains)[12*i+j];
+            f(b.grains)[12*i]+=offset;
+            f(b.grains)[12*i+2]+=offset;
             u(b.grains)[12*i+7]=1;
             u(b.grains)[12*i+11]=10<<8;
         }
@@ -292,9 +306,9 @@ static int push(GPU& g) {
         for(int i=0;i<3;i++) std::cout<<b.impulse(i)+b.impulse(i+4)<<' ';
         for(int i=0;i<count;i++){
             auto a=f(b.grains)+12*i;
-            check(u(b.grains)[12*i+7] && a[0]>=0 && a[0]<8 && a[2]>=0 && a[2]<8 &&
+            check(u(b.grains)[12*i+7] && a[0]>=0 && a[0]<16 && a[2]>=0 && a[2]<16 &&
                   a[1]>-1 && a[1]<5,"grain left test patch");
-            std::cout<<a[0]<<' '<<a[1]<<' '<<a[2]<<' ';
+            std::cout<<a[0]-offset<<' '<<a[1]<<' '<<a[2]-offset<<' ';
         }
         std::cout<<std::endl;
     }

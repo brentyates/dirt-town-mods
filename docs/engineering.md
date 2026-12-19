@@ -32,7 +32,7 @@ The native sampler measures the left, centre and right stations. It takes the me
 
 Run `python3 verify.py --retail` on the Mac. This rebuilds the same releases as the normal checks and runs the optional retail calculations on those exact archives. The Mac defaults to the Steam executable and looks for Python and Luau under `~/Library/Caches/PrairieFleetTests/bin`. Override with `DIRT_TOWN_GAME`, `DIRT_TOWN_EMU_PYTHON` (Python 3.11+ with Unicorn 2.1.4) and `LUAU` (tested with 0.751). Lua and a C++17 compiler are required. Without Luau the live fixture still uses Lua but the independent replay is skipped. Keep tools and game files outside the repo. A different executable digest stops the retail checks. Recheck the routines and data layout before accepting any new build.
 
-The runner reads selected instructions from the local D2C66119 executable. It runs them under instruction limits with separate synthetic memory, four library callbacks and a single-threaded lock stub. It never starts Steam or the game. Python builds the input structures from the released TOML. This bypasses the retail parser, real key bindings, save loading and game scheduler. The cutting face and ground-enabled boxes stand in for the final collision geometry. Curved plate tessellation and the classification of decorative shapes remain unverified.
+The runner reads selected instructions from the local D2C66119 executable. It runs them under instruction limits with separate synthetic memory, five library callbacks, a single-threaded lock stub and a private thread-local buffer. It never starts Steam or the game. Python builds the input structures from the released TOML. This bypasses the retail parser, real key bindings, save loading and game scheduler. The cutting face and ground-enabled boxes stand in for the final collision geometry. Curved plate tessellation and the classification of decorative shapes remain unverified.
 
 The six-archive run covered 630 input and range combinations, 240 motion readings including invalid body handles, 2,580 powered ram commands plus engine-off checks, 219 gimbal poses and 6,075 grade poses on the five grade-equipped machines. Another 264 D9 traction corrections from the plugin passed through the retail track mixer. This checks the left and right requests. Actual belt slip still requires ground contact.
 
@@ -73,17 +73,40 @@ Those individual surface, plate and wheel checks remain independent. The T320 pl
 
 ### D9 push test and fleet control changes
 
-Run `python3 verify.py --retail` on the supported Mac. Open `build/d9-push.html` and switch between the six runs at the same time on the slider. The side view draws a schematic at the logged positions. It shows the centre strip of the soil bed and projects loose material from the full width of the blade. All six runs start from rest in first range at full forward demand. The 3.5 second test reaches a 15 cm rise. It never opens a game window, loads a save or issues live inputs.
+Run `python3 verify.py --retail` on the supported Mac. Open `build/d9-push.html` and switch between the nine runs at the same time on the slider. The side view draws a schematic at the logged positions. It shows the centre strip of the soil bed and projects loose material from the full width of the blade. All nine runs start from rest in first range at full forward demand. Each covers five seconds at 60 Hz on a 15 cm rise. The checks retain the original 3.5 second comparison window. It never opens a game window, loads a save or issues live inputs.
 
 **Where the measurements come from**
 
 1. The packaged D9 step runs in Lua. It receives the updated pitch, tool pose, speed, belt speeds, terrain clearances and load. The upstream Luau replay checks the same lift, bank and track-trim outputs on each recorded input. The fixture supplies the level target, nine sample locations, travel demand and plugin channels.
 2. The installed ARM64 calculations handle terrain queries, the blade reference, grade errors, valve commands, seat mixing, hydrostatic demand and power sharing, contact friction limits, the two-track bounded impulse solve and belt speed feedback. The fixture constructs the inverse mass matrix, velocity residuals, compliance and bounds. The two-track calculation is tested separately across the four crawlers, three ranges and three tick rates with forward, reverse, pivots, braking, free spin and loss of grip on either side.
-3. The test integrates six components of motion for one compound chassis. It uses the three authored masses and neutral inertia boxes, 16 compliant support stations, lateral scrub, rolling resistance and the lift and tilt pivots. A simplified actuator follows 70% of each position increment. The chassis assumptions include small angles, a fixed inertia tensor, full available engine power and no hydraulic power deduction.
-4. The fixture measures the newly swept strip in 1 cm increments along travel. Cutting resistance comes from cross-sectional area times a chosen soil strength. Each 15.625 L detached parcel enters the same live Metal collision bed. The installed grain kernels step it against the moving face and one another. Normal and tangential impulses return to the chassis on the next tick. Every step checks the bed loss against live parcel volume and the unallocated remainder. Final deposition bins the last positions for a volume check. This step does not predict settled pile shape.
-5. The firm and disconnected runs isolate the effect of grain reaction. Mean track pull over the last 90 ticks was 286.0 kN with feedback and 256.5 kN without it. The raised pass must cut nothing. On low grip, freezing the arm after a second must stall the machine and letting AUTO work must restore motion. The hard bed checks repeated overload. The report tracks total cut separately from parcels that travelled forward.
+3. The installed Jolt instructions now apply gravity, force and torque, rotate the inverse inertia, limit speed and integrate position and orientation. The track solver uses a prediction. The final motion step starts again from the original state with track forces included. Checks cover a rotated asymmetric body, speed limits and one second of free fall and rotation at 30, 60 and 120 Hz. The fixture combines the three authored masses and neutral inertia boxes into one body. It supplies the lift and tilt pivots, a 70% actuator response per tick, lateral scrub, rolling resistance and 16 compliant supports.
+4. The game's dry material calculation provides both cutting pressure and the bearing limit under each loaded station inside the test bed. The retail calculation reads neighbouring columns, including heights one and two cells away. On a flat patch the chosen loose, half-packed and fully packed reference cases return 370, 463 and 740 kPa. Raising one column 10 cm above its neighbours reduces its resistance to 60% of the flat result. These are synthetic material settings.
+5. After a rigid approach the fixture projects rectangular shoe patches onto 25 cm cells. Retail code projects travel along the track axis. The test uses the station spacing as the patch length and load-weights overlapping exposures. The retail dry compaction calculation updates the 16-bit packing fraction and reduces layer thickness. Each cell carries that state into the next contact. Zero load, saturation, repeated passes, forward and reverse motion, thin layers and depth limits have separate checks. In the depth check, settings below the material's 20 cm depth floor give the same shrink. The D9's 36 cm setting gives 1.8 times as much on a thick layer.
+6. The fixture measures swept area in 1 cm increments along travel and converts the material pressure to a bounded cutting force. Each 15.625 L parcel enters a 16 m square Metal collision field surrounding the 8 m lane. The installed grain kernels return normal and tangential impulses to the chassis on the following tick. The volume check accounts separately for compression, live grains including spill, and the fractional parcel at the edge. Final binning does not predict settled pile shape.
+
+**Comparisons.** Firm soil and No packing isolate settlement. Prepacked rise starts at the same height after 120 synthetic load steps at 160 kPa. Low grip and Soft ground use the same 0.15 grip with bearing parameters of 1,000 and 380 kPa respectively. Fixed lift holds the arm after the first second of the low-grip pass. No grain drag disconnects only the loose material reaction. Blade up must produce zero cut even with the tracks compressing soil.
+
+**Five-second offline results.** This is one run of the new setup. Small differences in particle contacts can change the last few ticks. Slow ticks count speeds below 0.15 m/s after the first second. Settlement is the deepest compression of a cell anywhere on the bed. It excludes material removed by cutting.
+
+| D9 v13 | Travel | Cut | Slow ticks | Settlement |
+| --- | ---: | ---: | ---: | ---: |
+| Firm soil | 4.96 m | 2.434 m³ | 0 | 17.0 mm |
+| Blade up | 5.06 m | 0.000 m³ | 0 | 17.8 mm |
+| Low grip | 3.73 m | 0.862 m³ | 23 | 15.4 mm |
+| Fixed lift | 1.66 m | 0.363 m³ | 183 | 5.1 mm |
+| Hard cut | 3.76 m | 0.745 m³ | 25 | 14.0 mm |
+| Soft ground | 3.29 m | 0.867 m³ | 40 | 15.0 mm |
+| No packing | 4.96 m | 2.429 m³ | 0 | 0.0 mm |
+| Prepacked rise | 4.95 m | 2.418 m³ | 0 | 16.9 mm |
+| No grain drag | 4.97 m | 2.466 m³ | 0 | 17.0 mm |
+
+Mean pull from 2.0 to 3.5 seconds was 285.7 kN with loose grain feedback and 253.8 kN without it. Prepacking the rise increased mean cutting resistance from 171 to 179 kN over five seconds. Five parcels left the central lane in the firm pass and stayed in the surrounding collision field.
+
+**Important failure cases.** The hard pass recovered during the original window and stalled again near the end. Soft ground produced a second slowdown, about 9 degrees of nose-down pitch and a brief edge excursion about 20 cm below target. The support model allows the front of the chassis to sink considerably farther than the surface compacts. A longer exploratory run with packing disabled exceeded the 0.2 radian pose limit. Keep that guard in place. Verify support forces, pitch and edge clearance against live data before changing the D9 controller based on this result.
 
 **D9 v13.** After a confirmed bog, the controller feathers the return into the same bank for up to 1.5 seconds. Under heavy drive load a buried edge can request lift again as forward speed returns. Manual takeover, a turn or reversing clears this intervention. Normal power, blade rates and track settings are unchanged.
+
+The following earlier 3.5 second comparisons used the original simplified body and fixed cutting pressure. Keep these as historical controller measurements.
 
 | 60 Hz synthetic pass | v12 travel | v13 travel | v12 cut | v13 cut | Ticks below 0.15 m/s after 1 s, old → new |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -103,7 +126,7 @@ In a separate eight-bed comparison, the four hardest cases (950–1300 kPa) each
 | T320 v9 | A braked stop or rollback beyond 0.025 m/s blocks further automatic lowering. Cutting and lifting can continue. | Held 1 m depth within 15 mm during a deeper request on the brake. Reached 3 m after release at all three test rates. |
 | M800 v8 | Skip the extra timber pressure pulse on reverse selection or a steering demand of 20% or more. | With contact present, the pulse stays off through braking, reverse and turning, then resumes on a straight approach. |
 
-**Limits and live follow-up.** The retail world, chassis joint solver, grouser penetration, compaction and conversion of intact soil to grains remain outside this test. Soil strength, effective contact area, the cut impulse proxy and a single planar blade face are approximations. The plate omits the curved mouldboard and wings. Compare measured speed, pitch, edge position and time to recover on the same uphill run before tuning machine power. The straight test does not establish sidehill stability, pile retention, tree cutting, water interaction or frame rate. All six new releases still require in-game testing.
+**Limits and live follow-up.** The retail world, multi-body joint solver, grouser penetration and conversion of intact soil to grains remain outside this test. The test assumes full available engine power without hydraulic draw. Material values, contact area, suspension compliance, the cut impulse reported to the controller and the planar blade face are assumptions. The plate omits the curved mouldboard and wings. Compare measured speed, pitch, edge position and time to recover on the same uphill run before tuning machine power. The straight test does not establish sidehill stability, pile retention, tree cutting, water interaction or frame rate. All six new releases still require in-game testing.
 
 ## Keyboard conventions for the fleet
 
@@ -662,6 +685,8 @@ The [native API inventory and first live checks](mac-scripting.md) cover Steam b
 `tests/cut_load.lua` now runs the packaged controller twice with the same unmodified grade signal. Only the apron position at AUTO engagement differs. It reads dry body mass (30,800 kg), rated power (284 kW) and rimpull (205 kN) from the package. The test assumes a 10 cm bite, 1 m/s speed limit, constant drag of 8% of rimpull and cutting resistance proportional to depth. Four of ten seconds use 120% of rimpull at full depth, otherwise 45%. This is a timed load, so both variants face it for the same duration.
 
 The test uses synthetic drive demand above 90%, resistance above 70% of rimpull and forward speed below 0.7 m/s for 0.2 s. Relief rises at 60 mm/s up to 60 mm and decays at 25 mm/s. The controller applies this offset internally. No actuator, stick or save gets an extra command. The G14 keeps the requested finishing grade throughout its own tests.
+
+The following earlier 3.5 second comparisons used the original simplified body and fixed cutting pressure. Keep these as historical controller measurements.
 
 | 60 Hz synthetic pass | Fixed target | Temporary relief |
 | --- | ---: | ---: |

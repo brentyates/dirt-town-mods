@@ -1,5 +1,5 @@
 """Build-specific retail seat, lever and grade fixtures. All pointers are guest offsets."""
-from math import asin, atan2, cos, hypot, radians, sin
+from math import pow, asin, atan2, cos, hypot, radians, sin
 from struct import calcsize, pack, unpack
 
 from unicorn import UC_HOOK_CODE, UC_PROT_READ, UC_PROT_EXEC
@@ -29,6 +29,16 @@ class Retail(GameMath):
         (0x243fe0,0x24433c),  # hydrostatic drive request and power sharing
         (0x29ed1c,0x29ed60), (0x29ef04,0x29ef8c),  # two bounded track impulses
         (0x2a3844,0x2a3a28),  # belt speed and load feedback
+        (0x5fe504,0x5fe63c), (0x5f1a14,0x5f1b58),  # layer and column queries
+        (0xb1c460,0xb1ca58), (0x11e14a0,0x11e14c0), (0x11d6520,0x11d6528),  # exposed ground
+        (0xb1afdc,0xb1b5f8),  # cell cut and bearing resistance
+        (0xb2d498,0xb2d4d0),  # longitudinal footprint travel for compaction
+        (0xb11040,0xb1118c), (0xb112d0,0xb11310),  # dry, non-vibratory packing
+        (0xb114ac,0xb11570), (0xb11734,0xb11898),  # quantization and layer shrink
+        (0x1332470,0x1332474),  # simulation timestep
+        (0xf75540,0xf75968),  # Jolt ApplyGravity, one dynamic body
+        (0xf76d58,0xf770a0), (0xf7715c,0xf7718c),  # IntegrateVelocity, discrete motion
+        (0x11cf0b0,0x11cf0c0), (0x11cc730,0x11cc740),  # DOF masks
         (0x29b5bc,0x29b650), (0x29cc68,0x29d138),  # wheel solve and brake branches
         (0x162be0,0x162d20), (0x149600,0x1498a8),  # ram command, rate and limiter
         (0x1487c4,0x148bd8),  # physical position reader
@@ -39,12 +49,12 @@ class Retail(GameMath):
 
     def __init__(self,path):
         super().__init__(path)
-        # Model four imported library functions in the guest. Do not
+        # Model selected imported library functions in the guest. Do not
         # resolve arbitrary host symbols or call through guest pointers.
         cpu=self.cpu
         cpu.mem_map(BASE+RETURN,4096,UC_PROT_READ|UC_PROT_EXEC)
         cpu.mem_map(BASE+0x111b000,4096,UC_PROT_READ|UC_PROT_EXEC)
-        for offset in (0x111bbac,0x111b7b0,0x111bcc0,0x111b78c):
+        for offset in (0x111bbac,0x111b7b0,0x111bcc0,0x111b78c,0x111bf78):
             cpu.hook_add(UC_HOOK_CODE,self.library,begin=BASE+offset,end=BASE+offset)
         cpu.mem_map(BASE+0x1329000,4096,UC_PROT_READ)
         self.put(BASE+0x1329dc8,'Q',CONTEXT+32)
@@ -69,6 +79,10 @@ class Retail(GameMath):
         # One moving physics body in a single-threaded test world.
         # The shared lock callback returns a null token (no unlock needed).
         cpu.hook_add(UC_HOOK_CODE,self.library,begin=BASE+RETURN+4,end=BASE+RETURN+4)
+        # One guest thread with the neighbourhood cache disabled.
+        cpu.mem_map(BASE+0x133d000,4096,UC_PROT_READ)
+        self.put(BASE+0x133d808,'Q',BASE+RETURN+8)
+        cpu.hook_add(UC_HOOK_CODE,self.library,begin=BASE+RETURN+8,end=BASE+RETURN+8)
         self.put(CONTEXT+0x10,'Q',WORLD)
         self.put(WORLD+0x28,'Q',PHYSICS)
         self.put(PHYSICS+0x38,'Q',SYSTEM)
@@ -81,6 +95,8 @@ class Retail(GameMath):
     def library(self,cpu,pc,size,data):
         if pc==BASE+RETURN+4:
             cpu.reg_write(arm.UC_ARM64_REG_X0,0)
+        elif pc==BASE+RETURN+8:
+            cpu.reg_write(arm.UC_ARM64_REG_X0,0x5f800)
         elif pc==BASE+0x111bcc0:
             n=cpu.reg_read(arm.UC_ARM64_REG_X2)
             assert 0<n<=22
@@ -91,7 +107,7 @@ class Retail(GameMath):
             if pc==BASE+0x111b78c:
                 value=asin(x)
             else:
-                fn={BASE+0x111bbac:hypot,BASE+0x111b7b0:atan2}[pc]
+                fn={BASE+0x111bbac:hypot,BASE+0x111b7b0:atan2,BASE+0x111bf78:pow}[pc]
                 value=fn(x,self.number(arm.UC_ARM64_REG_S1))
             cpu.reg_write(arm.UC_ARM64_REG_S0,int.from_bytes(pack('<f',value),'little'))
         cpu.reg_write(arm.UC_ARM64_REG_PC,cpu.reg_read(arm.UC_ARM64_REG_LR))
