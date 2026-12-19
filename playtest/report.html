@@ -1,0 +1,58 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prairie fleet • Playtest replay</title>
+<style>
+*{box-sizing:border-box}body{font:15px system-ui;background:#151b1e;color:#f1f4ef;margin:3vw auto;max-width:1240px;padding:0 18px}
+header,nav,section{display:flex;align-items:center;gap:16px}header{justify-content:space-between}h1{font-size:22px}h2{font-size:13px;color:#c1cdc9;letter-spacing:.08em;text-transform:uppercase}
+button{background:#ffe084;border:none;border-radius:6px;padding:10px 18px;font-weight:700}input{flex:1;accent-color:#ffe084}
+section{align-items:stretch;flex-wrap:wrap;margin:16px 0}article{background:#20292d;flex:1;min-width:270px;padding:14px;border-radius:9px;overflow:hidden}
+img,canvas{width:100%;display:block}pre,output{font:13px ui-monospace,monospace;line-height:1.55;white-space:pre-wrap}small{color:#adbbb9}#view{flex:1.7}
+</style>
+<header><h1>Prairie fleet · <span id="machine"></span></h1><output id="time"></output></header>
+<nav><button id="go">Play</button><input aria-label="Replay timeline" id="seek" min="0" type="range" value="0"><output id="tick"></output></nav>
+<section><article id="view"><h2>Game window</h2><img id="shot" alt="Game window at the selected time"><small id="age"></small></article>
+<article><h2>Route · 5 m grid</h2><canvas id="map" width="640" height="456"></canvas><small>Yellow shows heading. Orange marks nearby machines.</small></article></section>
+<section><article><h2>Seat controls</h2><pre id="axes"></pre></article>
+<article><h2>Terrain elevation · m</h2><pre id="terrain"></pre></article>
+<article><h2>Machine</h2><pre id="loads"></pre></article></section>
+<script>
+const data=/*SAMPLES*/, el=id=>document.getElementById(id), seek=el('seek'), go=el('go'), c=el('map').getContext('2d');
+seek.max=data.length-1;
+const path=data.map(r=>r.sample.position), range=i=>path.reduce(([lo,hi],p)=>[Math.min(lo,p[i]),Math.max(hi,p[i])],[Infinity,-Infinity]);
+const [x0,x1]=range(0), [z0,z1]=range(2), scale=Math.min(580/Math.max(x1-x0,10),390/Math.max(z1-z0,10));
+function pt(x,z){return [320-scale*(x-(x0+x1)/2),228-scale*(z-(z0+z1)/2)]}
+function line(a,b,color,w){c.strokeStyle=color;c.lineWidth=w;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke()}
+function draw(i){
+ const row=data[i],s=row.sample,[x,y,z]=s.position,t=s.ms-data[0].sample.ms;
+ el('machine').textContent=s.vehicle; el('time').textContent=(t/1000).toFixed(2)+' s  ·  '+(s.background?'background':'foreground');
+ el('tick').textContent='Tick '+s.tick;seek.value=i;
+ el('view').hidden=!row.image;
+ if(row.image){el('shot').src=row.image+'.jpg';el('age').textContent=(s.ms-row.image)+' ms since image'}
+ c.clearRect(0,0,640,456);
+ const grid=5*scale;
+ if(grid>4){
+  for(let u=pt(0,0)[0]%grid;u<640;u+=grid)line([u,0],[u,456],'#35434a',1);
+  for(let v=pt(0,0)[1]%grid;v<456;v+=grid)line([0,v],[640,v],'#35434a',1);
+ }
+ c.beginPath();c.strokeStyle='#80b5a9';c.lineWidth=4;
+ for(let j=0;j<=i;j++) c.lineTo(...pt(path[j][0],path[j][2]));c.stroke();
+ const f=Math.sin(s.yaw),g=Math.cos(s.yaw),[u,v]=pt(x,z);
+ for(let [slot,l,d] of s.near){
+   let [a,b]=pt(x+l*g+d*f,z-l*f+d*g);
+   c.fillStyle='#ef9a6a';c.fillRect(a-6,b-6,12,12);
+ }
+ c.save();c.translate(u,v);c.rotate(-s.yaw);c.fillStyle='#ffe084';c.beginPath();c.moveTo(0,-19);c.lineTo(-11,11);c.lineTo(11,11);c.fill();c.restore();
+ const n=v=>v==null?'    —':v.toFixed(2).padStart(6);
+ el('axes').textContent='              User   Sent   Next\n'+s.controls.map((key,j)=>key.padEnd(12)+n(s.raw[j])+' '+n(s.sent[j])+' '+n(row.request?.[j===2?'brake':key])).join('\n');
+ el('terrain').textContent='Ahead    Left  Centre  Right\n'+[13,8,4,0,-5,-9].map((d,j)=>String(d).padStart(3)+' m  '+s.ground.slice(15-3*j,18-3*j).map(n).join(' ')).join('\n');
+ el('loads').textContent='State    '+s.state+'\nSpeed    '+n(row.velocity)+' m/s\nRange    '+n(s.range)+'\nXYZ      '+s.position.map(n).join(' ')+
+  (s.pull?'\nPull kN  '+s.pull.map(v=>n(v/1000)).join(' ')+'\nLoad kN  '+s.normal.map(v=>n(v/1000)).join(' '):'')+
+  '\n\nClearance at pivots · m\n'+Object.entries(s.bodies).map(([key,b])=>key.padEnd(16)+n(b[7])).join('\n');
+}
+let timer;
+function pause(){clearTimeout(timer);timer=null;go.textContent='Play'}
+function play(i){draw(i);if(i+1>=data.length)return pause();timer=setTimeout(()=>play(i+1),data[i+1].sample.ms-data[i].sample.ms)}
+go.onclick=()=>{if(timer)return pause();go.textContent='Pause';play(+seek.value===data.length-1?0:+seek.value)};
+seek.oninput=()=>{pause();draw(+seek.value)};draw(0);
+</script>

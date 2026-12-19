@@ -1,0 +1,153 @@
+"""Test plans with synthetic poses. Optionally run the Mac socket/seat adapter."""
+import contextlib
+import math
+import json
+import sys
+import shutil
+from pathlib import Path
+import subprocess
+import tempfile
+import time
+from types import SimpleNamespace
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'playtest'))
+import bridge
+from driver import Driver,Halt,plan
+
+controls=['travel','steering','brake','pick','lift','curl','rake','deeper']
+def frame(t=0,x=0,z=0,yaw=0,vehicle='sc_r30'):
+    return dict(sample_ms=t,position=[x,0,z],yaw=yaw,controls=controls,ground=[0.]*18,near=[],vehicle=vehicle)
+
+def rejected(fn):
+    try: fn()
+    except Halt: return
+    raise AssertionError('Accepted an unsafe instruction')
+
+def courses():
+    for item in ({'go':1,'axes':{'travel':.7}}, {'turn':181}, {'go':float('nan')},
+                 {'go':0,'to':[0,0]}, {'hold':300},{'go':1,'axes':{'lift':-1.1}}):
+        rejected(lambda: plan([item],controls,True))
+    rejected(lambda: plan([{'turn':10}],controls,False))
+    for hz in (12,30,60):
+        for vehicle in ('sc_r30','sc_line14'):
+            route=[{'go':5,'speed':.75},{'go':-3},{'hold':.65,'axes':{'lift':1}}]
+            if vehicle=='sc_r30': route.extend([{'turn':90},{'to':[-5,2]}])
+            f=frame(vehicle=vehicle)
+            d=Driver(route,f)
+            x=z=yaw=raised=0
+            for tick in range(1,60*hz):
+                f=frame(round(tick*1000/hz),x,z,yaw,vehicle)
+                command=d.next(f)
+                if command is None: break
+                speed=command.get('travel',0)
+                yaw-=command.get('steering',0)*(1 if d.tracked else speed)/hz
+                z+=speed*math.cos(yaw)/hz
+                x+=speed*math.sin(yaw)/hz
+                raised+=command.get('lift',0)/hz
+            assert command is None and abs(z-2)<.5 and .48<raised<.8
+            if d.tracked: assert abs(x+5)<.5 and abs(yaw+math.pi/2)<.15
+    for obstacle in (dict(outside=1<<10),dict(near=[[7,1,8]]),dict(ground=[0]*9+[4]*9),dict(sample_ms=400)):
+        d=Driver([{'go':6}],frame())
+        rejected(lambda: d.next({**frame(40),**obstacle}))
+    for metric,op,target in [('clearance','>=',2),('pitch','<=',-15),('bank','>=',10)]:
+        d=Driver([dict(hold=3,axes={'lift':1},until=['box',metric,op,target])],frame())
+        assert d.next(dict(frame(40),bodies={'box':[0,1,0,0,0,1,0,1]}))['lift']==1
+        assert 'lift' not in d.next(dict(frame(80),bodies={'box':[0,3,0,0,-.5,.8,.2,3]}))
+    d=Driver([dict(hold=.1,axes={'lift':1},until=['box','clearance','>=',2])],frame())
+    rejected(lambda:d.next(dict(frame(120),bodies={'box':[0,1,0,0,0,1,0,1]})))
+    d=Driver([{'go':5,'recover':True}],frame())
+    commands=[]
+    try:
+        for i in range(1,250): commands.append(d.next(frame(50*i)))
+    except Halt as exc: assert 'progress' in str(exc)
+    else: raise AssertionError('Did not abort second stall')
+    assert any(c.get('travel',0)<0 for c in commands)
+    print('Playtest forward, reverse, pivot, waypoint, implement, gap, stall, terrain and obstacle checks passed')
+
+
+def session(host):
+    with tempfile.TemporaryDirectory(prefix='prairie-test-',dir='/tmp') as root:
+        proc=subprocess.Popen([host,root])
+        try:
+            for _ in range(100):
+                if Path(root,'pid').is_file(): break
+                if proc.poll() is not None: raise AssertionError(proc.returncode)
+                time.sleep(.025)
+            with contextlib.closing(bridge.Link(root)) as link:
+                bridge.current_site=lambda pid:'Fixture'
+                args=SimpleNamespace(vehicle='sc_r30',site='Fixture',foreground=False)
+                start=bridge.probe(link,args)
+                assert start['controls']==controls and 'box' in start['bodies']
+                link.send(bridge.AWAY)
+                for _ in range(25):
+                    f=link.send(bridge.DRIVE,{'travel':.6,'pick':1})
+                    time.sleep(.015)
+                assert f['position'][2]>100.15 and f['sent'][3]==1
+                time.sleep(.32)
+                link.epoch=None
+                f=link.send()
+                assert f['state']=='timeout' and not f['active'] and f['sent'][2]==1 and not f['sent'][0],f
+                print('Mac test socket, native seat, telemetry, takeover timeout and brake passed')
+                # Exercise the actual probe, route, final stop and report writer.
+                bridge.BUILD=Path(root)
+                args.action='run'
+                args.images=False
+                args.route=Path(root,'sample.json')
+                args.route.write_text('[{"go":0.75,"axes":{"pick":1}},{"hold":2,"axes":{"lift":1},"until":["box","clearance",">=",0.72]}]')
+                bridge.run(link,args)
+                out,=Path(root).glob('pass-*')
+                frames=[json.loads(row) for row in (out/'trace.jsonl').read_text().splitlines()]
+                assert any(row['sample']['sent'][4]==1 for row in frames)
+                assert .72<=frames[-1]['sample']['bodies']['box'][7]<1
+                assert frames[-1]['sample']['position'][2]-frames[0]['sample']['position'][2]>.3
+                replay=(out/'replay.html').read_text()
+                assert '/*SAMPLES*/' not in replay and 'sc_r30' in replay
+                if shutil.which('node'):
+                    subprocess.run(['node','--check'],input=replay.split('<script>')[1].split('</script>')[0],
+                                   text=True,check=True)
+        finally:
+            if proc.poll() is None: proc.terminate()
+            proc.wait(timeout=3)
+
+def retail(game,machines):
+    # The hook supplies input to the normal scripted step. Exercise the
+    # downstream seat and drive functions with the driver's real requests.
+    from mac_controls import Retail
+    from mac_tracks import Tracks
+    import tomllib
+    g=Retail(game)
+    with game.open('rb') as f:
+        f.seek(0x14acbc)
+        assert f.read(16).hex()=='e923b96dfc6f01a9fa6702a9f85f03a9'
+    for name,(item,_) in machines.items():
+        manifest=tomllib.loads((Path(__file__).parents[1]/'src'/name/'mod.toml').read_text())
+        vehicle=manifest['item'][0]['id']
+        assert vehicle in bridge.VEHICLES
+        g.seat(item)
+        assert g.keys[:2]==['travel','steering'] and g.keys[2] in ('brake','stop')
+        count=0
+        for scenario in ([{'go':3,'axes':{'lift':.4}}],[{'go':-2}],[{'hold':1}],[{'turn':45}]):
+            if 'turn' in scenario[0] and not g.tracked: continue
+            start=frame(vehicle=vehicle)
+            start['controls']=g.keys
+            d=Driver(scenario,start)
+            if g.tracked: tracks=Tracks(g,item)
+            for step in range(1,16):
+                command=d.next(dict(start,sample_ms=step*40))
+                if 'brake' in command: command={**command,g.keys[2]:command['brake']}
+                result=g.drive(g.ranges[0],command)
+                for key in g.keys:
+                    assert abs(g.lever(key)[0]-command.get(key,0))<.0001
+                if g.tracked:
+                    (left,right),brake,_=tracks.controls(1/60,g.ranges[0],result[-2:],command.get('brake',0))
+                    assert max(abs(left),abs(right),abs(brake))<=1.001
+                    if step==15:
+                        if 'turn' in scenario[0]: assert left>0>right
+                        if 'hold' in scenario[0]: assert brake>0
+                        if 'go' in scenario[0]: assert left*scenario[0]['go']>0 and right*left>0
+                count+=1
+        print(vehicle,count,'playtest requests through the retail seat passed')
+
+
+if __name__=='__main__':
+    courses()
+    if len(sys.argv)>1: session(sys.argv[1])

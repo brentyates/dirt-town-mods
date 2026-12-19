@@ -1,0 +1,9 @@
+[
+  {"go": 8, "speed": 0.55, "axes": {"pick": 1}, "timeout": 45},
+  {"hold": 2},
+  {"hold": 8, "axes": {"lift": 1}, "until": ["box", "clearance", ">=", 3.1]},
+  {"hold": 1},
+  {"hold": 8, "axes": {"curl": -1}, "until": ["box", "pitch", "<=", -42]},
+  {"hold": 2},
+  {"hold": 6, "axes": {"curl": 1}, "until": ["box", "pitch", ">=", 5]}
+]

@@ -1,0 +1,52 @@
+# Dirt Town playtest bridge
+
+This is a local test driver for the Mac build with UUID D2C66119. Ordinary launches leave the driver dormant. Only an explicit test launch creates a private session. Driving the game changes the site and can trigger normal saves. Use an authorized single-player test site. The bridge does not edit saves, bindings, grade sticks or Steam files.
+
+## Build
+
+Set `DIRT_TOWN_MAC_SDK` to an external checkout of Mac Loader 0.11.0, then run `sh playtest/build.sh`. The build produces the driver and optional capture helper under `build/playtest`. With the game closed, install `prairie_playtest.dylib` in `~/Library/Application Support/Dirt Town/macloader/mods/prairie_playtest/`. The library remains idle unless the test launcher provides its session directory. Rebuild and check the game signature, seat layout, loader and camera after updates.
+
+## First drive
+
+1. Once authorized to start the game, make sure Steam is running. From the checkout use `python3 playtest/bridge.py launch` and keep the printed directory as `$SESSION`. This runs the Steam executable with the existing Mac loader. The initial launch and site selection can take focus.
+2. Check the actual job ticket, player, site and vehicle visually. Pick an open area. Sit in a fleet vehicle, start the engine, set range 1 and park with cruise, AUTO and other toggles off. Leave the game unpaused with menus closed. Switch to another app. Keep the game window open. Minimizing it or changing Spaces may suspend frames.
+3. Run the read-only checks below. The probe requires the exact logged site, selected machine, two seconds of advancing ticks and recent input samples while unfocused. Check for other machines, trees, ledges and water visually. Use the status request again to see the vehicle's named controls. Try a short drive on clear ground before any working pass.
+
+```sh
+python3 playtest/bridge.py status "$SESSION"
+python3 playtest/bridge.py probe "$SESSION" --site 'Flower Hill' --vehicle sc_r30
+python3 playtest/bridge.py watch "$SESSION" --seconds 10 --images
+python3 playtest/bridge.py aim "$SESSION" 0.50 0.68
+```
+
+`aim` projects a normalized point in the rendered viewport onto the ground up to 100 m away. The origin is top left. It ignores intervening props, machines and water. Check the camera and target before use. The driver does not move the desktop pointer or steer the camera.
+
+4. To run the example only when the lane and dump area are clear, use the following command. The R30 picks for eight metres, closes, lifts until the hopper pivot is 3.1 m above local ground, tips to −42°, then rolls back. It ends with the arms raised. This route still needs field testing.
+
+```sh
+python3 playtest/bridge.py run "$SESSION" playtest/r30.json --site 'Flower Hill' --vehicle sc_r30 --images
+```
+
+**To stop**, bring the game back to the front during a background run or use `python3 playtest/bridge.py stop "$SESSION"` from another terminal. Actual vehicle input takes priority. Escape, a known menu, a lost driver or a focus change disarms the driver. With no manual input, cancellation requests up to 1.8 seconds of brake while the seat is processing input. A paused game cannot brake until it runs again. Check the vehicle is stationary before walking away. Quit the game normally. The private directory under `/tmp` contains a PID and socket, and is disposable after exit.
+
+## Route format
+
+A JSON array holds up to 512 segments. Each segment has one motion instruction. The maximum run is one hour. Each new waypoint starts from the actual stopping point of the last segment.
+
+| Instruction | Meaning |
+| --- | --- |
+| `{"go":-4,"speed":0.6}` | Reverse 4 m at a target 0.6 m/s using heading and position feedback. Positive drives forward. |
+| `{"to":[40,53],"reverse":true}` | Approach absolute world X and Z in reverse. The maximum leg is 100 m. |
+| `{"turn":45}` | Pivot right 45 degrees on tracks. Negative turns left. |
+| `{"hold":1.5,"axes":{"lift":0.6}}` | Hold the brake and request 60% positive lift for 1.5 seconds. Axis signs depend on the actual machine. |
+| `{"hold":6,"axes":{"lift":1},"until":["box","clearance",">=",2]}` | Stop lifting at 2 m above local ground. Abort if the target is missed after 6 seconds. |
+
+`until` supports clearance in metres and pitch or bank in degrees, with `>=` or `<=`. The measurement is at the authored body origin. Cutting tips and corners may be elsewhere. For `axes`, use the control names from `status` and normalized values between −1 and 1. Use 0 or 1 for toggles and buttons. Unspecified axes return to zero. The bridge uses the range already selected. Gear changes, built-in grade commands, camera rotation, menus and seat changes still need separate interaction. `--foreground` explicitly changes the required focus for `probe` and `run`.
+
+Travel stops on a blocked path, large ground discontinuity, stale observation, loss of the seat, diverging position or a segment deadline (default 120 seconds). Set `timeout` in seconds to shorten it. `"recover":true` allows one short, opposite-direction attempt after a stall with the implements released. Only enable this after checking behind the vehicle. Terrain and machine checks do not detect every obstacle, including rocks and trees. No path planning around arbitrary obstacles is assumed.
+
+## Replay
+
+`watch` and `run` write a local trace and a standalone `replay.html` in the printed pass directory. If stopped abruptly, rebuild with `python3 playtest/report.py "$PASS"`. The map shows the actual travelled path. User is the seat input before the bridge, Sent is the last value passed to the vehicle, and Next is the following request. Prairie Fleet and the game may filter it further. The map, loads, heights, range and seat inputs are telemetry. The speed is a filtered estimate from changes in position.
+
+`--images` uses ScreenCaptureKit with a single window owned by the exact game PID. It requires existing Screen Recording permission. The helper saves timestamped JPEGs and `latest.jpg`, with no sound or cursor. It stops at roughly 512 MiB of frames. Capture failure stops the requested image-assisted run. Timestamps align frames to samples approximately. The bridge does not perform live image recognition. Inspect frames between legs. The trace, images and replay remain under the ignored build directory.

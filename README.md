@@ -9,7 +9,7 @@ Unofficial construction mods for the Steam edition of Dirt Town on Mac. The focu
 ![Prairie Line G14 grader](docs/G14.jpg)
 ![Prairie Cut PS14 scraper](docs/PS14.jpg)
 
-[Fleet proving grounds and latest measurements](docs/engineering.md#fleet-proving-grounds) · [Recovery under load](docs/engineering.md#recovery-under-load) · [Earlier fleet handling changes](docs/engineering.md#fleet-handling-update)
+[Mac playtest bridge](playtest/README.md) · [Fleet proving grounds and latest measurements](docs/engineering.md#fleet-proving-grounds) · [Recovery under load](docs/engineering.md#recovery-under-load) · [Earlier fleet handling changes](docs/engineering.md#fleet-handling-update)
 
 ## From a fresh clone
 

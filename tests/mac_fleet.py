@@ -316,6 +316,8 @@ def run_fleet(path,archives=None):
     from mac_drawbar import compare
     g=Retail(path)
     machines=fleet(archives)
+    from playtest import retail
+    retail(path,machines)
     for name,(item,source) in machines.items():
         samples=controls(g,item)
         print(name,check_load(g,item),"retail hydraulic load checks passed")

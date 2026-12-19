@@ -281,6 +281,13 @@ def main():
             test('groom.lua',script)
             steps['PB600']=script.read_bytes()
             test('smooth.lua','sc_pb600',script)
+    subprocess.run([sys.executable,TESTS/'playtest.py'],check=True)
+    if shutil.which('c++'):
+        with tempfile.TemporaryDirectory() as temp:
+            gate=Path(temp)/'playtest-gate'
+            subprocess.run(['c++','-std=c++17','-O2','-Wall','-Wextra','-Werror',TESTS/'playtest.cpp',
+                            '-o',gate],check=True)
+            run_native_test(gate)
     if sys.platform=='darwin' and os.uname().machine=='arm64' and shutil.which('c++'):
         sdk=os.environ.get('DIRT_TOWN_MAC_SDK')
         if sdk:
@@ -293,6 +300,12 @@ def main():
                 run_native_test(probe)
                 subprocess.run([*flags,'-fvisibility=hidden','-dynamiclib','-undefined','dynamic_lookup',
                                 ROOT/'native/quick_switch.cpp','-o',Path(temp)/'prairie_switch.dylib'],check=True)
+                subprocess.run(['sh',ROOT/'playtest/build.sh',temp],check=True)
+                if os.environ.get('PRAIRIE_TEST_SOCKET')=='1':
+                    host=Path(temp)/'playtest-host'
+                    subprocess.run([*flags,'-fvisibility=hidden','-fobjc-arc','-Wl,-dead_strip',
+                                    TESTS/'playtest_host.mm','-framework','AppKit','-o',host],check=True)
+                    subprocess.run([sys.executable,TESTS/'playtest.py',host],check=True,timeout=20)
         else:
             print('Skipping optional Mac switch SDK checks (set DIRT_TOWN_MAC_SDK).')
         pkg=shutil.which('pkg-config')
