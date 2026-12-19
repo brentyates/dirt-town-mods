@@ -36,9 +36,9 @@ shape = [
  { box = [0.091,0.43,0.485], at = [-1.269,0.711,3.28] },
  { box = [0.117,0.062,0.507], at = [1.285,0.241,3.27] },
  { box = [0.117,0.062,0.507], at = [-1.285,0.241,3.27] },
- { box = [1.135,0.088,0.091], at = [0,2.019,4.055] },
- { box = [0.069,0.53,0.074], at = [1.044,1.646,3.716], rot_deg = [42,0,0] },
- { box = [0.069,0.53,0.074], at = [-1.044,1.646,3.716], rot_deg = [42,0,0] }
+ { box = [1.135,0.088,0.091], at = [0,2.019,3.42] },
+ { box = [0.069,0.41,0.074], at = [1.044,1.646,3.28], rot_deg = [20,0,0] },
+ { box = [0.069,0.41,0.074], at = [-1.044,1.646,3.28], rot_deg = [20,0,0] }
 ]
 
 # Steel core and 13 rings of four teeth matching models/mulcher.py.
@@ -234,7 +234,7 @@ width = 0.60
 # Keep some sideways slip for short turns with the head down.
 keyed = 0.90
 longitudinal_friction = 2.15
-lateral_friction = 0.85
+lateral_friction = 0.75
 rolling_resistance = 0.04
 
 [[hydrostatic_drive]]
@@ -246,7 +246,8 @@ right = "mixer.right"
 brake = "brake.value"
 range = { share = "speed.value" }
 top_speed = 2.08333
-rimpull = 212000
+# 1.10 times vehicle weight at stall. Keep the 470 kW engine and speed limits.
+rimpull = 280000
 stroke_s = 0.46
 brake_rise_s = 0.17
 pivot_speed = 0.56

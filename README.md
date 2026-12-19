@@ -40,23 +40,23 @@ Use **Left Shift + /** for terrain smoothing on the D9, G14, PS14 or PB600 with 
 
 | ZIP in `dist/` | Contents |
 | --- | --- |
-| Prairie-Rockhound-R30-v2-Mac | Tracked rock picker with a 3 m comb, automatic rake and a high-dump hopper |
+| Prairie-Rockhound-R30-v3-Mac | Tracked rock picker with a 3 m comb, automatic rake and a high-dump hopper |
 | Prairie-Channel-T320-v12-Mac | 1 m chain trencher with progressive digging, stall relief, cross-levelling and left discharge |
 | Prairie-D9-v22-Mac | High-drive crawler with semi-U blade, automatic bite reduction and compact rear counterweight |
 | PistenBully-600-Select-v10-Mac | [Local build](models/README.md#pistenbully-600-select) from the private simulator model with folding blade wings, grade hold and a passive rear finisher |
-| Prairie-Breaker-M800-v10-Mac | Tracked forestry mulcher with a 2.3 m drum, push frame, automatic head height and three speed ranges |
+| Prairie-Breaker-M800-v12-Mac | Tracked forestry mulcher with a 2.3 m drum, push frame, automatic head height and three speed ranges |
 | Prairie-Line-G14-v17-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
 | Prairie-PS14-v33-Mac | Scraper with powered cross-levelling, a hydraulic paddle elevator, [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
 
 Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
 
-### Prairie Rockhound R30 v2
+### Prairie Rockhound R30 v3
 
 ![R30 rock picker](docs/R30.jpg)
 
-The R30 combs rocks out of the top of the ground, rakes them back into a slatted hopper and lifts them to dump. The front tines have 19 cm gaps. Loose soil can pass through the comb and hopper floor while rocks ride on the bars. It suits rocks up to about 1.5 m long. This version has been tested offline only.
+The R30 combs rocks out of the top of the ground, rakes them back into a slatted hopper and lifts them to dump. The front tines have 19 cm gaps. Loose soil can pass through the comb and hopper floor while rocks ride on the bars. It suits rocks up to about 1.5 m long. On Flower Hill, v2 carried two roadside rocks weighing 337 kg combined. The v3 changes still need a repeat pass.
 
-1. Select **1**, line up on the rocks and press **/**. The comb drops 20 cm into the ground and the rake opens.
+1. Select **1**, line up on the rocks and press **/**. The rake opens and the comb starts at 20 cm. It can reach 35 cm when a rock rides the tips. Either depth key sets a fixed target.
 2. Hold forward. When the comb meets a rock the rake reaches over it and pulls it in. Keep moving while it works.
 3. When **Hopper is full** appears, or at the end of the pass, press **/** again. The hopper rolls back. If the rake has already pulled the rocks inside, it stays down over them.
 4. Hold **W** to lift. The hopper stays level. Drive to the pile and hold **Q** to dump. The rake starts opening as soon as you press **Q**. Hold **E** to roll back.
@@ -177,13 +177,13 @@ Choose a grade and press **/** for automatic tool control. The plugin samples so
 
 [Prairie Switch](docs/mac-scripting.md#prairie-switch) runs through **Dirt Town Mod Loader**. While seated, tap `[` for the previous vehicle or `]` for the next one. Each tap requests a direct camera cut to the new seat, even across the map. Use the brackets without modifiers. Tab remains available to Dirt Town. The plugin ignores the brackets on foot. Camera cuts have passed offline checks and await a live drive.
 
-### Prairie Breaker M800 v10
+### Prairie Breaker M800 v12
 
 Start in **1** for a heavy cut. Press **/** once to start the reversing drum and lower the head to working height. Drive with the arrow keys and brake with Space. Use **2** for lighter clearing and **3** for travel. The nominal speeds are 2.7, 5.6 and 7.5 km/h.
 
 Use **,** to lower the clearance and **.** to raise it in 2.5 cm steps. It starts at 4.5 cm. The drum sweeps back and forth under hydraulic power. At the default height it can press briefly on recognized timber. When a tree blocks forward progress, the head takes a short lift and eases back in as you move. If it jams, the head can lift and reverse the stroke even while stationary. **W** raises the head manually and **S** lowers it. Either key releases AUTO and stops the drum drive. For travel, switch the drum off and lift the head.
 
-The push frame and drum rely on Dirt Town's tree and log physics. Wood may need several passes or remain on the ground. V4 checks individual drum contacts for tree and wood before applying pressure. It cannot order a log to split. See the [Flower Hill findings and offline tests](docs/engineering.md#m800-v4-forestry-mulcher) and [Mac fracture investigation](docs/mac-scripting.md#m800-wood-contact-and-fracture).
+The bar now sits behind the tooth sweep. Standing trees still need to topple. The optional Mac fleet plugin can count powered tooth contact against downed timber in the game’s wood damage pass. Some logs may need several passes. See the [Flower Hill findings and offline tests](docs/engineering.md#m800-v12) and [Mac fracture investigation](docs/mac-scripting.md#m800-wood-contact-and-fracture).
 
 ### G14 v17
 

@@ -39,15 +39,15 @@ def near(actual,expected,eps=.00002):
 def controls(g,item):
     g.seat(item)
     controls=[c for c in item['control'] if c['kind']!='select']
-    assert g.press_index('absent')==-1 and g.lever('absent') is None
+    assert g.toggle_index('absent')==-1 and g.lever('absent') is None
     for i,c in enumerate(controls):
         key,kind=c['name'],c['kind']
-        assert g.press_index(key)==(i if kind=='press' else -2)
+        assert g.toggle_index(key)==(i if kind=='toggle' else -2)
         for v in (-1.2,-.25,0,.499,.5,1.2):
             g.drive(g.ranges[0],{key:v})
-            value,toggle=g.lever(key)
-            assert toggle==(kind=='toggle')
-            expected=float(v>=.5) if kind=='press' else min(1,max(-1 if kind=='axis' else 0,v))
+            value,pressed=g.lever(key)
+            assert pressed==(kind=='press')
+            expected=float(v>=.5) if kind=='toggle' else min(1,max(-1 if kind=='axis' else 0,v))
             near(value,expected)
             near(g.input_value(i),expected)
     # Mix travel, braking and tool commands. Release each control in
@@ -60,7 +60,7 @@ def controls(g,item):
             near(g.lever('speed')[0],share)
             for i,c in enumerate(controls):
                 value=active.get(c['name'],0)
-                expected=float(value>=.5) if c['kind']=='press' else value
+                expected=float(value>=.5) if c['kind']=='toggle' else value
                 near(g.lever(c['name'])[0],expected)
                 near(g.input_value(i),expected)
     g.drive(1,dict.fromkeys(g.keys,1),powered=False)

@@ -4,7 +4,20 @@ This is a local test driver for the Mac build with UUID D2C66119. Ordinary launc
 
 ## Build
 
-Set `DIRT_TOWN_MAC_SDK` to an external checkout of Mac Loader 0.11.0, then run `sh playtest/build.sh`. The build produces the driver and optional capture helper under `build/playtest`. With the game closed, install `prairie_playtest.dylib` in `~/Library/Application Support/Dirt Town/macloader/mods/prairie_playtest/`. The library remains idle unless the test launcher provides its session directory. Rebuild and check the game signature, seat layout, loader and camera after updates.
+Set `DIRT_TOWN_MAC_SDK` to an external checkout of Mac Loader 0.11.0, then run `sh playtest/build.sh`. The build produces the driver, station callback and optional capture helper under `build/playtest`. With the game closed, install `prairie_playtest.dylib` in `~/Library/Application Support/Dirt Town/macloader/mods/prairie_playtest/`. The library remains idle unless the test launcher provides its session directory. Rebuild and check the game signature, seat layout, loader and camera after updates.
+
+## Background station controls
+
+With a dedicated session already on a solo site, close menus and leave the game inactive. Check the actual result in the loader log and game window between requests. For example, when parked in an R30 at a forward station on Flower Hill, the following requests exit, order the M800 if absent and select it after delivery.
+
+```sh
+python3 playtest/controls.py "$SESSION" --site 'Flower Hill' status sc_breaker800
+python3 playtest/controls.py "$SESSION" --site 'Flower Hill' exit sc_r30
+python3 playtest/controls.py "$SESSION" --site 'Flower Hill' deliver sc_breaker800
+python3 playtest/controls.py "$SESSION" --site 'Flower Hill' seat sc_breaker800
+```
+
+The short-lived loader development callback uses the game's station order and seat actions. An order requires a walker within 18 m of a station, no matching vehicle and no pending order. Normal game rules and site changes apply. Seat selection requires an eligible locally owned fleet vehicle. A consumed command may have been declined. Use `bridge.py status` to confirm the vehicle. The helper refuses to overwrite an existing loader command or development library. It cannot launch in the background, choose a site, open every menu or move the desktop pointer.
 
 ## First drive
 
@@ -41,7 +54,7 @@ A JSON array holds up to 512 segments. Each segment has one motion instruction. 
 | `{"hold":1.5,"axes":{"lift":0.6}}` | Hold the brake and request 60% positive lift for 1.5 seconds. Axis signs depend on the actual machine. |
 | `{"hold":6,"axes":{"lift":1},"until":["box","clearance",">=",2]}` | Stop lifting at 2 m above local ground. Abort if the target is missed after 6 seconds. |
 
-`until` supports clearance in metres and pitch or bank in degrees, with `>=` or `<=`. The measurement is at the authored body origin. Cutting tips and corners may be elsewhere. For `axes`, use the control names from `status` and normalized values between −1 and 1. Use 0 or 1 for toggles and buttons. Unspecified axes return to zero. The bridge uses the range already selected. Gear changes, built-in grade commands, camera rotation, menus and seat changes still need separate interaction. `--foreground` explicitly changes the required focus for `probe` and `run`.
+`until` supports clearance in metres and pitch or bank in degrees, with `>=` or `<=`. The measurement is at the authored body origin. Cutting tips and corners may be elsewhere. For `axes`, use the control names from `status` and normalized values between −1 and 1. Use 0 or 1 for toggles and buttons. Unspecified axes return to zero. The bridge uses the range already selected. Gear changes, built-in grade commands, camera rotation, and general menus still need separate interaction. `--foreground` explicitly changes the required focus for `probe` and `run`.
 
 Travel stops on a blocked path, large ground discontinuity, stale observation, loss of the seat, diverging position or a segment deadline (default 120 seconds). Set `timeout` in seconds to shorten it. `"recover":true` allows one short, opposite-direction attempt after a stall with the implements released. Only enable this after checking behind the vehicle. Terrain and machine checks do not detect every obstacle, including rocks and trees. No path planning around arbitrary obstacles is assumed.
 
@@ -49,4 +62,4 @@ Travel stops on a blocked path, large ground discontinuity, stale observation, l
 
 `watch` and `run` write a local trace and a standalone `replay.html` in the printed pass directory. If stopped abruptly, rebuild with `python3 playtest/report.py "$PASS"`. The map shows the actual travelled path. User is the seat input before the bridge, Sent is the last value passed to the vehicle, and Next is the following request. Prairie Fleet and the game may filter it further. The map, loads, heights, range and seat inputs are telemetry. The speed is a filtered estimate from changes in position.
 
-`--images` uses ScreenCaptureKit with a single window owned by the exact game PID. It requires existing Screen Recording permission. The helper saves timestamped JPEGs and `latest.jpg`, with no sound or cursor. It stops at roughly 512 MiB of frames. Capture failure stops the requested image-assisted run. Timestamps align frames to samples approximately. The bridge does not perform live image recognition. Inspect frames between legs. The trace, images and replay remain under the ignored build directory.
+`--images` uses ScreenCaptureKit with a single window owned by the exact game PID. It requires existing Screen Recording permission. The helper saves a separate timestamped JPEG per frame without sound or cursor. A small `latest.txt` pointer tracks image freshness. The command prints the first, middle and final frame paths after capture. Share those unique paths for progress updates so earlier previews stay available. It stops at roughly 512 MiB of frames. Capture failure stops the requested image-assisted run. Timestamps align frames to samples approximately. The bridge does not perform live image recognition. Inspect frames between legs. The trace, images and replay remain under the ignored build directory.

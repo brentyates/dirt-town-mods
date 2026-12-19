@@ -129,6 +129,16 @@ for _,hz in ipairs{30,60,120} do
 
     reset(hz)
     auto()
+    run(3) -- Let the stationary start relief unwind at travel speed.
+    rock(.78)
+    run(1.6)
+    assert(s.lift_pin+s.curl_pin < -13,'tips did not get under the rock')
+    s.shallower=true
+    run(2)
+    assert(s.lift_pin+s.curl_pin > -6,'depth key did not override automatic bite')
+
+    reset(hz)
+    auto()
     rock(.7)
     s.v=0
     run(6)

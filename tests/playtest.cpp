@@ -4,6 +4,14 @@
 #include <cstdio>
 using namespace playtest;
 int main() {
+    uint32_t held=0;
+    for (int i=0;i<12;i++) {
+        Inputs v{};
+        v[2]=v[3]=1;
+        v[7]=i!=6;
+        pulse(v,1u<<7,held);
+        assert(v[7]==(i==0 || i==7) && v[2]==1 && v[3]==1);
+    }
     Seat seat{8,8,4};
     Gate g;
     g.tick=60;

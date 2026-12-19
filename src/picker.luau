@@ -12,6 +12,7 @@ local LOOP=#PATH
 local CAGE=2.1
 
 local depth=.20
+local bite,selected=0,false
 local picking,ready=false,false
 local u,over=0,0
 local cycling,tries,still,lastU=false,0,0,0
@@ -197,6 +198,7 @@ function step(dt)
     end
     local down,up=machine.pressed("deeper"),machine.pressed("shallower")
     if down~=up then
+        bite,selected=0,true
         depth=clamp(depth+(down and .05 or -.05),.05,.35)
         say(string.format("R30   Comb depth %d cm",math.floor(100*depth+.5)))
     end
@@ -208,13 +210,14 @@ function step(dt)
     local travel=machine.lever("travel")
 
     if on and not picking then
+        bite=0
         resetCycle()
         parked=false
         u,relief,stalled,warned,ready,picked=0,0,0,false,false,0
         jammed,full,closing=0,false,0
     elseif picking and not on then
         resetCycle()
-        attitude=math.max(pose,14)
+        attitude=math.max(pose,18)
         -- A pull already behind the lip retains the load. Do not reopen
         -- the rake and make another circuit while the operator lifts.
         if u>=CAGE and u<4 and y<.70 then
@@ -239,7 +242,15 @@ function step(dt)
             say(full and "R30   Hopper is full, go dump it" or contact and "R30   Rock is too big, go around it" or "R30   Comb is stuck, back up or go shallower")
             warned=true
         end
-        local nose=math.max(0,depth-relief)
+        -- A half-buried stone can surf the tips without crossing the lip.
+        -- Only deepen on a moving pass, and never override a depth key.
+        if not selected and ready and contact and not inside and relief==0
+            and v>.16 and travel>0 and not machine.braking() and abs(handRake)<.06 then
+            bite=math.min(.15,bite+.24*dt)
+        else
+            bite=math.max(0,bite-.35*dt)
+        end
+        local nose=math.max(0,depth+bite-relief)
         local droop=-deg(math.asin(clamp((nose-.09)/.90,-.15,.35)))
         local error=.03+relief-height
         ready=ready or abs(error)<.08
@@ -258,7 +269,7 @@ function step(dt)
         if trace<=0 then
             trace=1.5
             print(string.format("R30 v=%.2f height=%.3f depth=%.2f u=%.2f over=%.2f rock=%s inside=%s relief=%.2f cycles=%d",
-                v,height,depth,u,over,tostring(contact),tostring(inside),relief,picked)..hydraulicTrace("lift_pin"))
+                v,height,nose,u,over,tostring(contact),tostring(inside),relief,picked)..hydraulicTrace("lift_pin"))
         end
     else
         drive(hoist,handLift,lift,-6,52,13,dt)

@@ -90,6 +90,8 @@ class Driver:
         self.index+=1
         self.age=self.rest=self.stall=self.recovery=self.power=0.
         self.retried=False
+        self.pivotError=None
+        self.pivotAge=0.
         if self.index==len(self.route):
             self.reason='finished'
             return
@@ -123,6 +125,14 @@ class Driver:
         self.command=self.control(f,dt,x,z,yaw)
         return self.command
 
+    def pivot(self,error,dt,effort):
+        if self.pivotError is None or abs(error)<self.pivotError-.025:
+            self.pivotError=abs(error)
+            self.pivotAge=0.
+        self.pivotAge+=dt
+        if self.pivotAge>3: raise Halt('No turning progress')
+        return math.copysign(effort,error)
+
     def control(self,f,dt,x,z,yaw):
         p=self.part
         tools=p.get('axes',{})
@@ -155,7 +165,7 @@ class Driver:
             if abs(error)<.045:
                 self.settling=True
                 return BRAKE
-            return {**tools,'steering':math.copysign(limit(abs(error)*1.2,.29,.75),error)}
+            return {**tools,'steering':self.pivot(error,dt,limit(abs(error)*1.2,.29,.75))}
         d=self.dir
         if self.recovery>0:
             self.recovery-=dt
@@ -166,20 +176,33 @@ class Driver:
         gx,gz=self.goal
         remaining=math.hypot(gx-x,gz-z)
         self.best=min(self.best,remaining)
-        if remaining<.24+min(.45,abs(self.velocity)*.37):
+        speed_now=abs(self.velocity)
+        stop=.24+min(.45,speed_now*.37)
+        # Flower Hill D9 in low rolled only 5 cm after braking at 0.54 m/s.
+        # Keep the wider approach for fast runs and unmeasured drivetrains.
+        precision=f['vehicle']=='sc_d9' and 0<f.get('range',1)<.34 and p.get('speed',.65)<=.7
+        if precision and speed_now<.8:
+            stop=.075+.14*speed_now
+        if remaining<stop:
             self.settling=True
             return BRAKE
         if remaining>self.best+1.5: raise Halt('Diverging from route')
         # Aim along the line between the original start and the waypoint.
         ux,uz=(gx-self.start[0])/self.length,(gz-self.start[1])/self.length
         along=(gx-x)*ux+(gz-z)*uz
+        # Within the old tolerance, stop instead of pivoting to chase a
+        # few centimetres of lateral drift at the end of a straight pass.
+        if precision and remaining<.24 and along<stop:
+            self.settling=True
+            return BRAKE
         if along<-.25: raise Halt('Overshot waypoint')
         lead=max(0,along-2.5-abs(self.velocity))
         bearing=math.atan2((gx-lead*ux-x)*d,(gz-lead*uz-z)*d)
         error=angle(yaw-bearing)
         if abs(error)>.65 and self.tracked:
             clear(f,0)
-            return {'steering':math.copysign(.57,error)}
+            return {'steering':self.pivot(error,dt,.57)}
+        self.pivotError=None
         if abs(error)>1.2: raise Halt('Waypoint outside steering arc')
         speed=min(p.get('speed',.65),.3+.42*remaining)
         if self.velocity*d>speed+.32: return {**BRAKE,**tools}

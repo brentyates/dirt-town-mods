@@ -6,7 +6,16 @@ import ScreenCaptureKit
 
 @main struct Capture {
     enum Failed: Error { case unavailable, permission, window, image }
-    static func main() async throws {
+    @MainActor static func main() async {
+        // A command-line process has no WindowServer connection until AppKit starts.
+        NSApplication.shared.setActivationPolicy(.prohibited)
+        do { try await capture() }
+        catch {
+            FileHandle.standardError.write(Data("Game capture unavailable: \(error)\n".utf8))
+            exit(1)
+        }
+    }
+    @MainActor static func capture() async throws {
         let args=CommandLine.arguments
         guard args.count==3, let pid=Int32(args[1]), pid>0 else { throw Failed.unavailable }
         guard CGPreflightScreenCaptureAccess() else { throw Failed.permission }
@@ -33,7 +42,7 @@ import ScreenCaptureKit
                 guard let data=NSBitmapImageRep(cgImage:image).representation(using:.jpeg,properties:[.compressionFactor:0.78])
                     else { throw Failed.image }
                 try data.write(to:out.appendingPathComponent("\(ms).jpg"),options:.atomic)
-                try data.write(to:out.appendingPathComponent("latest.jpg"),options:.atomic)
+                try Data("\(ms).jpg".utf8).write(to:out.appendingPathComponent("latest.txt"),options:.atomic)
                 bytes+=data.count
             }
             try await Task.sleep(nanoseconds:200_000_000)

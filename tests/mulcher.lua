@@ -131,6 +131,15 @@ for _,hz in ipairs({30,60,120}) do
         run(3)
         assert(math.abs(s.angle-entry)<.6)
     end
+    reset(hz)
+    s.mulch=1;run(3)
+    local bank=s.angle
+    s.v,s.load,s.travel,s.steering=0,.1,.94,.17
+    run(2);assert(s.angle>bank+3 and s.angle<bank+5.2)
+    s.v=1;run(3);assert(math.abs(s.angle-bank)<.6)
+    reset(hz)
+    s.angle,s.mulch,s.pinned=30,1,0
+    run(.38);assert(s.jams>0 and ask>=0 and s.angle>26)
     -- Flower Hill v2. Repeatedly pinned at rest, no forward input.
     -- Even vigorous vibration around a fixed angle should unload the head.
     for _,shake in ipairs({false,true}) do

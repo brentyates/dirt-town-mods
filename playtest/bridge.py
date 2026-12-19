@@ -128,13 +128,18 @@ def camera(folder,pid,wanted):
     try:
         for _ in range(60):
             if proc.poll() is not None: raise Halt('Window capture failed')
-            if (folder/'latest.jpg').exists(): break
+            if (folder/'latest.txt').exists(): break
             time.sleep(.05)
         else: raise Halt('No game image, check Screen Recording permission')
         yield proc
     finally:
         if proc.poll() is None: proc.terminate()
         proc.wait(timeout=2)
+        # Share only immutable frames. The moving pointer is for the watchdog.
+        frames=sorted(p for p in folder.glob('*.jpg') if p.stem.isdecimal())
+        if frames:
+            for i in sorted({0,len(frames)//2,len(frames)-1}):
+                print('Frame',frames[i],flush=True)
 
 
 def run(link,args):
@@ -157,7 +162,7 @@ def run(link,args):
                 if not f['active']: raise Halt('Seat did not arm')
                 armed=True
             while True:
-                if cam and (cam.poll() is not None or time.time()-(out/'latest.jpg').stat().st_mtime>1.5):
+                if cam and (cam.poll() is not None or time.time()-(out/'latest.txt').stat().st_mtime>1.5):
                     raise Halt('Lost game image')
                 if route is None:
                     f=link.send()

@@ -11,6 +11,7 @@ import time
 from types import SimpleNamespace
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'playtest'))
 import bridge
+from controls import parked,publish
 from driver import Driver,Halt,plan
 
 controls=['travel','steering','brake','pick','lift','curl','rake','deeper']
@@ -23,10 +24,39 @@ def rejected(fn):
     raise AssertionError('Accepted an unsafe instruction')
 
 def courses():
+    seat=dict(background=True,active=False,braking=False,vehicle='sc_r30',
+              ready=True,epoch=2,tick=100,position=[1,2,3])
+    later=dict(seat,tick=120)
+    assert parked(seat,later)
+    for k,v in dict(background=False,active=True,braking=True,vehicle='',ready=False,
+                    epoch=3,tick=101,position=[1,2,3.1]).items():
+        assert not parked(seat,dict(later,**{k:v}))
+    with tempfile.TemporaryDirectory() as root:
+        command=Path(root)/'cmd.txt'
+        with publish(command,b'first'):
+            try:
+                with publish(command,b'second'): raise AssertionError('overwrote a pending command')
+            except FileExistsError: pass
+            assert command.read_bytes()==b'first'
+            command.unlink()
+            command.write_bytes(b'other')
+        assert command.read_bytes()==b'other'
     for item in ({'go':1,'axes':{'travel':.7}}, {'turn':181}, {'go':float('nan')},
                  {'go':0,'to':[0,0]}, {'hold':300},{'go':1,'axes':{'lift':-1.1}}):
         rejected(lambda: plan([item],controls,True))
     rejected(lambda: plan([{'turn':10}],controls,False))
+    jam=Driver([{'turn':60}],frame())
+    for i in range(1,30): assert jam.next(frame(i*100))['steering']>0
+    rejected(lambda: jam.next(frame(3100)))
+    def low(t,z,x=0):
+        return dict(frame(t,x=x,z=z,vehicle='sc_d9'),range=.32759)
+    for sign in (-1,1):
+        d=Driver([{'go':sign*.4,'speed':.5}],low(0,0))
+        for i in range(1,6):
+            assert d.next(low(i*100,sign*i*.05))['travel']*sign>0
+        assert d.next(low(600,sign*.30))['brake']==1
+        d=Driver([{'go':sign*.2}],low(0,0))
+        assert d.next(low(100,sign*.15,.12))['brake']==1
     for hz in (12,30,60):
         for vehicle in ('sc_r30','sc_line14'):
             route=[{'go':5,'speed':.75},{'go':-3},{'hold':.65,'axes':{'lift':1}}]
@@ -79,7 +109,7 @@ def session(host):
                 assert start['controls']==controls and 'box' in start['bodies']
                 link.send(bridge.AWAY)
                 for _ in range(25):
-                    f=link.send(bridge.DRIVE,{'travel':.6,'pick':1})
+                    f=link.send(bridge.DRIVE,{'travel':.6,'pick':1,'deeper':1})
                     time.sleep(.015)
                 assert f['position'][2]>100.15 and f['sent'][3]==1
                 time.sleep(.32)

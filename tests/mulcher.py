@@ -87,6 +87,16 @@ for i,box in enumerate(teeth):
     assert .375-h<.305 and min(w,h,t)>=.02
 radial = min(map(shaft_gap,head['shape']))
 assert radial>.015, radial
+# In a working pose a vertical stem across the mouth must reach the
+# cutting circle before touching the push bar or the hood.
+for degrees in range(-7,4):
+    t=radians(degrees)
+    tip=rotate(shaft['at'],t)[2]+.45
+    for shape in head['shape']:
+        if abs(shape['at'][0])-shape['box'][0]>1.15: continue
+        ang=t-radians(shape.get('rot_deg',[0])[0])
+        front=rotate(shape['at'],t)[2]+abs(sin(ang))*shape['box'][1]+abs(cos(ang))*shape['box'][2]
+        assert front<tip-.01,(degrees,front,tip)
 clearance=100
 for step in range(151):
     t=radians(boom['min_deg']+(boom['max_deg']-boom['min_deg'])*step/150)
@@ -107,10 +117,10 @@ print('M800 powered shaft, 52 tooth contacts, 151 lift poses, carrier and drum c
 
 track,=item['track_pair']
 drive,=item['hydrostatic_drive']
-assert (track['keyed'],track['longitudinal_friction'],track['lateral_friction'])==(.90,2.15,.85)
+assert (track['keyed'],track['longitudinal_friction'],track['lateral_friction'])==(.90,2.15,.75)
 assert drive['stroke_s']==.46
 assert drive['tracks']==track['name'] and drive['range']=={'share':'speed.value'}
-assert item['engine'][0]['power']==470000 and drive['rimpull']==212000
+assert item['engine'][0]['power']==470000 and drive['rimpull']==280000
 selector,=[c for c in item['control'] if c['kind']=='select']
 assert set(selector)=={'name','kind','positions','start'}
 assert selector['start']==1

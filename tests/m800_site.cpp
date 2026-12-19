@@ -266,6 +266,7 @@ int main() {
     std::cout<<"PS14 and G14 native terrain profile checks passed\n";
     auto s=sample();
     assert(s.stage==Stage::standing && s.index==1 && s.target==trunk && s.torn==.625f);
+    assert(!cuttingImpulse(s));
     assert(s.powered() && s.speed==-330 && s.drum==drum && !bearing(s.hit));
     assert(view.observe(world.addr(),0).stage==Stage::idle);
     machine.name(8,"delivered_sc_g14");
@@ -288,6 +289,7 @@ int main() {
     joints.name(0,"lift");
     wood.bytes[0x2e0+0xe0]=0;
     assert(sample().stage==Stage::felled);
+    assert(cuttingImpulse(sample())==12.f);
     wood.bytes[0x2e0+0xe1]=1;
     assert(sample().stage==Stage::log);
     row.impulse=0;
@@ -318,6 +320,7 @@ int main() {
     row.target=trunk+1;
     loads.put(128,row);
     assert(sample().stage==Stage::ambiguous);
+    assert(!cuttingImpulse(sample()));
     row.target=invalid;
     loads.put(128,row);
     world.put(0x5670,loads.addr()+1);
@@ -357,6 +360,62 @@ int main() {
     callback(world.addr());
     assert(messages.back().find("stage=log")!=std::string::npos);
     assert(messages.back().find("bearing=7.500")!=std::string::npos);
+    Buffer roster(16),owners(8);
+    roster.put(0,machine.addr());
+    world.rows(0x14140,roster);
+    world.rows(0x14598,owners);
+    assert(view.soleDriver(world.addr(),machine.addr()));
+    // Flower Hill had script contacts but no corresponding wood load.
+    Buffer contacts(2*sizeof(Contact));
+    Contact hit{};
+    hit.source=drum;
+    hit.target=trunk;
+    hit.at={38.84,9.65,158.5};
+    hit.normal.y=.631f;
+    hit.impulse={-3,4,0};
+    contacts.put(0,hit);
+    world.rows(0x5710,contacts);
+    world.put(0x5670,loads.addr());
+    auto* queue=new(machine.bytes.data()+0xec8) WoodQueue;
+    auto next=[&] {
+        static uint32_t t=18;
+        world.put(0x15bd4,++t);
+        callback(world.addr());
+    };
+    next();
+    assert(queue->size()==1 && queue->front().target==trunk &&
+           queue->front().force==300 && queue->front().at.x==38.84);
+    next();
+    assert(queue->size()==1);
+    queue->clear();
+    callback(world.addr()); // repeat of the same tick
+    assert(queue->empty());
+    hit.target=trunk+1;
+    contacts.put(sizeof(Contact),hit);
+    next();
+    assert(queue->empty() && sample().stage==Stage::ambiguous);
+    hit.target=trunk;
+    hit.impulse.z=NAN;
+    contacts.put(sizeof(Contact),hit);
+    next();
+    assert(queue->empty() && sample().stage==Stage::unavailable);
+    contacts.put(sizeof(Contact),Contact{});
+    owners.put(4,1);
+    next();
+    assert(queue->empty());
+    owners.put(4,0);
+    hit.impulse={-3000,0,0};
+    contacts.put(0,hit);
+    next();
+    assert(queue->size()==1 && std::abs(queue->front().force-106666.67f)<.1f);
+    queue->~WoodQueue();
+    world.put(0x5718,contacts.addr());
+    world.rows(0x5668,loads);
+    world.put(0x15bd4,17u);
+    callback(world.addr());
+    owners.put(4,1);
+    assert(!view.soleDriver(world.addr(),machine.addr()));
+    owners.put(4,0);
     auto count=messages.size();
     callback(world.addr());
     ml_mod_switched(0);

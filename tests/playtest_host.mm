@@ -21,6 +21,8 @@ void span(Addr dest,void* first,size_t n) {
 void move(Addr,Addr,const void* p,float dt) {
     Inputs a;
     std::memcpy(a.data(),static_cast<const unsigned char*>(p)+0x50,sizeof a);
+    static unsigned presses=0;
+    if (a[7]) assert(++presses==1);
     yaw-=a[1]*dt;
     x+=sin(yaw)*dt*a[0];
     z+=cos(yaw)*dt*a[0];
@@ -65,7 +67,7 @@ int main(int argc,char** argv) {
     span(def+0x7c0,axes,sizeof axes);
     const char* labels[]={"travel","steering","brake","pick","lift","curl","rake","deeper"};
     for (int i=0;i<8;i++) text(reinterpret_cast<Addr>(axes)+i*0xa0,labels[i]);
-    axes[2*0xa0+0x30]=axes[3*0xa0+0x31]=axes[7*0xa0+0x9c]=1;
+    axes[2*0xa0+0x30]=axes[3*0xa0+0x9c]=axes[7*0xa0+0x31]=1;
     enabled=true;
     original=move;
     for (int i=0;i<1600;i++) {

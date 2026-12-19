@@ -7,6 +7,19 @@
 
 namespace playtest {
 using Inputs=std::array<float,32>;
+// The scripted input hook runs after keyboard edge detection. A route can
+// span many ticks, but a press action should fire once until released.
+inline void pulse(Inputs& v,uint32_t buttons,uint32_t& held) {
+    uint32_t down=0;
+    for (unsigned i=3;i<v.size();++i) {
+        const uint32_t bit=1u<<i;
+        if ((buttons&bit) && v[i]!=0) {
+            down|=bit;
+            if (held&bit) v[i]=0;
+        }
+    }
+    held=down;
+}
 enum Op:uint32_t { Observe, ArmAway, ArmHere, Drive, Stop };
 struct Request {
     uint32_t magic,op,epoch,tick;

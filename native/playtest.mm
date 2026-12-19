@@ -24,6 +24,19 @@ using Step=void (*)(Addr,Addr,const void*,float);
 Step original=nullptr;
 int channel=-1;
 bool enabled=false;
+// Ask macOS to keep a live test responsive while another app has focus.
+// Allow normal sleep and end the activity when the observer disconnects.
+id activity=nil;
+void testing(bool busy) {
+    NSProcessInfo* process=NSProcessInfo.processInfo;
+    if (busy && !activity)
+        activity=[process beginActivityWithOptions:NSActivityUserInitiatedAllowingIdleSystemSleep
+                                           reason:@"Dirt Town live vehicle test"];
+    else if (!busy && activity) {
+        [process endActivity:activity];
+        activity=nil;
+    }
+}
 struct State {
     Gate gate{};
     Seat seat{};
@@ -32,6 +45,7 @@ struct State {
     bool allowed=false,background=false,neutral=false;
     std::string vehicle,controls,observation;
     Inputs raw{},sent{};
+    uint32_t impulses=0,held=0;
     uint32_t inputTick=0;
 } s;
 
@@ -98,10 +112,15 @@ bool layout(Addr car) {
         auto name=label(c);
         if (name.empty()) return false;
         names+=(i?",\"":"\"")+name+"\"";
-        if (get<uint8_t>(c+0x31)) seat.toggles|=1u<<i;
-        if (get<uint8_t>(c+0x30) || get<uint8_t>(c+0x9c)) seat.buttons|=1u<<i;
+        // Live M800 layout: brake at bit 2 (hold), mulch at bit 3
+        // (toggle), clearance at bits 5 and 6 (one-shot).
+        if (get<uint8_t>(c+0x9c)) seat.toggles|=1u<<i;
+        if (get<uint8_t>(c+0x30)) seat.buttons|=1u<<i;
+        if (get<uint8_t>(c+0x31)) s.impulses|=1u<<i;
     }
-    if ((seat.toggles&7) || (seat.buttons&7)!=4) return false;
+    if ((seat.toggles&7) || (seat.buttons&7)!=4 || (s.impulses&7) ||
+        (s.impulses&seat.toggles)) return false;
+    seat.buttons|=s.impulses;
     s.seat=seat;
     s.controls=names;
     s.definition=def;
@@ -131,8 +150,13 @@ void vehicle(Addr car,Addr context,const void* input,float dt) {
     alignas(16) unsigned char local[0xe4];
     if (s.gate.apply(s.seat,input,local)) {
         std::memcpy(s.sent.data(),local+0x50,s.seat.count*4);
+        if (s.impulses) {
+            pulse(s.sent,s.impulses,s.held);
+            std::memcpy(local+0x50,s.sent.data(),s.seat.count*4);
+        }
         original(car,context,local,dt);
     } else {
+        s.held=0;
         s.sent=raw;
         original(car,context,input,dt);
     }
@@ -212,7 +236,8 @@ bool observe(Addr site,Addr car) {
     auto list=ml_machines(site,&n);
     count=0;
     for (size_t i=0;i<n && count<48;i++) {
-        if (!list[i] || list[i]==car) continue;
+        // A seated player's hidden walker stays at the old boarding point.
+        if (!list[i] || list[i]==car || ml_is_walker(list[i])) continue;
         double p[3];
         ml_pose(list[i],p);
         if (!point({p[0],p[1],p[2]})) return false;
@@ -337,6 +362,7 @@ void frame() {
     if (!enabled || !pthread_main_np()) return;
     bool bg=!active();
     service(bg,clearUI() && (bg || NSApp.keyWindow!=nil),ImGui::IsKeyDown(ImGuiKey_Escape));
+    testing(now()<=demand || s.gate.owner || s.gate.brakeUntil);
     const auto& g=s.gate;
     if (g.owner || g.brakeUntil) {
         ImGui::GetForegroundDrawList()->AddText(ImVec2(18,16),IM_COL32(255,200,35,255),
@@ -385,6 +411,7 @@ ML_MOD_START(const char*) {
     ml_log("Prairie playtest observer ready, controls disarmed");
 }
 ML_MOD_SWITCHED(int on) {
+    testing(false);
     enabled=false;
     reset();
     demand=0;

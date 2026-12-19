@@ -3,8 +3,9 @@
 #include "m800_fracture.hpp"
 #include "road_profile.hpp"
 #include <cstring>
+#include <vector>
 
-// Read-only view of the D2C66119 arm64 build. Only use inside the loader's
+// Build-specific view of the D2C66119 arm64 build. Only use inside the loader's
 // current callback. Do not keep game object addresses between observations.
 namespace m800::site {
 using Address = std::uintptr_t;
@@ -16,12 +17,54 @@ struct Observation {
     std::uint32_t tick=0;
     Body drum=invalid, target=invalid;
     std::size_t index=0;
+    bool scriptHit=false;
     bool running=false, engaged=false;
     double speed=0;
     float torn=0;
     Load hit{};
     bool powered() const { return running && engaged && std::abs(speed)>90; }
 };
+
+// A rotating cutter shears fibres even on a horizontal hit. Model this
+// for the wood damage calculation alone. 48 kNm / 450 mm tip radius,
+// limited by the measured speed and by the actual contact. No chassis force.
+inline float cuttingImpulse(const Observation& o) {
+    if ((o.stage!=Stage::log && o.stage!=Stage::felled) || !o.powered() ||
+        !std::isfinite(o.speed) || std::abs(o.speed)>720 || o.target==invalid ||
+        o.drum==invalid || o.hit.source!=o.drum || o.hit.target!=o.target ||
+        !(o.hit.impulse>0 && std::isfinite(o.hit.impulse))) return 0;
+    const double duty=std::min(1.,std::abs(o.speed)/330.);
+    const double chip=std::min(48000./.45*duty/60.,double(o.hit.impulse));
+    return float(chip);
+}
+
+// Script contacts keep the impulse vector at +0x50. The game divides
+// it by the time step to report force to Luau. A contact need not have
+// a corresponding bearing row in the wood collector.
+struct Contact {
+    Body source, target;
+    std::byte unused[24];
+    Point at;
+    std::byte pad[8];
+    Axis normal;
+    float w;
+    Axis impulse;
+    std::byte tail[68];
+};
+static_assert(sizeof(Contact)==160 && offsetof(Contact,impulse)==0x50);
+
+// D2C66119 consumes the owner's supplemental loads in the normal wood
+// pass, then clears the list. Units here are N, not impulse or pressure.
+struct alignas(32) WoodLoad {
+    Body target;
+    std::byte pad[28];
+    Point at;
+    double w;
+    float force;
+};
+static_assert(sizeof(WoodLoad)==0x60 && offsetof(WoodLoad,force)==0x40);
+using WoodQueue=std::vector<WoodLoad>;
+static_assert(sizeof(WoodQueue)==3*sizeof(Address));
 
 struct Rows {
     Address first=0;
@@ -108,6 +151,42 @@ template<class Read> class View {
 
 public:
     explicit View(Read copy):read(copy) {}
+
+    bool soleDriver(Address site,Address machine) const {
+        Rows roster,owners;
+        int me,slot,owner;
+        Address car;
+        if (!vector_at(site,0x14140,8,512,roster) || !vector_at(site,0x14598,4,512,owners) ||
+            !get(site,0x14594,me) || me<0 || !get(site,0x144e4,slot) || slot<0 ||
+            roster.count!=owners.count || size_t(slot)>=roster.count ||
+            !get(roster.first,8*slot,car) || car!=machine) return false;
+        for (size_t i=0;i<owners.count;++i) {
+            if (!get(owners.first,i*4,owner) || ((i==size_t(slot) || owner>=0) && owner!=me))
+                return false;
+        }
+        return true;
+    }
+
+    // Only the Apple adapter calls this on the live, matching libc++ ABI.
+    // The game owns the queue and its allocation. Never replace another
+    // load or retain the queue, a wood index or a pointer across callbacks.
+    float feed(Address site,Address car,const Observation& o) const {
+        const float force=60.f*cuttingImpulse(o);
+        if (!o.scriptHit || !force || !soleDriver(site,car)) return 0;
+        Address span[3];
+        uint32_t tick;
+        if (!get(car,0xec8,span) || span[0]!=span[1] || span[2]<span[0] ||
+            (span[0]==0)!=(span[2]==0) || span[0]%alignof(WoodLoad) ||
+            (span[2]-span[0])%sizeof(WoodLoad) || span[2]-span[0]>4096*sizeof(WoodLoad) ||
+            !get(site,0x15bd4,tick) || tick!=o.tick) return 0;
+        WoodLoad cut{};
+        cut.target=o.target;
+        cut.at=o.hit.at;
+        cut.force=force;
+        auto& queue=*reinterpret_cast<WoodQueue*>(car+0xec8);
+        queue.push_back(cut);
+        return force;
+    }
 
     bool stickGroup(Address site,Address machine,int& group) const {
         uint8_t held,level;
@@ -218,17 +297,29 @@ public:
             return o;
         }
         if (!get(world,0x15bd4,o.tick) || !drive(controlled,o)) return o;
-        Rows loads,wood;
+        Rows loads,wood,contacts;
         if (!vector_at(world,0x5668,sizeof(Load),65536,loads) ||
+            !vector_at(world,0x5710,sizeof(Contact),65536,contacts) ||
             !vector_at(world,0xfac0,0x2e0,500000,wood)) return o;
 
         // Collect just the drum's targets before scanning the tree list.
         // Multiple teeth on one target count once. Keep the strongest load.
         Load hits[16]{};
+        bool script[16]{};
         std::size_t count=0;
-        for (std::size_t i=0; i<loads.count; ++i) {
-            Load r;
-            if (!get(loads.first,i*sizeof r,r)) return o;
+        for (std::size_t i=0; i<loads.count+contacts.count; ++i) {
+            Load r{};
+            const bool scripted=i>=loads.count;
+            if (scripted) {
+                Contact c;
+                if (!get(contacts.first,(i-loads.count)*sizeof c,c)) return o;
+                if (c.source!=o.drum) continue;
+                r.source=c.source;
+                r.target=c.target;
+                r.at=c.at;
+                r.normal_y=c.normal.y;
+                r.impulse=std::hypot(c.impulse.x,c.impulse.y,c.impulse.z);
+            } else if (!get(loads.first,i*sizeof r,r)) return o;
             if (r.source!=o.drum || r.target==invalid || r.target==o.drum) continue;
             if (!finite(r.at) || !std::isfinite(r.normal_y) || std::abs(r.normal_y)>1.001f ||
                 !std::isfinite(r.impulse)) return o;
@@ -237,9 +328,14 @@ public:
             while (k<count && hits[k].target!=r.target) ++k;
             if (k==count) {
                 if (count==16) return o;
+                script[count]=scripted;
                 hits[count++]=r;
-            } else if (bearing(r)>bearing(hits[k]) ||
-                       (bearing(r)==bearing(hits[k]) && r.impulse>hits[k].impulse)) hits[k]=r;
+            } else if (scripted ? (!script[k] || r.impulse>hits[k].impulse) :
+                       (bearing(r)>bearing(hits[k]) ||
+                       (bearing(r)==bearing(hits[k]) && r.impulse>hits[k].impulse))) {
+                script[k]=scripted;
+                hits[k]=r;
+            }
         }
         Stage result=Stage::clear;
         for (std::size_t j=0; count && j<wood.count; ++j) {
@@ -262,6 +358,7 @@ public:
                 o.index=j;
                 o.target=id;
                 o.hit=hits[k];
+                o.scriptHit=script[k];
             }
         }
         std::uint32_t end;

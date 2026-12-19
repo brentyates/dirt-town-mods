@@ -24,7 +24,7 @@ class Retail(GameMath):
         (0x162f70,0x1630dc),  # named lever
         (0x16322c,0x163484),  # mod grade state and errors
         (0x149b80,0x149f50),  # mod lower edge
-        (0x162374,0x162454), (0x163484,0x163550),  # input value and press id
+        (0x162374,0x162454), (0x163484,0x163550),  # input value and toggle id
         (0x14ec44,0x14edfc),  # pump and combined load
         (0x1624a8,0x1625ec),  # engine, brake and speed
         (0x320220,0x320250), (0xecc018,0xecc0e8),  # physics body velocity
@@ -155,8 +155,8 @@ class Retail(GameMath):
         for i,c in enumerate(axes):
             ptr=CONTROLS+i*0xa0
             self.name(ptr,c['name'])
-            self.put(ptr+0x30,'BB',c['kind']=='hold',c['kind']=='toggle')
-            self.put(ptr+0x98,'iB',i,c['kind']=='press')
+            self.put(ptr+0x30,'BB',c['kind']=='hold',c['kind']=='press')
+            self.put(ptr+0x98,'iB',i,c['kind']=='toggle')
         speed,=[c for c in item['control'] if c['kind']=='select']
         self.ranges=speed['positions']
         self.put(SELECT,'3f',*self.ranges)
@@ -189,7 +189,7 @@ class Retail(GameMath):
             return None
         return self.read(RESULT,'dB')
 
-    def press_index(self,key):
+    def toggle_index(self,key):
         self.name(NAME,key)
         self.call(0x163484,CONTEXT,NAME,len(key))
         return unpack('<i',pack('<I',self.cpu.reg_read(arm.UC_ARM64_REG_W0)))[0]

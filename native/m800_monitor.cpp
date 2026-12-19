@@ -1,4 +1,4 @@
-// Apple Silicon fleet plugin. M800 observation stays read-only.
+// Apple Silicon fleet plugin.
 #include "m800_site.hpp"
 #include "blade_grade.hpp"
 #include "mac_build.hpp"
@@ -227,6 +227,21 @@ void step(Address site) {
         return from==tick ? reader.copy(from,out,n) : reader(from,out,n);
     });
     const auto o=view.observe(site,machine);
+    static thread_local uint32_t priorTick=0;
+    static thread_local m800::Body priorDrum=m800::invalid;
+    const bool continuous=!changed && o.tick-priorTick==1 && o.drum==priorDrum;
+    priorTick=o.tick;
+    priorDrum=o.drum;
+    if (continuous && o.scriptHit) {
+        if (const auto force=view.feed(site,machine,o)) {
+            static thread_local uint32_t reported=0;
+            if (!reported || o.tick-reported>=30 || last.target!=o.target) {
+                ml_log("M800 wood tick=%u body=%08x tooth_Ns=%.2f cutting_N=%.2f",
+                       o.tick,o.target,o.hit.impulse,force);
+                reported=o.tick;
+            }
+        }
+    }
     if (o.stage==Stage::idle) {
         last=o;
         static thread_local std::uint32_t previous=0;

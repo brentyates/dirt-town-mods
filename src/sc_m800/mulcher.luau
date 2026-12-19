@@ -9,6 +9,7 @@ local clearance = .045
 local direction, previous, rpm, blocked, startAngle = 1, nil, 0, 0, nil
 local bog, recovery, floorAngle, trace = 0, 0, nil, 0
 local pressing, stopped, entry, retry = 0, 0, nil, 0
+local bankStall=0
 local treeSteps, woodSteps, peakForce, firstHit = 0, 0, 0, true
 local clamp, abs = math.clamp, math.abs
 local function valid(n)
@@ -76,6 +77,7 @@ local function measure()
 end
 
 local function resetCut()
+    bankStall=0
     bog,recovery,floorAngle,trace=0,0,nil,0
     direction,previous,rpm,blocked,startAngle=1,nil,0,0,nil
     pressing,stopped,entry,retry=0,0,nil,0
@@ -147,16 +149,21 @@ function step(dt)
     else stopped=0 end
     local near=timber or (gap or nominal)<clearance+.12
     bog=straight and near and valid(drive) and drive>.84 and bog+dt or 0
+    -- At low speed the hydrostatic drive can reach full pull without
+    -- demanding full power. Allow one bounded lift on an earthen bank.
+    bankStall=straight and not timber and (near or bankStall>.65) and v<.05 and bankStall+dt or 0
     retry=math.max(0,retry-dt)
     if jam then
         -- Actual shaft failure remains independent of carrier relief.
-        floorAngle=math.min(24,math.max(floorAngle or angle,angle+6))
+        -- Never command a drop into the jam if the bank has already
+        -- forced the head above the normal 24 degree relief ceiling.
+        floorAngle=math.max(angle,math.min(24,math.max(floorAngle or angle,angle+6)))
         recovery=.45
-    elseif bog>.35 or (blockedTravel and stopped>=(slipping and .18 or .40)) then
+    elseif bankStall>.65 or bog>.35 or (blockedTravel and stopped>=(slipping and .18 or .40)) then
         -- Anchor the limit to the initial bite. Repeated timber samples
         -- must not ratchet a rotating head up to the transport stop.
         entry=entry or angle
-        local target=math.min(24,entry+(bog>.35 and 5 or 3))
+        local target=math.min(24,entry+((bankStall>.65 or bog>.35) and 5 or 3))
         floorAngle=math.max(floorAngle or entry,target)
         recovery,retry=.32,.75
     elseif floorAngle then
@@ -176,6 +183,7 @@ function step(dt)
     end
     if floorAngle then
         request=math.max(request,clamp((floorAngle-angle)*.75,-.32,1))
+        if recovery>0 then request=math.max(0,request) end
     end
     if (angle>=29.9 and request>0) or (angle<=-7.4 and request<0) then request=0 end
     -- A missing sample is common on Mac. Carry the head at the selected
