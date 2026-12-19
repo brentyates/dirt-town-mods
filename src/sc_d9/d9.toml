@@ -194,7 +194,7 @@ radius = 0.503
 width = 0.610
 keyed = 1.0
 longitudinal_friction = 2.25
-lateral_friction = 1.0
+lateral_friction = 0.75
 rolling_resistance = 0.045
 # Keep the shallow layer and actual shoe dimensions.
 compact_depth = 0.36

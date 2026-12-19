@@ -139,7 +139,7 @@ area=4*half_run*track['width']
 print('D9 nominal area (m2), static ground pressure (kPa)',round(area,3),
       round(sum(b['mass'] for b in bodies)*9.81/area/1000,1))
 assert track['compact_depth']==.36
-assert (track['keyed'],track['longitudinal_friction'],track['lateral_friction'])==(1,2.25,1)
+assert (track['keyed'],track['longitudinal_friction'],track['lateral_friction'])==(1,2.25,.75)
 assert track['rolling_resistance']==.045
 ballast=bodies[0]['shape'][-1]
 _,cy,cz=ballast['at']

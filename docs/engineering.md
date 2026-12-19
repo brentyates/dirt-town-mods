@@ -12,6 +12,12 @@ Review every grading technique or defect for both the Prairie Cut PS14 and Prair
 - Compare previous and new ZIP contents and preserve vehicle IDs. Build one archive per vehicle on main. Run the manual controls, bail and auto-eject checks against the same PS14 ZIP. Use commits for rollback.
 - Verify on an expendable site in the game when available. Check raised and lowered targets, grade changes on actual slopes, changing load, manual takeover, cab controls and saving/reloading. Report simulator-only results as such.
 
+## D9 v18 pivot adjustment
+
+The D9 now uses 0.75 lateral friction, down from 1.0. Forward friction stays at 2.25. The drive, controls, blade and Mac plugin are unchanged. In the 60 Hz offline test below, first-range rotation in the first second rose from 0.69° to 20.83° in both directions under end loading and from 27.04° to 34.18° under even loading. The packaged D9 passed all 90 paired track cases. On Flower Hill, check the raised-blade pivot on sand and watch for sideways drift while cutting across a slope.
+
+All six archives passed `python3 verify.py`. With the game closed, all six installed D9 files matched v18 and the backup matched v17. Live handling remains untested.
+
 ## Steering from rest
 
 The D9 v17 Flower Hill run recorded 34 full-left samples with zero travel demand. All had zero differential trim and 33 reported full drive load. In three consecutive manual samples the blade had 38–41 cm minimum clearance and zero cutting force. Left speed was 0.01 m/s and right speed was 0.03–0.04 m/s. These are periodic readings. The log lacks track contact loads, surface friction, selected range, brake pressure and measured yaw rate. It contains no equivalent full-right sample.
