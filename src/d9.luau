@@ -10,9 +10,9 @@ local abs,max,min,clamp=math.abs,math.max,math.min,math.clamp
 local slow,relief,recovery,anchor,peak,clearTime=0,0,0,nil,0,0
 local protected,releaseTime=false,0
 local reentry=0
-local pivotTime,pivotPin,pivotExit=0,nil,0
+local pivotTime,pivotPin,pivotExit,unloading=0,nil,0,false
 local function clearPivot()
-    pivotTime,pivotPin,pivotExit=0,nil,0
+    pivotTime,pivotPin,pivotExit,unloading=0,nil,0,false
 end
 local lastLift,lastGoal,lead=nil,nil,0
 local padWait,padPin=0,nil
@@ -122,6 +122,55 @@ local function driver(dt,s)
         -- Opt this version into the Mac transmission's pivot assist.
         machine.lever("pf_d9pv")
     end
+end
+
+local function horizontal(body)
+    local f,p=body:forward(),body:position()
+    local n=math.sqrt(f.x*f.x+f.z*f.z)
+    if n>=.5 then return {x=p.x,z=p.z,fx=f.x/n,fz=f.z/n} end
+end
+
+-- Average horizontal motion over the sample, positive to the left.
+local function motion(last,pose,seconds)
+    if not last or not pose or seconds<=0 or seconds>=1.2 then return end
+    local dx,dz=pose.x-last.x,pose.z-last.z
+    local dot=last.fx*pose.fx+last.fz*pose.fz
+    if dot>0 and dx*dx+dz*dz<(12*seconds)^2 then
+        local norm=math.sqrt(2+2*dot)
+        local side=(dx*(last.fz+pose.fz)-dz*(last.fx+pose.fx))/(norm*seconds)
+        local yaw=math.deg(math.asin(clamp(last.fz*pose.fx-last.fx*pose.fz,-1,1)))/seconds
+        return side,yaw
+    end
+end
+
+-- Belt feedback can read zero at the force limit. Use actual heading to
+-- judge progress and drop assistance if the tractor starts sliding sideways.
+local turnPose,turnAge,turnWindow,scrub=nil,0,0,0
+local function breakaway(dt,s)
+    if not s or s.skip~="pivot" or not s.trim or not s.l or s.pedal~=0 or
+        abs(s.steer)<.85 or abs(s.v)>=.65 or s.load<.86 or s.load>1.01 then
+        turnPose=nil
+        return
+    end
+    local pose=horizontal(machine.body("tractor"))
+    if not pose then turnPose=nil return end
+    pose.steer=s.steer
+    if not turnPose or turnPose.steer*s.steer<=0 then
+        turnPose,turnAge,turnWindow,scrub=pose,0,0,0
+        return
+    end
+    turnAge,turnWindow=turnAge+dt,turnWindow+dt
+    if turnWindow>=.099 then
+        local drift,yaw=motion(turnPose,pose,turnWindow)
+        if not drift or abs(drift)>.14 then turnPose=nil return end
+        pose.yaw=abs(yaw)
+        turnPose,turnWindow=pose,0
+    end
+    s.yaw=turnPose.yaw
+    if turnAge<.20 or not s.yaw then return end
+    scrub=clamp(scrub+dt*(s.yaw<6 and 3 or -1.5),0,1)
+    local steps=math.floor(scrub*10+.5)
+    if steps>0 then machine.lever(string.format("pf_pb%02d",steps)) end
 end
 
 -- Track assistance runs with the blade in manual or AUTO. A turn can
@@ -358,13 +407,23 @@ local function pivotBlade(dt,s,a,locked)
     pivotExit=.65
     local cut=s.cut or 0
     local buried=s.grid and s.grid.clearance<-.02
-    local stuck=s.l and (s.l-s.r)*s.steer<.30 and abs(s.v)<.65
+    local stuck=s.l and (s.l-s.r)*s.steer<.30 and abs(s.v)<.65 and (not s.yaw or s.yaw<6)
     local resisted=stuck and s.load>=.86 and (cut>=5000 or (buried and cut>=500))
     pivotTime=resisted and min(.3,pivotTime+dt) or 0
     pivotPin=pivotPin or a
     local rise=3.90*(math.sin(math.rad(a))-math.sin(math.rad(pivotPin)))
     local lift=0
-    if pivotTime>=.18 then
+    local clearance=s.grid and s.grid.clearance
+    if not stuck or (clearance and clearance>=.08) then
+        unloading=false
+    elseif pivotTime>=.18 then
+        unloading=true
+    end
+    if unloading and clearance then
+        -- Keep lifting through a momentary force drop. Limit total travel
+        -- from entry in case a terrain sample sticks or a bank is too high.
+        lift=clamp(4*min(.09-clearance,.60-rise),0,.40)
+    elseif pivotTime>=.18 and not clearance then
         lift=clamp(4*(.18-rise),0,.40)
     end
     s.guard=true
@@ -432,7 +491,7 @@ local function bladeStep(dt,s)
         local lift,bank=pivotBlade(dt,s,a,locked)
         return "pivot",lift,err,bank,cross
     end
-    pivotPin,pivotTime=nil,0
+    pivotPin,pivotTime,unloading=nil,0,false
     if pivotExit>0 then
         pivotExit=max(0,pivotExit-dt)
         if ok then s.downLimit=min(s.downLimit or 1,max(0,1-2*pivotExit)) end
@@ -484,23 +543,11 @@ end
 local elapsed,lastMode,lastLoss=1,nil,0
 local previousPose
 local function motionTrace(body,seconds,s)
-    local f,p=body:forward(),body:position()
-    local n=math.sqrt(f.x*f.x+f.z*f.z)
-    if n<.5 then previousPose=nil return end
-    local x,z=f.x/n,f.z/n
-    local last=previousPose
-    previousPose={x=p.x,z=p.z,fx=x,fz=z}
-    local drift,yaw="?","?"
-    if last and seconds>0 and seconds<1.2 then
-        local dx,dz=p.x-last.x,p.z-last.z
-        local dot=last.fx*x+last.fz*z
-        if dot>0 and dx*dx+dz*dz<(12*seconds)^2 then
-            -- Average horizontal motion over the sample, positive to the left.
-            local norm=math.sqrt(2+2*dot)
-            drift=string.format("%.3f",(dx*(last.fz+z)-dz*(last.fx+x))/(norm*seconds))
-            yaw=string.format("%.2f",math.deg(math.asin(clamp(last.fz*x-last.fx*z,-1,1)))/seconds)
-        end
-    end
+    local pose=horizontal(body)
+    local lateral,turn=motion(previousPose,pose,seconds)
+    previousPose=pose
+    local drift=lateral and string.format("%.3f",lateral) or "?"
+    local yaw=turn and string.format("%.2f",turn) or "?"
     local function reading(key)
         if s.trim~=nil then
             local ok,v=pcall(machine.lever,key)
@@ -508,9 +555,9 @@ local function motionTrace(body,seconds,s)
         end
         return "?"
     end
-    print(string.format("D9 motion dt=%.3f side_mps=%s yaw_dps=%s support_kN=%s,%s pull_kN=%s,%s boost_pct=%s pivot_rise=%.3f brake=%d",
+    print(string.format("D9 motion dt=%.3f side_mps=%s yaw_dps=%s support_kN=%s,%s pull_kN=%s,%s boost_pct=%s scrub_step=%s pivot_rise=%.3f brake=%d",
         seconds,drift,yaw,reading("pf_d9nl"),reading("pf_d9nr"),reading("pf_d9fl"),
-        reading("pf_d9fr"),reading("pf_d9pv"),s.pivotRise or 0,s.brake and 1 or 0))
+        reading("pf_d9fr"),reading("pf_d9pv"),reading("pf_d9br"),s.pivotRise or 0,s.brake and 1 or 0))
 end
 local lastYaw,lastTilt,lastRake,lastPin
 local fastest,axis=0,"-"
@@ -584,7 +631,7 @@ function step(dt)
         reset()
         clearTracks(0)
         lastPin,fastest,axis=nil,0,"-"
-        previousPose=nil
+        previousPose,turnPose=nil,nil
         square=0
         wasFloating=false
         elapsed,unreachable=1,0
@@ -593,6 +640,7 @@ function step(dt)
     pcall(fleetInput,dt)
     local ok,s=pcall(observe,dt)
     if not ok then s=nil end
+    if not pcall(breakaway,dt,s) then turnPose=nil end
     if not pcall(traction,dt,s) then clearTracks(0) end
     local mode,cmd,err,bank,cross=bladeStep(dt,s)
     local share,scale=hydraulics(cmd,bank,dt,mode)

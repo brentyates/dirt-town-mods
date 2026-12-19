@@ -65,7 +65,14 @@ machine={
         if n=='pitch' then return s.rakeInput or 0 end
         if n:sub(1,3)=='pf_' then
             assert(not n:find('pf_go'))
+            if n:sub(1,5)=='pf_pb' then s.scrub=tonumber(n:sub(6)) end
             if nativeLever then return nativeLever(n) end
+            if s.plugin then
+                if n=='pf_d9on' then return 4 end
+                if n=='pf_d9th' then return s.travel end
+                if n=='pf_d9st' then return s.steering end
+                if n=='pf_d9tc' or n=='pf_d9pv' then return 0 end
+            end
             if not s.grid then error('no plugin') end
             if n=='pf_live' then return 23 end
             if n=='pf_seat' then return 0 end
@@ -83,7 +90,7 @@ local function start(hz)
 end
 local function tick()
     cmd={}
-    s.level,s.command=nil,nil
+    s.level,s.command,s.scrub=nil,nil,nil
     if nativeAdvance then
         s.p,s.q=nativeAdvance(s.mode or 0,s.travel,s.steering or 0,s.brake)
         s.tc=nativeLever('pf_d9tc')
@@ -279,11 +286,50 @@ local function pivot(hz)
             assert(run(.05)==0,'kept lifting after breakaway')
             s.l,s.r=0,0
             s.lift_pin=s.lift_pin+3
-            assert(run(.4)==0,'lift exceeded pivot limit')
+            s.grid[1],s.mode=-.091,1
+            assert(run(.4)>0,'buried tip stopped unloading at old 18 cm limit')
+            s.cut=0
+            assert(run(.08)>0,'momentary load drop stranded a buried corner')
+            s.grid,s.mode={.081,.3,.15,0,0,0,0,0,0},2
+            assert(run(.12)==0,'kept lifting a clear blade')
+            s.mode=0
             s.travel,s.steering,s.cut,s.grid,s.v,s.load=1,0,0,nil,1,.1
             tick()
             assert(cmd.hoist==0 and run(.8)<0,'lost smooth return to grade')
         end
+    end
+    for _,sign in ipairs({-1,1}) do
+        start(hz)
+        s.travel,s.steering,s.v,s.l,s.r,s.load,s.plugin=0,sign,0,0,0,1,true
+        s.cut,s.mode,s.grid=33827,1,{.14,.1,-.091,0,0,0,0,0,0}
+        run(.17)
+        assert(not s.scrub)
+        assert(run(.5)>0 and s.scrub==10)
+        s.lift_pin=10
+        assert(run(.1)==0,'stale grid allowed unlimited lift')
+        s.steering=-sign
+        tick()
+        assert(not s.scrub)
+        run(.6)
+        assert(s.scrub==10)
+        for i=1,hz do s.heading=math.rad(12)*i*dt tick() end
+        assert(not s.scrub,'kept reducing grip at speed')
+        run(.7)
+        assert(s.scrub==10)
+        for i=1,hz do s.x=i*dt*.3 tick() end
+        assert(not s.scrub,'kept reducing grip during slide')
+        run(.7)
+        assert(s.scrub==10)
+        s.brake=1
+        tick()
+        assert(not s.scrub)
+    end
+    if not nativeAdvance then
+        start(hz)
+        s.travel,s.steering,s.v,s.l,s.r,s.load,s.cut=0,-1,0,0,0,1,33827
+        assert(run(.4)>0)
+        s.lift_pin=3
+        assert(run(.4)==0,'lost stock 18 cm fallback')
     end
     for _,case in ipairs({'light','brake','float','manual','unlocked','pad','override','no belts'}) do
         start(hz)

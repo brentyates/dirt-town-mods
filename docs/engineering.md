@@ -12,6 +12,20 @@ Review every grading technique or defect for both the Prairie Cut PS14 and Prair
 - Compare previous and new ZIP contents and preserve vehicle IDs. Build one archive per vehicle on main. Run the manual controls, bail and auto-eject checks against the same PS14 ZIP. Use commits for rollback.
 - Verify on an expendable site in the game when available. Check raised and lowered targets, grade changes on actual slopes, changing load, manual takeover, cab controls and saving/reloading. Report simulator-only results as such.
 
+## D9 v20 turning under load
+
+The [Flower Hill log](#flower-hill-v19-drive-and-the-belt-speed-cutoff) showed a buried tip after all 18 cm of relief. During a resisted AUTO pivot the hoist now follows the minimum of the three current edge clearances, including through a brief cut-force drop. It stops unloading on breakaway or at 8 cm clearance, tapers near the target and limits rise to 60 cm from entry or the mechanical stop. Without terrain readings, the previous 18 cm limit applies. Manual height, float and unlocked tilt keep priority.
+
+The Mac controller checks horizontal motion about every 100 ms. Under heavy drive load with zero travel and at least 85% steering, it starts easing sideways resistance after 0.20 s if rotation is below 6°/s. The reduction ramps to full over a third of a second and decays as rotation recovers. A sideways speed above 0.14 m/s cancels the request. The [drive callback](mac-scripting.md#fleet-plugin-on-apple-silicon) gates each call, including belt speed below 0.60 m/s. This targets only the D9. Neither the wheeled G14 nor the PS14 uses counter-rotation.
+
+In an isolated experiment bypassing the 98% feedback cutoff, belt separation integrated over two seconds rose from 0.01 to 2.23 m while left rotation fell from 1.13° to 0.50°. The shipped plugin leaves that calculation intact.
+
+The [retail ARM64 test](../tests/mac_tracks.py) uses first range, end-weighted contacts, 61/39 support, a surface coefficient of 1.2 and imposed yaw resistance up to 130 kN m. In two seconds at 60 Hz the original pivot boost produced 1.13° left and 1.21° right. Adding the lateral friction ramp produced 13.72° left and 13.90° right. The test supplies the ramp at the drive boundary and discards the temporary friction pair immediately after each call. It models neither an excavating blade nor a sliding slope. Separate controller tests at 30, 60 and 120 Hz check both steering directions, clearance after the former cap, stale samples, slide cancellation, manual takeover and the fallback. Native tests check the transient pair, unchanged forward friction, reversal and braking.
+
+In a separate 60 Hz check, the packaged Lua controller consumed simulated position, heading, drive load and belt feedback through a test bridge. Applying its requests to the next drive calculation yielded 13.28° left and 13.42° right under the same imposed load. Both free-turn controls reached 64.14° in two seconds without requesting reduced grip. All six archives passed `python3 verify.py --retail`. The installed v20 D9 and signed fleet plugin matched the staged files and the previous pair was backed up.
+
+Pending live validation on Flower Hill. Compare a loaded pivot with a raised-blade turn nearby. Check heading change, sideways speed, `scrub_step`, lift and edge clearance together. A blade at its mechanical stop or a bank against the track can still hold the machine.
+
 ## D9 v19 loaded pivots
 
 The D9 treats steering over 45% with less than 6% travel and no braking as a pivot, even during rollback. AUTO holds the hoist and pauses locked bank. With a loaded blade, drive load of at least 86% and weak belt separation for 0.18 s, it can lift at up to 40% valve demand. The 18 cm allowance is measured along the arm arc from entry. Breaking free stops the lift. Automatic descent ramps back in over 0.65 s after steering release. Manual height, unlocked tilt and float retain priority. The G14 and PS14 have no counter-rotating tracks.

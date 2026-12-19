@@ -68,7 +68,7 @@ class Tracks:
         left,right,applied=(g.number(arm.UC_ARM64_REG_S0+i) for i in (8,10,9))
         return (left,right),applied,g.number(arm.UC_ARM64_REG_S0)
 
-    def demand(self,share,request,measured,brake=0,dt=None,pivot=False):
+    def demand(self,share,request,measured,brake=0,dt=None,pivot=False,scrub=0):
         # Use the previous solve's feedback. x3 is the measured carrier
         # speed at each track. No accessory power draw or engine derate.
         g=self.g
@@ -89,7 +89,16 @@ class Tracks:
                 peak=max(map(abs,measured))
                 if min(abs(left),abs(right))>.45 and left*right<0 and peak<.6:
                     self.scalar(6,1+.2*min(1,(.60-peak)/.45))
+                    if scrub:
+                        assert 1<=scrub<=10 and g.cpu.reg_read(arm.UC_ARM64_REG_X1)==GRIP
+                        # Temporary x1 pair, as in the Mac callback. Poison it
+                        # after the call to catch later reads of the pointer.
+                        g.put(GRIP+16,'ff',2.25,.75-.023*scrub)
+                        g.cpu.reg_write(arm.UC_ARM64_REG_X1,GRIP+16)
                 g.run(0x14d1d4,0x14d1d8,2000)
+                if scrub:
+                    g.put(GRIP+16,'ff',float('nan'),float('nan'))
+                    assert g.read(GRIP,'ff')==(2.25,.75)
             else:
                 g.run(0x14d1a4,0x14d1d8,2000)
         self.load,=unpack('<f',pack('<I',g.cpu.reg_read(arm.UC_ARM64_REG_W0)))
@@ -261,7 +270,7 @@ def pivot_sweep(g,item,d9=False):
     n,x=shoe['stations'],shoe['x']
     low,_,high=g.ranges
 
-    def turn(sign,share,end_weight,lateral=None,assist=False):
+    def turn(sign,share,end_weight,lateral=None,assist=False,loaded=False,ease=False):
         config=item if lateral is None else dict(item,track_pair=[dict(shoe,lateral_friction=lateral)])
         tracks=Tracks(g,config)
         _,_,left,right=g.drive(share,dict(travel=0,steering=sign))
@@ -276,15 +285,34 @@ def pivot_sweep(g,item,d9=False):
               for side in (0,1) for i in range(n)]
         v=w=zero
         angle=0
-        for tick in range(60):
-            body.forces((0,0,0,1),v,w,zero,zero)
-            speeds=(v[2]-x*w[1],v[2]+x*w[1])
-            tracks.demand(share,(left,right),speeds,dt=dt,pivot=assist and tick>0)
+        level=window=0
+        slow=False
+        for tick in range(120 if loaded else 60):
+            # Stress case with 61/39 support and imposed resistance up to
+            # 130 kN m. No blade, slope, moving grains or free lateral drift.
+            torque=max(-130000,min(130000,w[1]*3*mass/dt)) if loaded else 0
+            free,omega=body.forces((0,0,0,1),v,w,zero,(0,-torque,0))
+            speeds=(free[2]-x*omega[1],free[2]+x*omega[1])
+            tracks.demand(share,(left,right),speeds,dt=dt,pivot=assist and tick>0,
+                          scrub=round(10*level))
+            # Supply the same ramp as the script for a held, loaded turn.
+            # The packaged script and release gates run separately in d9.lua.
+            if ease:
+                window+=degrees(w[1])*dt
+                if (tick+1)%6==0:
+                    slow=abs(window)<.6
+                    window=0
+                if tick>=12:
+                    level=max(0,min(1,level+dt*(3 if slow else -1.5)))
             if assist:
                 assert g.read(PARAMS+0x68,'ff')==(540000,328000)
                 assert all(g.read(row+0x48,'f')[0]<=324001 for row in tracks.rows)
             points=[(side,p,speeds[side],load) for side,p,load in rows]
-            tracks.stations(dt,zero,(0,0,1),points,(.85,.85))
+            if loaded:
+                points=[(side,p,speed,load*(1.22 if side==(sign>0) else .78))
+                        for side,p,speed,load in points]
+            mu=1.2 if loaded else .85
+            tracks.stations(dt,zero,(0,0,1),points,(mu,mu))
             v,w=tracks.apply(dt,(1,0,0),range(2*n))
             angle+=degrees(w[1])*dt
         return -sign*angle
@@ -301,6 +329,11 @@ def pivot_sweep(g,item,d9=False):
         assert reduced+.01>=ends
     if d9:
         check_pivot_feedback(g,item)
+        for sign in (-1,1):
+            before=turn(sign,low,10,assist=True,loaded=True)
+            after=turn(sign,low,10,assist=True,loaded=True,ease=True)
+            print('D9 resisted pivot over two seconds (degrees)',sign,round(before,2),round(after,2))
+            assert after>before+2 and before>=0
         assisted=turn(-1,low,10,assist=True)
         opposite=turn(1,low,10,assist=True)
         assert assisted>ends and abs(opposite-assisted)<.05

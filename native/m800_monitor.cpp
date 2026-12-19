@@ -86,13 +86,16 @@ struct RoadFrame {
     TrackLoads loads{};
     bool measured=false, pivotRequested=false, pivotReady=false;
     float boost=0, previousBoost=0;
+    int requestedScrub=0, readyScrub=0; // signed by steering direction
+    int scrub=0, previousScrub=0;
 };
 thread_local RoadFrame road;
 
 // Low-speed pivot gearing for the controlled D9 only. The native solver
-// still sets the power limit, grip, target speed and actual contact forces.
+// still sets the power limit, target speed and actual contact forces.
 DriveResult driveTracks(Address belts,Address grip,Address config,Address speeds,unsigned flags,
                         float left,float right,float brake,float range,float load,float speed,float force) {
+    float pair[2];
     if (enabled && !reset && road.tracks && road.mixed && road.pivotReady &&
         speeds==road.machine+0x143c && config && grip==config+0x77c &&
         road.raw==0 && road.brake==0 && brake==0 && std::abs(road.steer)>=.85f &&
@@ -106,6 +109,16 @@ DriveResult driveTracks(Address belts,Address grip,Address config,Address speeds
             // s6 scales half the rated drawbar force at +0x24408c. Leave
             // the shared configuration, speed and power budget untouched.
             force+=road.boost;
+            // D2C66119 copies both friction values from x1 during this call.
+            // Ease lateral scrub only while the same turn is still requested.
+            if (road.readyScrub*road.steer>0) {
+                std::memcpy(pair,reinterpret_cast<const void*>(grip),sizeof pair);
+                if (pair[0]==2.25f && pair[1]==.75f) {
+                    road.scrub=std::abs(road.readyScrub);
+                    pair[1]-=.023f*road.scrub;
+                    grip=reinterpret_cast<Address>(pair);
+                }
+            }
         }
     }
     return originalDrive(belts,grip,config,speeds,flags,left,right,brake,range,load,speed,force);
@@ -210,6 +223,15 @@ bool lever(Address context,const char* key,size_t n,double* out,uint8_t* toggle)
     else if (name=="pf_d9pv" && road.tracks && road.mixed && originalDrive) {
         road.pivotRequested=true;
         value=road.previousBoost*100;
+    } else if (name=="pf_d9br" && road.tracks && road.mixed && originalDrive) {
+        value=road.previousScrub;
+    } else if (name.substr(0,5)=="pf_pb" && road.pivotRequested && !road.requestedScrub &&
+               road.raw==0 && road.brake==0 && std::abs(road.steer)>=.85f &&
+               key[5]>='0' && key[5]<='1' && key[6]>='0' && key[6]<='9') {
+        const int steps=(key[5]-'0')*10+key[6]-'0';
+        if (steps<1 || steps>10) return false;
+        road.requestedScrub=road.steer>0?steps:-steps;
+        value=steps;
     } else if (road.measured && (name=="pf_d9nl" || name=="pf_d9nr"))
         value=road.loads.normal[key[6]=='r']/1000.f;
     else if (road.measured && (name=="pf_d9fl" || name=="pf_d9fr"))
@@ -321,6 +343,8 @@ void step(Address site) {
             if (road.tracks && prior.tracks && prior.mixed) {
                 road.pivotReady=prior.pivotRequested;
                 road.previousBoost=prior.boost;
+                road.readyScrub=prior.requestedScrub;
+                road.previousScrub=prior.scrub;
                 road.pending=prior.pending;
                 road.previousPedal=prior.raw;
             }
