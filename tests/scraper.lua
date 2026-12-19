@@ -31,7 +31,7 @@ local function tick(on,delta,input,dt)
 end
 local function height(q)
   local t=math.rad(q)
-  local a=math.atan(.14*math.cos(t)-2.374*math.sin(t)-.14,2.374*math.cos(t)+.14*math.sin(t)+5.626)
+  local a=(math.atan2 or math.atan)(.14*math.cos(t)-2.374*math.sin(t)-.14,2.374*math.cos(t)+.14*math.sin(t)+5.626)
   return .985-.505*math.cos(a+t)-4.37*math.sin(a+t)
 end
 local function advance(q,target,dt)

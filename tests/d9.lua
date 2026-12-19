@@ -54,6 +54,7 @@ machine={
     pump_load=function()return s.pump end,
     joint=function(n)return assert(s[n],n) end,
     pressed=function(n)
+        if n=='smooth' then return false end
         assert(n=='square')
         local down=s.square
         s.square=false

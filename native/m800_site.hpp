@@ -155,24 +155,26 @@ public:
     // The physics origin is at the authored cut face on these vehicles.
     // The script frame at +0x60 instead subtracts the rotated body offset.
     bool edge(Address machine, prairie::Edge& result) const {
-        bool ps=false,g14=false,d9=false,t320=false;
+        bool ps=false,g14=false,d9=false,t320=false,pb=false;
         if (!matches(machine,8,"delivered_sc_ps14",ps) ||
             !matches(machine,8,"delivered_sc_line14",g14) ||
             !matches(machine,8,"delivered_sc_d9",d9) ||
-            !matches(machine,8,"delivered_sc_t320",t320) || !(ps || g14 || d9 || t320)) return false;
+            !matches(machine,8,"delivered_sc_pb600",pb) ||
+            !matches(machine,8,"delivered_sc_t320",t320) || !(ps || g14 || d9 || t320 || pb)) return false;
         Address def;
         Rows bodies,poses;
         std::size_t blade=0, chassis=0;
         if (!get(machine,0x12e8,def) || !vector_at(def,0x18,0x180,64,bodies) ||
             !vector_at(machine,0x12f8,0xe0,64,poses) || bodies.count!=poses.count ||
-            !lookup(bodies,0x180,ps?"bowl":d9?"blade":t320?"bar":"board",blade) ||
-            !lookup(bodies,0x180,(ps || d9)?"tractor":t320?"carrier":"spine",chassis)) return false;
+            !lookup(bodies,0x180,ps?"bowl":(d9 || pb)?"blade":t320?"bar":"board",blade) ||
+            !lookup(bodies,0x180,(ps || d9)?"tractor":(t320 || pb)?"carrier":"spine",chassis)) return false;
         prairie::Edge e{};
         e.scraper=ps;
         e.dozer=d9;
         e.trencher=t320;
+        e.groomer=pb;
         // Stay inside the 1 m trench instead of measuring its shoulders.
-        e.half=ps?1.5:d9?2.188:t320?.25:2.135;
+        e.half=ps?1.5:d9?2.188:t320?.25:pb?1.596:2.135;
         if (t320 && (!get(poses.first,chassis*0xe0+0xc0,e.carrier) ||
                      !get(poses.first,chassis*0xe0+0x80,e.side))) return false;
         if (!get(poses.first,blade*0xe0+0xc0,e.centre) ||

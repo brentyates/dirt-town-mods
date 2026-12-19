@@ -1,7 +1,7 @@
 -- D9. The push frame lifts around -X. Positive roll lifts the left end.
 -- The native transmission handles the ranges. The optional Mac plugin can
 -- reduce one track's demand during straight travel. It never applies a brake.
-local hold=machine.grade("grade")
+local hold=terrainHold("grade")
 local hoist,roll=machine.ram("hoist"),machine.ram("roll")
 local slew,rake=machine.ram("rotate"),machine.ram("rake")
 local level=machine.axis("ball.level")
@@ -436,6 +436,7 @@ local function report(dt,s,mode,cmd,err,cross,share,scale)
 end
 
 function step(dt)
+    if hold:update(dt,machine.lever("float")>.5) then reset() end
     if not usable(dt) or dt<=0 or dt>.12 or not machine.running() or not machine.occupied() then
         reset()
         clearTracks(0)

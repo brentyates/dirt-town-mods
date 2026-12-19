@@ -54,6 +54,8 @@ def vehicle(folder):
         return package(f'Prairie-Breaker-M800-v{version}-Mac',
                        {folder + '/' + k:v for k,v in files.items()})
     source = instruments + (SRC / 'grade_core.luau').read_text() + '\n'
+    if folder != 'sc_t320':
+        source += (SRC / 'terrain_hold.luau').read_text() + '\n'
     if folder == 'sc_t320':
         stem = f'Prairie-Channel-T320-v{version}'
         step = 'trench.luau'

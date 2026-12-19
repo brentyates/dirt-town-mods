@@ -1,4 +1,5 @@
 """Rebuild, inspect the actual ZIPs, and simulate the vehicles with Lua."""
+import json
 import math
 import os
 from pathlib import Path
@@ -86,6 +87,9 @@ def check_mod(base):
         assert selector==dict(name='speed',kind='select',positions=positions,start=1)
         assert all(k.strip() not in {'1','2','3'} for c in d['control']
                    for k in c.get('key','').split('/'))
+        if base.name!='sc_t320':
+            smooth,=(c for c in d['control'] if c['name']=='smooth')
+            assert smooth['kind']=='press' and smooth['key']=='Left Shift + /'
         assert len(d['grade_hold'])==1
         hold = d['grade_hold'][0]
         assert hold['body'] in bodies
@@ -113,6 +117,32 @@ def run_native_test(probe, *args):
     subprocess.run([probe,*args],check=True)
 
 
+def luau_test(executable, fixture, arguments):
+    # Compile each packaged script as its own chunk, with native Luau math.
+    # The CLI has no dofile. Supply the named fixture inputs explicitly.
+    args=','.join(json.dumps(str(x),ensure_ascii=False) for x in arguments)
+    runner=f'local arg={{{args}}}\nlocal files={{}}\n'
+    for index,arg in enumerate(arguments,1):
+        if not str(arg).endswith(('.luau','.lua')):
+            continue
+        script=Path(arg)
+        body=script.read_text()
+        assert ']====]' not in body
+        runner+=f'files[arg[{index}]]=assert(loadstring([====[{body}]====],{json.dumps(script.name)}))\n'
+    runner+='''local function dofile(file)
+    local run=assert(files[file],file)
+    return run()
+end
+-- The Lua fixtures install a clamp shim. Keep that in the fixture only.
+local math=setmetatable({},{__index=math})
+'''
+    with tempfile.TemporaryDirectory() as temp:
+        path=Path(temp)/fixture.name
+        path.write_text(runner+fixture.read_text())
+        subprocess.run([executable,path],check=True)
+    print('Luau VM passed',fixture.name,*(Path(x).name for x in arguments if str(x).endswith('.luau')))
+
+
 def main():
     if not __debug__:
         raise SystemExit('Run without Python -O so validation assertions are enabled.')
@@ -120,8 +150,13 @@ def main():
                                         if (p:=shutil.which(exe))), None)
     if not lua:
         raise SystemExit('Install Lua 5.3 or 5.4, or set LUA to a compatible executable.')
+    luau=os.environ.get('LUAU') or shutil.which('luau')
+    if not luau:
+        print('Skipping optional Luau VM checks (set LUAU to the upstream luau executable).')
     def test(file,*arguments):
         subprocess.run([lua, TESTS/file, *arguments],check=True)
+        if luau:
+            luau_test(luau,TESTS/file,arguments)
     vehicles = build()
     assert len(vehicles) in (5,6)
     seen = set()
@@ -134,6 +169,9 @@ def main():
             check_mod(folder)
             assert folder.name not in seen, f'Duplicate vehicle package for {folder.name}'
             seen.add(folder.name)
+            if folder.name in {'sc_d9','sc_g14','sc_prairie','sc_pb600'}:
+                step,=folder.glob('*.luau')
+                test('smooth.lua',folder.name,step)
             if folder.name=='sc_m800':
                 subprocess.run([sys.executable, TESTS/'mulcher.py', folder],check=True)
                 test('mulcher.lua',folder/'mulcher.luau')
@@ -157,6 +195,7 @@ def main():
             elif folder.name=='sc_pb600':
                 subprocess.run([sys.executable, TESTS/'pb600.py', folder],check=True)
                 test('groom.lua',folder/'groom.luau')
+                steps['PB600']=(folder/'groom.luau').read_bytes()
             elif folder.name=='sc_d9':
                 subprocess.run([sys.executable, TESTS/'d9.py', folder],check=True)
                 test('d9.lua','D9',folder/'d9.luau')
@@ -203,8 +242,10 @@ def main():
         with tempfile.TemporaryDirectory() as temp:
             script=Path(temp)/'groom.luau'
             script.write_text('\n'.join((ROOT/'src'/name).read_text() for name in
-                                        ('hydraulics.luau','grade_core.luau','groom.luau')))
+                                        ('hydraulics.luau','grade_core.luau','terrain_hold.luau','groom.luau')))
             test('groom.lua',script)
+            steps['PB600']=script.read_bytes()
+            test('smooth.lua','sc_pb600',script)
     if sys.platform=='darwin' and os.uname().machine=='arm64' and shutil.which('c++'):
         sdk=os.environ.get('DIRT_TOWN_MAC_SDK')
         if sdk:
@@ -229,7 +270,8 @@ def main():
                 probe=base/'fleet-link'
                 subprocess.run(['c++','-std=c++17','-O2','-Wall','-Wextra','-Werror',
                                 '-DPRAIRIE_LUA',TESTS/'m800_site.cpp',*flags,'-o',probe],check=True)
-                run_native_test(probe,base/'PS14',base/'G14',TESTS/'road.lua',base/'D9',TESTS/'d9.lua')
+                run_native_test(probe,base/'PS14',base/'G14',TESTS/'road.lua',base/'D9',TESTS/'d9.lua',
+                                base/'PB600',TESTS/'smooth.lua')
         else:
             print('Skipping optional native bridge link test (requires pkg-config and Lua headers).')
     print(f'All {len(vehicles)} vehicle archives passed offline checks.')

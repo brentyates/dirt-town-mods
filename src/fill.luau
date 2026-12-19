@@ -194,7 +194,7 @@ local function work(dt, err, angle, cross, axle, bank)
     if travel < -.05 then return "pause" end
     if not active then
         active = true
-        notice("PS14   Auto cut & fill")
+        if not grade.smoothing then notice("PS14   Auto cut & fill") end
     end
     local ok, gap = pcall(gapAtKnife, err)
     if not ok then gap = nil end
@@ -238,6 +238,7 @@ end
 
 local function autoStep(dt)
     pcall(fleetInput,dt)
+    if grade:update(dt) then resetPass() end
     if not grade:engaged() then resetPass() return end
     local locked = grade:locked()
     local ok, err, cross = pcall(readGrade, grade, locked)
@@ -258,7 +259,11 @@ local function autoStep(dt)
         bank, axle = demand, angle
     end
     nativeError = err
-    local measured, centre, delta = pcall(knifeError, err, locked and cross or nil)
+    -- The Mac smoothing target is already relative to the knife.
+    local measured, centre, delta
+    if not grade.smoothing then
+        measured, centre, delta = pcall(knifeError, err, locked and cross or nil)
+    end
     if measured and usable(centre) and usable(delta) then
         err, cross = centre, delta
     else

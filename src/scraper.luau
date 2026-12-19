@@ -1,4 +1,4 @@
-local grade = machine.grade("road")
+local grade = terrainHold("road")
 local lift = machine.ram("height")
 
 local function number(v)

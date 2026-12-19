@@ -329,6 +329,12 @@ ends = ["right end up","left end up"]
 key = "Left / Right"
 pad = "-RS x"
 
+[[control]]
+name = "smooth"
+kind = "press"
+label = "Smooth terrain (Mac)"
+key = "Left Shift + /"
+
 [[steer]]
 name = "articulate"
 joint = "hitch_pin.steering"

@@ -307,6 +307,12 @@ kind = "press"
 label = "Float finisher and lift in reverse"
 key = "N"
 
+[[control]]
+name = "smooth"
+kind = "press"
+label = "Smooth terrain (Mac)"
+key = "Left Shift + /"
+
 [[filter]]
 name = "mixer"
 throttle = "travel.value"

@@ -59,6 +59,9 @@ struct RoadFrame {
     Address site=0,machine=0;
     uint32_t tick=0;
     prairie::Profile profile{};
+    prairie::Surface surface{};
+    bool requested=false,ready=false,eligible=false;
+    double lift=0,cross=0;
     double lip=0;
     bool trencher=false;
     bool sampled=false, ranges=false, mixed=false;
@@ -141,6 +144,11 @@ bool lever(Address context,const char* key,size_t n,double* out,uint8_t* toggle)
     const std::string_view name(key,n);
     double value=0;
     if (name=="pf_live") value=road.sampled?23:0;
+    else if (name=="pf_smon" && road.eligible) {
+        road.requested=true;
+        value=road.ready ? 30 : 29;
+    } else if (name=="pf_smel" && road.ready) value=road.lift;
+    else if (name=="pf_smbk" && road.ready) value=road.cross;
     else if (name=="pf_tlip" && road.trencher && road.sampled) value=road.lip;
     else if (name=="pf_seat") value=(road.ranges && road.mixed)?23:0;
     else if (name=="pf_d9on") value=(road.tracks && road.mixed)?4:0;
@@ -198,20 +206,37 @@ void step(Address site) {
         prairie::Edge edge{};
         if (!machine || !view.edge(machine,edge) || !reader.copy(tick,&now,sizeof now)) return;
         prairie::Profile data{};
-        const bool sampled=prairie::profile(edge,[site](double x,double z){ return ml_ground(site,x,z); },data);
+        const bool same=!changed && prior.machine==machine && prior.site==site && now-prior.tick==1;
+        const bool requested=same && prior.requested && !edge.trencher;
+        const auto ground=[site](double x,double z){ return ml_ground(site,x,z); };
+        const bool sampled=(!edge.groomer || requested) && prairie::profile(edge,ground,data);
+        prairie::Surface surface=prior.ready ? prior.surface : prairie::Surface{};
+        double lift=0,cross=0;
+        prairie::TerrainBounds bounds{};
+        float cell=0;
+        const bool ready=requested && sampled &&
+            reader.copy(site+0x2a28,&bounds,sizeof bounds) && reader.copy(site+0x37b4,&cell,sizeof cell) &&
+            bounds.covers(edge,cell) && prairie::smooth(edge,data,ground,surface,lift,cross);
         if (!reader.copy(tick,&end,sizeof end) || now!=end) return;
         road.machine=machine;
         road.site=site;
         road.tick=now;
         road.sampled=sampled;
         road.profile=data;
+        road.eligible=!edge.trencher;
+        road.ready=ready;
+        if (ready) {
+            road.surface=surface;
+            road.lift=lift;
+            road.cross=cross;
+        }
         // D9 uses the native tracked selector, separate from wheeled ranges.
         road.trencher=edge.trencher;
         road.lip=edge.centre.y;
-        road.ranges=!edge.dozer && !edge.trencher && originalMix && view.hasRanges(machine);
+        road.ranges=!edge.dozer && !edge.trencher && !edge.groomer && originalMix && view.hasRanges(machine);
         road.grader=road.ranges && !edge.scraper && view.graderSeat(machine);
         road.tracks=edge.dozer && originalMix && view.trackMixer(machine,road.lock,road.dead);
-        if (!changed && prior.machine==machine && prior.site==site && now-prior.tick==1) {
+        if (same) {
             if (road.ranges && prior.ranges) road.cap=prior.cap;
             if (road.grader && prior.grader && prior.mixed) {
                 road.steerStep=prior.steerStep;
@@ -224,6 +249,7 @@ void step(Address site) {
         }
         if (!sampled || now-previous<30) return;
         previous=now;
+        if (ready) ml_log("Smooth tick=%u lift=%.3f cross=%.3f grade=%.3f",now,lift,cross,surface.slope);
         if (edge.trencher) {
             // Compare the windrow behind the open left end of the pan with
             // undisturbed terrain ahead. A slope can mimic spoil buildup.
@@ -241,7 +267,7 @@ void step(Address site) {
         }
         ml_log("%s tick=%u clearance_LCR=%.3f,%.3f,%.3f ahead_delta=%.3f,%.3f,%.3f "
                "behind_delta=%.3f,%.3f,%.3f",
-               edge.scraper?"PS14":edge.dozer?"D9":"G14",now,
+               edge.scraper?"PS14":edge.dozer?"D9":edge.groomer?"PB600":"G14",now,
                data.clearance[0],data.clearance[1],data.clearance[2],
                data.ahead[0],data.ahead[1],data.ahead[2],
                data.behind[0],data.behind[1],data.behind[2]);

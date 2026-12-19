@@ -26,6 +26,11 @@ extern "C" int ml_hook(uintptr_t target,const uint8_t*,void* handler,void** out)
 static std::vector<std::string> messages;
 static int testTerrain=-1;
 extern "C" float ml_ground(uintptr_t,float x,float z) {
+    if (testTerrain==7) {
+        // A 10% climb with a short hump, depression and smaller washboard.
+        const auto tri=[z](float at,float half){return std::max(0.f,1-std::abs(z-at)/half);};
+        return 10+.1f*z+.105f*tri(5,.75f)-.14f*tri(12,.9f)+.060f*tri(18,.55f);
+    }
     if (testTerrain<0) return x*.125f+z*.25f;
     if (testTerrain==5 || testTerrain==6) {
         const bool bank=testTerrain==5?x>1:x< -1;
@@ -76,13 +81,65 @@ struct Buffer {
     }
 };
 
+static void smoothTests() {
+    for (double half:{1.5,1.596,2.135,2.188}) {
+        for (double slope:{-.25,0.,.25}) {
+            prairie::Edge edge{{0,10,0},{.8f,0,.6f},{0,0,1},half,false};
+            int calls=0;
+            double bump=0,dist=0,ditch=0;
+            auto soil=[&](double x,double z) {
+                ++calls;
+                const double d=z-.75*x;
+                return 10+slope*z+.04*x+(std::abs(d-dist)<.02?bump:0)+(x>1?ditch:0);
+            };
+            prairie::Surface surface{};
+            double lift=0,cross=0;
+            auto sample=[&] {
+                prairie::Profile p{};
+                return prairie::profile(edge,soil,p) && prairie::smooth(edge,p,soil,surface,lift,cross);
+            };
+            const double want=-2*half*(.8*.04+.6*slope);
+            assert(sample() && calls==21 && std::abs(lift)<1e-6 && std::abs(cross-want)<1e-6);
+            // Hydraulic movement changes clearance, not the anchored goal.
+            bump=-.4;
+            edge.centre.y+=.12;
+            assert(sample() && calls==30 && std::abs(lift+.12)<1e-6);
+            edge.centre.y=10;
+            for (int i=-3;i<=3;++i) {
+                surface={};
+                dist=i;
+                bump=.30;
+                assert(sample() && std::abs(lift-(i==0?.22:0))<1e-6 && std::abs(cross-want)<1e-6);
+                surface={};
+                bump=-.35;
+                assert(sample() && std::abs(lift-(i==0?-.17:0))<1e-6);
+            }
+            surface={};
+            bump=0;
+            ditch=-1.5;
+            assert(sample() && std::abs(lift)<1e-6 && std::abs(cross+2*half*.6*slope)<1e-6);
+            surface={};
+            ditch=0;
+            dist=2;
+            bump=NAN;
+            assert(!sample());
+            bump=0;
+            assert(sample());
+            edge.centre.z=2;
+            assert(!sample());
+        }
+    }
+    std::cout<<"Terrain straightedge, angled banks, humps, dips and sample loss passed\n";
+}
+
 #ifdef PRAIRIE_LUA
 #include "fleet_link.hpp"
 int main(int argc,char** argv) {
-    assert(argc==6);
+    assert(argc==8);
 #else
 int main() {
 #endif
+    smoothTests();
     Buffer world(0x16000), machine(0x1e00), def(0x900), bodies(0x300), ids(0x1c0);
     Buffer joints(0x1a0), rates(16), controls(0x140), levers(128), loads(3*128), wood(2*0x2e0);
     constexpr Body drum=0x81000017, trunk=0x2200000a;
@@ -354,12 +411,28 @@ int main() {
     assert(turn(1)==1 && request("pf_sw08")==-999);
     seat.put(0x54,-.7f);
     def.rows(0x7c0,controls);
+    world.put(0x2a28,prairie::TerrainBounds{-128,-128,256,256});
+    world.put(0x37b4,.25f);
+    machine.name(8,"delivered_sc_pb600");
+    bodies.name(0,"blade");
+    bodies.name(0x180,"carrier");
+    ids.put(0xc0,Point{4,2.05,6});
+    assert(run(94)==1 && request("pf_live")==0 && request("pf_smon")==29);
+    assert(run(95)==1 && request("pf_smon")==30 && request("pf_seat")==0);
+    assert(std::abs(request("pf_smel")+.05)<1e-5);
+    assert(std::abs(request("pf_smbk")+2*1.596*.25)<1e-5);
+    world.put(0x2a28,prairie::TerrainBounds{0,0,32,32});
+    assert(run(96)==1 && request("pf_smon")==29 && request("pf_smel")==-999);
+    world.put(0x2a28,prairie::TerrainBounds{-128,-128,256,256});
+    assert(run(98)==1 && request("pf_smel")==-999 && request("pf_smon")==29);
+    ids.put(0xc0,Point{4,5,6});
     machine.name(8,"delivered_sc_t320");
     bodies.name(0,"bar");
     bodies.name(0x180,"carrier");
     ids.put(0xe0+0xc0,Point{0,0,0});
     ids.put(0xe0+0x80,Axis{1,0,0});
     assert(run(99)==1 && request("pf_live")==23 && request("pf_tlip")==5);
+    assert(request("pf_smon")==-999);
     assert(request("pf_seat")==0 && request("pf_d9on")==0 && request("pf_go00")==-999);
     assert(std::abs(request("pf_map1")-2.9375)<1e-5);
     assert(request("pf_map5")==.25 && request("pf_map8")==-.25);
@@ -446,14 +519,22 @@ int main() {
     }
     std::cout<<"D9 independent mixer outputs, driver priority and stale input checks passed\n";
 #ifdef PRAIRIE_LUA
+    edgePose=&ids;
     ids.put(0xc0,Point{0,10,0});
     ids.put(0x80,Axis{1,0,0});
     testLink(world,seat,context,"D9",argv[4],argv[5]);
+    testLink(world,seat,context,"sc_d9",argv[4],argv[7]);
+    ids.put(0xc0,Point{0,10,0});
+    machine.name(8,"delivered_sc_pb600");
+    bodies.name(0x180,"carrier");
+    testLink(world,seat,context,"sc_pb600",argv[6],argv[7]);
     for (bool ps : {true,false}) {
         machine.name(8,ps?"delivered_sc_ps14":"delivered_sc_line14");
         bodies.name(0,ps?"bowl":"board");
         bodies.name(0x180,ps?"tractor":"spine");
+        ids.put(0xc0,Point{0,10,0});
         testLink(world,seat,context,ps?"PS14":"G14",argv[ps?1:2],argv[3]);
+        testLink(world,seat,context,ps?"sc_prairie":"sc_g14",argv[ps?1:2],argv[7]);
     }
 #endif
     current=1;

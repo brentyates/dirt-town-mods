@@ -7,7 +7,7 @@ local swing = machine.ram("reach")
 local circle = machine.ram("rotate")
 local tip = machine.ram("tilt")
 local slide = machine.ram("offset")
-local grade = machine.grade("finish")
+local grade = terrainHold("finish")
 local rad, sin, cos, abs = math.rad, math.sin, math.cos, math.abs
 local function clip(v) return math.clamp(v,-1,1) end
 local function lever(name)
@@ -258,6 +258,13 @@ function step(dt)
     local ends = l ~= 0 or r ~= 0
     local hand = ends or v ~= 0 or w ~= 0
     local floating=machine.lever("skim") > .5
+    if grade:update(dt,hand or floating or abs(b)>rad(20) or abs(c)>rad(60)) then
+        resetCut()
+        resetRoad()
+        forgetGrade()
+        lastLeft,lastRight=nil,nil
+        traceTime,aboveReach=0,0
+    end
     if floating and (hand or abs(b)>rad(14)) then
         machine.release("skim")
         floating=false

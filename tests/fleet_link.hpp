@@ -4,6 +4,7 @@
 
 static Buffer *siteFixture, *seatFixture, *scriptFixture;
 static unsigned testTick=200;
+static Buffer *edgePose;
 
 static int readLever(lua_State* L) {
     size_t length;
@@ -21,6 +22,9 @@ static int advance(lua_State* L) {
     seatFixture->put(0x50,float(luaL_checknumber(L,2)));
     seatFixture->put(0x54,float(luaL_optnumber(L,3,0)));
     seatFixture->put(0x58,float(luaL_optnumber(L,4,0)));
+    if (lua_gettop(L)>=6) {
+        edgePose->put(0xc0,Point{0,luaL_checknumber(L,5),luaL_checknumber(L,6)});
+    }
     siteFixture->put(0x15bd4,++testTick);
     callback(siteFixture->addr());
     mix(current,seatFixture->bytes.data());

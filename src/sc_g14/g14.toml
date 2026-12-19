@@ -262,6 +262,12 @@ label = "Float lift"
 kind = "toggle"
 key = "N"
 
+[[control]]
+name = "smooth"
+kind = "press"
+label = "Smooth terrain (Mac)"
+key = "Left Shift + /"
+
 [[pump]]
 name = "pump"
 engine = "diesel"

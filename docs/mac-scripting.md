@@ -81,6 +81,12 @@ The debug formatter at `0xB56770` distinguishes the three states. The root pass 
 
 **Outstanding.** Match a real M800 trace to the game’s own root, crown and break events. Verify single-player authority, protection, solve identity, piece bounds and pose, and a safe point after other consumers finish with each body. Accounting, effects, site changes and reloading also need checks. No private engine routine is invoked by the observer.
 
+### Terrain smoothing
+
+The [smoothing adapter](../src/terrain_hold.luau) requests the next site step via `pf_smon`. Status 29 means waiting and 30 means ready. The same caller can read the height and bank errors with `pf_smel` and `pf_smbk`. Keep the native grade controls independent. Site changes, a nonconsecutive tick, missing data and leaving the seat invalidate the reference. A failed smoothing pass requires a fresh press. The PB600 only queries the ground during a requested pass.
+
+For the supported build the terrain function clamps out-of-bounds coordinates to the perimeter. Read the four signed cell bounds at site + 0x2a28 and the cell size at +0x37b4 before accepting the 6 m smoothing strip. The [emulator check](../tests/mac_game.py) uses the local executable and synthetic cells. No game routines are shipped here.
+
 ### Terrain readings for the PS14 and G14
 
 The [Mac loader interface](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-/blob/main/include/macloader.h) exposes `ml_ground(site,x,z)` to native plugins. The [fleet plugin](../native/m800_monitor.cpp) requests a [nine-point profile](../native/road_profile.hpp) each site step for the controlled PS14 or G14. It limits terrain logging to once per 30 ticks. It logs left, centre and right clearance and soil elevation changes 1 m ahead and behind along the horizontal chassis heading. Turning, skidding or articulation can move the actual path away from that heading.
@@ -117,7 +123,7 @@ codesign --force --sign - build/prairie_fleet.dylib
 codesign --verify --strict build/prairie_fleet.dylib
 ```
 
-With the game closed, place the library at `~/Library/Application Support/Dirt Town/macloader/mods/prairie_fleet/prairie_fleet.dylib` and install T320 v7, D9 v10, PS14 v27 and G14 v11 in the regular vehicle mods folder. Start the signed **Dirt Town Mod Loader** app to activate it. Launch from Steam for the original controller path. None of the four requires the plugin for basic driving or grade control. The loader and its example code are separate from this repository.
+With the game closed, place the library at `~/Library/Application Support/Dirt Town/macloader/mods/prairie_fleet/prairie_fleet.dylib` and install T320 v8, D9 v12, PS14 v29, PB600 v5 and G14 v13 in the regular vehicle mods folder. Start the signed **Dirt Town Mod Loader** app to activate it. Launch from Steam for the original controller path. None of these requires the plugin for basic driving or grade control. The loader and its example code are separate from this repository.
 
 **Controller bridge.** The loader checks the entry signatures for the named lever reader and the input mixer. A failed reader registration leaves both features off. A failed mixer registration leaves terrain available. The private `pf_` names identify one callback's samples and driver input for the selected Prairie vehicle. Other queries use the game's reader. The script checks a version marker before reading the nine measurements. A failed or nonfinite reading causes the whole grid to be discarded. The fallback uses the [earlier local measurements](engineering.md#ps14-v22-and-g14-v9) and historical samples. Neither method changes stakes. The two logs report `grid=9` or `grid=off`.
 

@@ -271,7 +271,7 @@ assert drive['brake_rise_s']==.14
 assert drive['range']['share']=='speed.value'
 selector,=(c for c in item['control'] if c['kind']=='select')
 assert [round(drive['top_speed']*3.6*f,1) for f in selector['positions']]==[3.8,6.6,11.6]
-assert {c['name']:c.get('key') for c in item['control'] if c['kind']=='press'}=={'square':'Z'}
+assert {c['name']:c.get('key') for c in item['control'] if c['kind']=='press'}=={'square':'Z','smooth':'Left Shift + /'}
 assert all(c['name']!='rip' for c in item['control'])
 keys=[k.strip() for c in item['control'] for k in c.get('key','').split('/') if k.strip()]
 assert len(keys)==len(set(keys)) and not {'1','2','3',',','.'}.intersection(keys)

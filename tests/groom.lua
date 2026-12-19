@@ -38,7 +38,7 @@ machine={
       contacts=function()return name=='left' and s.hits or {} end}
   end,
   lever=lever,forward_speed=function()return s.v end,cut_force=function()return s.force end,
-  braking=function()return s.braking end,pressed=function(n)assert(n=='groom')return s.press end
+  braking=function()return s.braking end,pressed=function(n)if n=='smooth' then return false end assert(n=='groom')return s.press end
 }
 for _,hz in ipairs({30,60,120}) do
   local dt=1/hz

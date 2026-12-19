@@ -1,6 +1,6 @@
 -- PB600. The forward carrier swings up about -X. Roll raises the left
 -- end about +Z. Grade hold reads the centre section, independent of wings.
-local hold=machine.grade("grade")
+local hold=terrainHold("grade")
 local lift,roll=machine.ram("hoist"),machine.ram("roll")
 local level=machine.axis("ball.level")
 local left,right=machine.ram("cup_l"),machine.ram("cup_r")
@@ -165,6 +165,7 @@ local function rear(dt,travel)
 end
 
 function step(dt)
+    if hold:update(dt) then resetBlade() end
     if not usable(dt) or dt<=0 or dt>.12 or not machine.running() or not machine.occupied() then
         grooming,backing=false,false
         resetBlade()

@@ -173,6 +173,12 @@ kind = "toggle"
 label = "Blade float"
 key = "N"
 
+[[control]]
+name = "smooth"
+kind = "press"
+label = "Smooth terrain (Mac)"
+key = "Left Shift + /"
+
 [[filter]]
 name = "mixer"
 throttle = "travel.value"
