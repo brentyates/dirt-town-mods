@@ -28,7 +28,7 @@ def plan(route,keys,tracked):
     if not isinstance(route,list) or not 1<=len(route)<=512:
         raise Halt('Expected 1 to 512 route segments')
     for part in route:
-        if not isinstance(part,dict) or set(part)-{'go','to','turn','hold','axes','speed','timeout','reverse','recover','until'}:
+        if not isinstance(part,dict) or set(part)-{'go','to','turn','hold','axes','speed','timeout','reverse','recover','until','retreat'}:
             raise Halt(f'Unknown route instruction {part!r}')
         if len({'go','to','turn','hold'}.intersection(part))!=1:
             raise Halt('Choose one movement per segment')
@@ -53,12 +53,15 @@ def plan(route,keys,tracked):
             number(target[3],-90,90)
         axes=part.get('axes',{})
         if not isinstance(axes,dict): raise Halt('Expected named axes')
+        if 'retreat' in part and (part['retreat'] is not True or not -1.5<=part.get('go',0)<0 or
+                part.get('speed',.65)>.4 or axes or part.get('recover')):
+            raise Halt('Retreat requires a short slow reverse with tools off')
         for key,v in axes.items():
             if key not in keys[3:]: raise Halt(f'Unavailable implement {key}')
             number(v,-1,1)
 
 
-def clear(frame,direction):
+def clear(frame,direction,retreat=False):
     # Near is in machine coordinates with +x left and +z forward.
     for slot,x,z in frame['near']:
         if (direction==0 and math.hypot(x,z)<8) or (direction and abs(x)<4.25 and -1<direction*z<10):
@@ -69,7 +72,17 @@ def clear(frame,direction):
         raise Halt('Map boundary')
     here=grid[6:9]
     nextrow=grid[9:12] if direction>0 else grid[3:6]
-    if abs(here[0]-here[2])>1.6 or (direction and
+    limit=1.6
+    if retreat:
+        # After braking, the outer sample may be on the bank beyond
+        # the track. Only back down toward a level, unobstructed lane.
+        body=frame.get('bodies',{}).get('carrier',[])
+        if not (frame['vehicle']=='sc_breaker800' and direction==-1 and len(body)==8 and
+                abs(body[6])<.25 and 0<body[4]<.46 and max(nextrow)-min(nextrow)<.6 and
+                nextrow[1]<here[1]):
+            raise Halt('No safe downhill retreat')
+        limit=2.0
+    if abs(here[0]-here[2])>limit or (direction and
         (abs(nextrow[0]-nextrow[2])>1.6 or max(abs(a-b) for a,b in zip(here,nextrow))>1.9)):
         raise Halt('Unsafe bank or sudden change in ground')
 
@@ -181,7 +194,8 @@ class Driver:
             if self.recovery<.45: return BRAKE
             clear(f,-d)
             return {'travel':-.42*d}
-        clear(f,d)
+        retreat=p.get('retreat',False)
+        clear(f,d,retreat)
         gx,gz=self.goal
         remaining=math.hypot(gx-x,gz-z)
         self.best=min(self.best,remaining)
@@ -202,15 +216,30 @@ class Driver:
         # Aim along the line between the original start and the waypoint.
         ux,uz=(gx-self.start[0])/self.length,(gz-self.start[1])/self.length
         along=(gx-x)*ux+(gz-z)*uz
+        if along<-.25: raise Halt('Overshot waypoint')
+        lateral=ux*(z-self.start[1])-uz*(x-self.start[0])
+        # A straight cut ends at the requested distance. With small
+        # sideslip, chasing the original point can pivot a working drum
+        # across the cut. Keep absolute waypoint steering unchanged.
+        straightCut=cutting and 'go' in p
+        if straightCut and abs(lateral)>1.0: raise Halt('Cut left the lane')
         # Within the old tolerance, stop instead of pivoting to chase a
         # few centimetres of lateral drift at the end of a straight pass.
-        if precision and remaining<.24 and along<stop:
+        if (straightCut or (precision and remaining<.24)) and along<stop:
             self.settling=True
             return stopAxes
-        if along<-.25: raise Halt('Overshot waypoint')
         lead=max(0,along-2.5-abs(self.velocity))
         bearing=math.atan2((gx-lead*ux-x)*d,(gz-lead*uz-z)*d)
+        if straightCut:
+            # Keep at least 2 m of steering lookahead even when the end
+            # of a cut is closer than the side drift accumulated on a bank.
+            bearing=self.yaw+math.atan2(lateral,max(2.,along-lead))
         error=angle(yaw-bearing)
+        if straightCut and abs(error)>.65: raise Halt('Cut lost heading')
+        if retreat:
+            if abs(angle(yaw-self.yaw))>.18 or abs(lateral)>.25:
+                raise Halt('Retreat drift')
+            error=0
         if abs(error)>.65 and self.tracked:
             clear(f,0)
             return {'steering':self.pivot(error,dt,.57)}

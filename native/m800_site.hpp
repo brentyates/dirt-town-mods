@@ -256,6 +256,18 @@ public:
         return true;
     }
 
+    // The boom frame shares the drum centre but does not spin with it.
+    bool headPose(Address machine, Point& centre, Axis& left, Axis& forward, Axis& travel) const {
+        Address def;
+        Rows bodies,poses;
+        std::size_t head=0,chassis=0;
+        return get(machine,0x12e8,def) && vector_at(def,0x18,0x180,64,bodies) &&
+            vector_at(machine,0x12f8,0xe0,64,poses) && bodies.count==poses.count &&
+            lookup(bodies,0x180,"head",head) && lookup(bodies,0x180,"carrier",chassis) &&
+            get(poses.first,head*0xe0+0xc0,centre) && get(poses.first,head*0xe0+0x80,left) &&
+            get(poses.first,head*0xe0+0xa0,forward) && get(poses.first,chassis*0xe0+0xa0,travel);
+    }
+
     // The physics origin is at the authored cut face on these vehicles.
     // The script frame at +0x60 instead subtracts the rotated body offset.
     bool edge(Address machine, prairie::Edge& result) const {

@@ -71,6 +71,10 @@ A JSON array holds up to 512 segments. Each segment has one motion instruction. 
 
 For continuous M800 cutting set `"axes":{"mulch":1}` on both travel and the following hold. The bridge keeps the drum engaged while braking between them only when neither requests manual lift. A recovery, stop or end of route releases the request. In range 2 at up to 0.70 m/s the bridge brakes closer to the waypoint. It reduces small steering corrections when stalled so the head can relieve. Back out with the head lifted if it still hangs up.
 
+A straight M800 `go` cut steers with at least 2 m of lookahead and brakes by distance along the lane. It aborts for lateral error above 1 m or heading error above 0.65 radians. Absolute waypoints retain point targeting.
+
+When parked facing uphill with a clear route behind, `{"go":-1.2,"speed":0.35,"retreat":true}` requests a straight M800 retreat. Inspect the lane first. Only this explicit mode allows a current cross-lane height difference up to 2 m instead of 1.6 m. It requires a lower, nearly level rear row, bounded chassis pitch and roll, and no implement commands. Maximum request is 1.5 m at 0.4 m/s. The distance, heading and drift checks cannot prevent sliding on loose ground.
+
 Travel stops on a blocked path, large ground discontinuity, stale observation, loss of the seat, diverging position or a segment deadline (default 120 seconds). Set `timeout` in seconds to shorten it. `"recover":true` allows one short, opposite-direction attempt after a stall with the implements released. Only enable this after checking behind the vehicle. Terrain and machine checks do not detect every obstacle, including rocks and trees. No path planning around arbitrary obstacles is assumed.
 
 ## Replay

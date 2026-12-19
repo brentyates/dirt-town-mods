@@ -82,6 +82,29 @@ def courses():
         return dict(frame(t,z=z,yaw=yaw,vehicle='sc_breaker800'),
                     range=.75,controls=['travel','steering','brake','mulch','lift'])
     on={'mulch':1}
+    retreat=dict(go=-1.3,speed=.35,retreat=True)
+    slope=dict(cutter(0),ground=[0]*6+[1.72,1.2,.1]+[1]*9,
+               bodies={'carrier':[0,1,0,0,.37,.9,-.19,-.45]})
+    def back(plan,pose):
+        return Driver([plan],pose).next(dict(pose,sample_ms=50))
+    cmd=back(retreat,slope)
+    assert cmd['travel']<0 and cmd['steering']==0 and 'mulch' not in cmd
+    for change in [dict(speed=.6),dict(go=.5),dict(go=-2),dict(axes=on),dict(recover=True)]:
+        rejected(lambda: back(dict(retreat,**change),slope))
+    for change in [dict(vehicle='sc_d9'),dict(bodies={}),dict(near=[[1,0,-3]]),dict(outside=1),
+                   dict(ground=[0]*6+[2.1,1,.1]+[1]*9)]:
+        rejected(lambda: back(retreat,dict(slope,**change)))
+    rejected(lambda: back(dict(go=-1,speed=.35),slope))
+    cut=Driver([dict(go=.7,axes=on)],cutter(0))
+    for i in range(1,10):
+        cmd=cut.next(dict(cutter(i*100),position=[.03*i,0,.05*i]))
+        assert cmd['travel']>0 and abs(cmd['steering'])<.3 and cmd['mulch']==1
+    assert cut.next(dict(cutter(1100),position=[.27,0,.56]))['brake']==1
+    cut=Driver([dict(go=2,axes=on)],cutter(0))
+    for i in range(1,21):
+        cmd=cut.next(dict(cutter(i*100),position=[-.04*i,0,.065*i]))
+        assert cmd['travel']>0 and cmd['steering']<0 and cmd['mulch']==1
+    rejected(lambda: cut.next(dict(cutter(2100),position=[-1.01,0,1.36])))
     d=Driver([{'go':.4,'axes':on},{'hold':.3,'axes':on},{'hold':1}],cutter(0))
     for i in range(1,7):
         assert d.next(cutter(i*100,i*.05))['mulch']==1

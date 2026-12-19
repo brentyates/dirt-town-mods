@@ -9,7 +9,7 @@ local clearance = .045
 local direction, previous, rpm, blocked, startAngle = 1, nil, 0, 0, nil
 local bog, recovery, floorAngle, trace = 0, 0, nil, 0
 local pressing, stopped, entry, retry = 0, 0, nil, 0
-local bankStall=0
+local bankStall,terrainHold=0,0
 local treeSteps, woodSteps, peakForce, firstHit = 0, 0, 0, true
 local clamp, abs = math.clamp, math.abs
 local function valid(n)
@@ -68,6 +68,13 @@ end
 -- machine datum instead. Reject that sample and the missing terrain
 -- fallback. Use the nominal pin geometry on level tracks in that case.
 local function measure()
+    local live,version=pcall(machine.lever,"pf_m800")
+    if live and version==13 then
+        local teeth,skids,ahead=machine.lever("pf_mtip"),machine.lever("pf_mski"),machine.lever("pf_mfwd")
+        if valid(teeth) and valid(skids) and valid(ahead) then
+            return teeth,skids,ahead
+        end
+    end
     local p, base = head:position(), carrier:position()
     local h = head:height()
     if not valid(h) or not valid(p.y) or h==p.y or h<-.25 or h>2.5 then return end
@@ -77,7 +84,7 @@ local function measure()
 end
 
 local function resetCut()
-    bankStall=0
+    bankStall,terrainHold=0,0
     bog,recovery,floorAngle,trace=0,0,nil,0
     direction,previous,rpm,blocked,startAngle=1,nil,0,0,nil
     pressing,stopped,entry,retry=0,0,nil,0
@@ -116,14 +123,13 @@ function step(dt)
 
     local jam,reversed,advancing=driveDrum(dt,actual)
     if reversed then pressing=0 end
-    local ok,gap=pcall(measure)
-    if not ok or not valid(gap) then gap=nil end
+    local ok,gap,skids,ahead=pcall(measure)
+    if not ok or not valid(gap) then gap,skids,ahead=nil,nil,nil end
     local rad=math.rad(angle)
     local nominal=1.20-.56*math.cos(rad)+1.84*math.sin(rad)-.45
-    local error=clearance-(gap or nominal)
-    local request=abs(error)>.012 and clamp(11*error,-.57,1) or 0
     local v=machine.forward_speed()
-    local pulling=valid(v) and v>-.12 and v<.20 and machine.lever("travel")>.65
+    local travel,steer=machine.lever("travel"),abs(machine.lever("steering"))
+    local pulling=valid(v) and v>-.25 and v<.20 and travel>.65
         and not machine.braking()
     local read,tree,wood,force=pcall(drumContact)
     local availableRows=read and tree~=nil
@@ -132,7 +138,25 @@ function step(dt)
     if wood then woodSteps=woodSteps+1 end
     peakForce=math.max(peakForce,force)
     local timber=tree or wood
-    local straight=pulling and abs(machine.lever("steering"))<.2
+    local straight=pulling and steer<.2
+    local working=gap or nominal
+    if skids then
+        -- Keep both soles just clear. Anticipate an uphill step while
+        -- feeding, but never chase a drop with the nose of the machine.
+        working=math.min(gap,skids+.025)
+        if travel>.12 and not machine.braking() and not timber then
+            working=math.min(working,math.max(working-.30,ahead+.07))
+        end
+    end
+    local pivot=steer>.45 and abs(travel)<.15 and not machine.braking()
+    local target=pivot and math.max(.21,clearance) or clearance
+    local error=target-working
+    if skids then error=math.max(error,clearance-.045-nominal) end
+    local request=abs(error)>.012 and clamp(11*error,-.57,1) or 0
+    -- If the native scan drops out for a few ticks on a slope, do not
+    -- immediately dive toward the flat-ground setting.
+    terrainHold=skids and .25 or math.max(0,terrainHold-dt)
+    if terrainHold>0 and not skids then request=math.max(0,request) end
     local drive=machine.drive_load()
     local blockedTravel=straight and timber and v<.07 and force>=1000
     local slipping=false
@@ -147,11 +171,13 @@ function step(dt)
     if blockedTravel then stopped=math.min(.45,stopped+dt)
     elseif straight and v<.07 then stopped=math.max(0,stopped-dt)
     else stopped=0 end
-    local near=timber or (gap or nominal)<clearance+.12
+    local near=timber or working<clearance+.12
     bog=straight and near and valid(drive) and drive>.84 and bog+dt or 0
     -- At low speed the hydrostatic drive can reach full pull without
-    -- demanding full power. Allow one bounded lift on an earthen bank.
-    bankStall=straight and not timber and (near or bankStall>.65) and v<.05 and bankStall+dt or 0
+    -- demanding full power. Allow a steering correction while climbing.
+    -- Lift in two steps, bounded from the original bite, then ease back in.
+    bankStall=pulling and steer<.55 and not timber and (near or bankStall>.4)
+        and v<.08 and bankStall+dt or 0
     retry=math.max(0,retry-dt)
     if jam then
         -- Actual shaft failure remains independent of carrier relief.
@@ -159,12 +185,12 @@ function step(dt)
         -- forced the head above the normal 24 degree relief ceiling.
         floorAngle=math.max(angle,math.min(24,math.max(floorAngle or angle,angle+6)))
         recovery=.45
-    elseif bankStall>.65 or bog>.35 or (blockedTravel and stopped>=(slipping and .18 or .40)) then
+    elseif bankStall>.4 or bog>.35 or (blockedTravel and stopped>=(slipping and .18 or .40)) then
         -- Anchor the limit to the initial bite. Repeated timber samples
         -- must not ratchet a rotating head up to the transport stop.
         entry=entry or angle
-        local target=math.min(24,entry+((bankStall>.65 or bog>.35) and 5 or 3))
-        floorAngle=math.max(floorAngle or entry,target)
+        local rise=bankStall>1.05 and 10 or ((bankStall>.4 or bog>.35) and 5 or 3)
+        floorAngle=math.max(floorAngle or entry,math.min(24,entry+rise))
         recovery,retry=.32,.75
     elseif floorAngle then
         recovery=math.max(0,recovery-dt)
@@ -193,10 +219,12 @@ function step(dt)
     if trace<=0 or reversed or (press and pressing==dt) or (firstHit and timber) then
         trace=1
         if timber then firstHit=false end
-        print(string.format("M800 shaft=%.1f direction=%d measured_rpm=%.1f kmh=%.2f boom=%.2f gap=%s lift=%.2f jam=%s relief=%s press=%s sensor=%s tree_steps=%d wood_steps=%d peak_force=%.0f blocked=%.2f slip=%s",
+        print(string.format("M800 shaft=%.1f direction=%d measured_rpm=%.1f kmh=%.2f boom=%.2f gap=%s%s lift=%.2f jam=%s relief=%s press=%s sensor=%s tree_steps=%d wood_steps=%d peak_force=%.0f blocked=%.2f slip=%s",
             actual,direction,rpm,valid(v) and v*3.6 or 0,angle,gap and string.format("%.3f",gap) or "nominal",
+            skids and string.format(" skid=%.3f ahead=%.3f",skids,ahead) or "",
             request,tostring(jam),tostring(floorAngle~=nil),tostring(press),
-            availableRows and "rows" or "unavailable",treeSteps,woodSteps,peakForce,stopped,tostring(slipping))..hydraulicTrace("boom"))
+            availableRows and "rows" or "unavailable",treeSteps,woodSteps,peakForce,stopped,tostring(slipping))
+            ..hydraulicTrace("boom"))
         treeSteps,woodSteps,peakForce=0,0,0
     end
 end

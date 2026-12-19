@@ -1,5 +1,6 @@
 // Apple Silicon fleet plugin.
 #include "m800_site.hpp"
+#include "m800_ground.hpp"
 #include "blade_grade.hpp"
 #include "mac_build.hpp"
 #include <mach/mach.h>
@@ -80,6 +81,8 @@ struct RoadFrame {
     int pending=0, applied=0; // left positive, right negative, 5% steps
     TrackLoads loads{};
     bool measured=false;
+    bool mulcher=false;
+    m800::GroundGap head{};
 };
 thread_local RoadFrame road;
 
@@ -165,6 +168,10 @@ bool lever(Address context,const char* key,size_t n,double* out,uint8_t* toggle)
     double value=0;
     float offset=0;
     if (name=="pf_live") value=road.sampled?23:0;
+    else if (name=="pf_m800") value=road.mulcher?13:0;
+    else if (name=="pf_mtip" && road.mulcher) value=road.head.teeth;
+    else if (name=="pf_mski" && road.mulcher) value=road.head.shoes;
+    else if (name=="pf_mfwd" && road.mulcher) value=road.head.ahead;
     else if (name=="pf_gdon") value=currentGrade(caller,offset)?31:0;
     else if (name=="pf_gdel" && currentGrade(caller,offset)) value=road.gradeLift+offset;
     else if (name=="pf_gdbk" && currentGrade(caller,offset)) value=road.gradeCross;
@@ -337,6 +344,21 @@ void step(Address site) {
         if (last.stage!=o.stage) ml_log("M800 observation unavailable");
         last=o;
         return;
+    }
+    if (o.running && o.engaged) {
+        m800::Point p;
+        m800::Axis side,fwd,travel;
+        prairie::TerrainBounds bounds;
+        float cell;
+        uint32_t end;
+        const auto ground=[site](double x,double z){ return ml_ground(site,x,z); };
+        if (view.headPose(machine,p,side,fwd,travel) &&
+            reader.copy(site+0x2a28,&bounds,sizeof bounds) && reader.copy(site+0x37b4,&cell,sizeof cell) &&
+            m800::measureHead(p,side,fwd,travel,bounds,cell,ground,road.head) &&
+            reader.copy(tick,&end,sizeof end) && o.tick==end) {
+            road.machine=machine;
+            road.mulcher=true;
+        }
     }
     if (o.stage==last.stage && o.target==last.target && o.drum==last.drum &&
         o.running==last.running && o.engaged==last.engaged && o.powered()==last.powered() &&

@@ -117,10 +117,10 @@ print('M800 powered shaft, 52 tooth contacts, 151 lift poses, carrier and drum c
 
 track,=item['track_pair']
 drive,=item['hydrostatic_drive']
-assert (track['keyed'],track['longitudinal_friction'],track['lateral_friction'])==(.90,2.15,.75)
+assert (track['keyed'],track['longitudinal_friction'],track['lateral_friction'])==(.90,2.15,.60)
 assert drive['stroke_s']==.46
 assert drive['tracks']==track['name'] and drive['range']=={'share':'speed.value'}
-assert item['engine'][0]['power']==470000 and drive['rimpull']==280000
+assert item['engine'][0]['power']==470000 and drive['rimpull']==495000
 selector,=[c for c in item['control'] if c['kind']=='select']
 assert set(selector)=={'name','kind','positions','start'}
 assert selector['start']==1

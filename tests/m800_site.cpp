@@ -1,6 +1,7 @@
 // Synthetic memory layout only. On Apple Silicon also run the loader entry
 // points against this process and a stub loader, without opening Dirt Town.
 #include "../native/m800_site.hpp"
+#include "../native/m800_ground.hpp"
 #include "../native/blade_grade.hpp"
 #include <cassert>
 #include <cstdio>
@@ -187,6 +188,27 @@ int main() {
 #endif
     surveyTests();
     smoothTests();
+    {
+        GroundGap gaps{};
+        Axis side{1,0,0},fwd{0,0,1};
+        int samples=0;
+        auto sample=[&](auto ground,Point p=Point{0,.5,0}) {
+            return measureHead(p,side,fwd,fwd,{-20,-20,40,40},.5f,ground,gaps);
+        };
+        assert(sample([&](double x,double z) {
+            ++samples;
+            return z>.6 ? .4 : x< -1.2 && z<0 ? .18 : 0.;
+        }));
+        assert(samples==12 && std::abs(gaps.teeth-.05)<1e-6 &&
+               std::abs(gaps.shoes+.141)<1e-6 && std::abs(gaps.ahead+.35)<1e-6);
+        assert(!sample([](double,double){return NAN;}));
+        assert(!sample([](double,double){return 0.;},{9,.5,0}));
+        fwd={0,.28f,.96f};
+        assert(sample([](double,double z){return z*.28/.96;}));
+        assert(std::abs(gaps.teeth-gaps.ahead)<1e-6);
+        side=fwd;
+        assert(!sample([](double,double){return 0.;}));
+    }
     Buffer world(0x16000), machine(0x1e00), def(0x900), bodies(0x300), ids(0x1c0);
     Buffer joints(0x1a0), rates(16), controls(0x140), levers(128), loads(3*128), wood(2*0x2e0);
     constexpr Body drum=0x81000017, trunk=0x2200000a;
@@ -357,6 +379,39 @@ int main() {
     start(findGame(2,0x1000,headers,slides));
     assert(callback);
     current=machine.addr();
+    {
+        Buffer parts(3*0x180),poses(3*0xe0),ctx(16);
+        parts.name(0,"drum");
+        parts.name(0x180,"carrier");
+        parts.name(0x300,"head");
+        poses.put(0,drum);
+        poses.put(0xe0+0xa0,Axis{0,0,1});
+        poses.put(0x1c0+0xc0,Point{0,10.5,0});
+        poses.put(0x1c0+0x80,Axis{1,0,0});
+        poses.put(0x1c0+0xa0,Axis{0,0,1});
+        def.rows(0x18,parts);
+        machine.rows(0x12f8,poses);
+        ctx.put(8,machine.addr());
+        world.put(0x2a28,prairie::TerrainBounds{-128,-128,256,256});
+        world.put(0x37b4,.25f);
+        testTerrain=3;
+        callback(world.addr());
+        auto read=[&](const char* key) {
+            double d;
+            uint8_t toggle;
+            return lever(ctx.addr(),key,7,&d,&toggle) ? d : -999.;
+        };
+        assert(read("pf_m800")==13 && read("pf_live")==0 && read("pf_seat")==0);
+        assert(std::abs(read("pf_mtip")-.05)<1e-5 && std::abs(read("pf_mski")-.039)<1e-5);
+        assert(std::abs(read("pf_mfwd")+.25)<1e-5);
+        levers.put(28,0.f);
+        callback(world.addr());
+        assert(read("pf_m800")==-999 && read("pf_mtip")==-999);
+        levers.put(28,1.f);
+        def.rows(0x18,bodies);
+        machine.rows(0x12f8,ids);
+        testTerrain=-1;
+    }
     callback(world.addr());
     assert(messages.back().find("stage=log")!=std::string::npos);
     assert(messages.back().find("bearing=7.500")!=std::string::npos);

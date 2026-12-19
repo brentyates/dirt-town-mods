@@ -22,7 +22,7 @@ python3 build.py
 python3 verify.py
 ```
 
-With a C++17 compiler available as `c++`, verification also tests the [offline M800 fracture prototype](docs/mac-scripting.md#offline-prototype). The optional Mac fleet plugin supplies nine terrain samples to T320, D9, PS14 and G14, independent track control to D9 and a forward throttle limiter to both wheeled vehicles. It is excluded from the vehicle ZIPs.
+With a C++17 compiler available as `c++`, verification also tests the [offline M800 fracture prototype](docs/mac-scripting.md#offline-prototype). The optional Mac fleet plugin supplies nine terrain samples to T320, D9, PS14 and G14, twelve head measurements to M800, independent track control to D9 and a forward throttle limiter to both wheeled vehicles. It is excluded from the vehicle ZIPs.
 
 The verification command rebuilds the releases, unpacks each ZIP into a temporary directory, checks the models and configuration, and runs offline controller simulations. Set `LUA` to a specific interpreter if needed. The [earlier Flower Hill test](docs/engineering.md#flower-hill-drive-on-mac) covered PS14 driving, grade control, loading and discharge. G14 v17 and PS14 v33 still need live grade checks.
 
@@ -44,7 +44,7 @@ Use **Left Shift + /** for terrain smoothing on the D9, G14, PS14 or PB600 with 
 | Prairie-Channel-T320-v12-Mac | 1 m chain trencher with progressive digging, stall relief, cross-levelling and left discharge |
 | Prairie-D9-v22-Mac | High-drive crawler with semi-U blade, automatic bite reduction and compact rear counterweight |
 | PistenBully-600-Select-v10-Mac | [Local build](models/README.md#pistenbully-600-select) from the private simulator model with folding blade wings, grade hold and a passive rear finisher |
-| Prairie-Breaker-M800-v12-Mac | Tracked forestry mulcher with a 2.3 m drum, push frame, automatic head height and three speed ranges |
+| Prairie-Breaker-M800-v13-Mac | Tracked forestry mulcher with a 2.3 m drum, push frame, automatic head height and three speed ranges |
 | Prairie-Line-G14-v17-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
 | Prairie-PS14-v33-Mac | Scraper with powered cross-levelling, a hydraulic paddle elevator, [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
 
@@ -177,13 +177,15 @@ Choose a grade and press **/** for automatic tool control. The plugin samples so
 
 [Prairie Switch](docs/mac-scripting.md#prairie-switch) runs through **Dirt Town Mod Loader**. While seated, tap `[` for the previous vehicle or `]` for the next one. Each tap requests a direct camera cut to the new seat, even across the map. Use the brackets without modifiers. Tab remains available to Dirt Town. The plugin ignores the brackets on foot. Camera cuts have passed offline checks and await a live drive.
 
-### Prairie Breaker M800 v12
+### Prairie Breaker M800 v13
 
 Start in **1** for a heavy cut. Press **/** once to start the reversing drum and lower the head to working height. Drive with the arrow keys and brake with Space. Use **2** for lighter clearing and **3** for travel. The nominal speeds are 2.7, 5.6 and 7.5 km/h.
 
 Use **,** to lower the clearance and **.** to raise it in 2.5 cm steps. It starts at 4.5 cm. The drum sweeps back and forth under hydraulic power. At the default height it can press briefly on recognized timber. When a tree blocks forward progress, the head takes a short lift and eases back in as you move. If it jams, the head can lift and reverse the stroke even while stationary. **W** raises the head manually and **S** lowers it. Either key releases AUTO and stops the drum drive. For travel, switch the drum off and lift the head.
 
-The bar now sits behind the tooth sweep. Standing trees still need to topple. The optional Mac fleet plugin can count powered tooth contact against downed timber in the game’s wood damage pass. Some logs may need several passes. See the [Flower Hill findings and offline tests](docs/engineering.md#m800-v12) and [Mac fracture investigation](docs/mac-scripting.md#m800-wood-contact-and-fracture).
+With the updated Mac fleet plugin, AUTO reads the terrain beneath the teeth and both skid shoes. It looks 70 cm ahead while feeding, carries the head higher on a pivot and lifts in stages on a bank. Without this plugin the controller uses a valid local height or the nominal arm angle. On rough ground, back out and change the approach if a track or the head gets wedged. Leave room downhill when turning.
+
+The bar now sits behind the tooth sweep. Standing trees still need to topple. The optional Mac fleet plugin can count powered tooth contact against downed timber in the game’s wood damage pass. Some logs may need several passes. See the [Flower Hill findings and offline tests](docs/engineering.md#m800-v13) and [Mac fracture investigation](docs/mac-scripting.md#m800-wood-contact-and-fracture).
 
 ### G14 v17
 

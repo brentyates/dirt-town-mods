@@ -134,9 +134,26 @@ for _,hz in ipairs({30,60,120}) do
     reset(hz)
     s.mulch=1;run(3)
     local bank=s.angle
-    s.v,s.load,s.travel,s.steering=0,.1,.94,.17
-    run(2);assert(s.angle>bank+3 and s.angle<bank+5.2)
+    s.v,s.load,s.travel,s.steering=0,.1,.94,.32
+    run(.96);assert(s.angle>bank+3 and s.angle<bank+5.2)
+    run(2);assert(s.angle>bank+9 and s.angle<bank+10.2)
     s.v=1;run(3);assert(math.abs(s.angle-bank)<.6)
+    -- Replay a raised outside shoe, a bank ahead and a hole under the
+    -- drum. All channels must be live. Override always releases the cutter.
+    reset(hz)
+    s.mulch,s.badOrigin,s.pf_m800=1,true,13
+    s.pf_mtip,s.pf_mski,s.pf_mfwd=.045,-.11,.045
+    run(dt);assert(ask==1 and s.trace:find("skid="))
+    s.pf_mski,s.pf_mfwd=.034,-.2
+    run(dt);assert(ask==1)
+    s.travel=-1;run(dt);assert(ask==0)
+    s.travel,s.steering=0,1;run(dt);assert(ask==1)
+    s.pf_mtip,s.pf_mski,s.pf_mfwd=.62,.54,.65
+    s.steering=0;run(2);assert(centre()>.43)
+    s.angle,s.pf_mski=14,0/0
+    run(.15);assert(ask==0 and s.angle==14)
+    run(3);assert(math.abs(centre()-.495)<.013)
+    s.lift=-1;run(dt);assert(ask==-1 and drive==0 and s.mulch==0)
     reset(hz)
     s.angle,s.mulch,s.pinned=30,1,0
     run(.38);assert(s.jams>0 and ask>=0 and s.angle>26)

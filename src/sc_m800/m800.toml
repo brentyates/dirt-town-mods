@@ -234,7 +234,7 @@ width = 0.60
 # Keep some sideways slip for short turns with the head down.
 keyed = 0.90
 longitudinal_friction = 2.15
-lateral_friction = 0.75
+lateral_friction = 0.60
 rolling_resistance = 0.04
 
 [[hydrostatic_drive]]
@@ -246,8 +246,8 @@ right = "mixer.right"
 brake = "brake.value"
 range = { share = "speed.value" }
 top_speed = 2.08333
-# 1.10 times vehicle weight at stall. Keep the 470 kW engine and speed limits.
-rimpull = 280000
+# Match the D9 and R30 at stall (1.94 times weight). The hydrostat's power limit still applies.
+rimpull = 495000
 stroke_s = 0.46
 brake_rise_s = 0.17
 pivot_speed = 0.56
