@@ -1,8 +1,25 @@
 """Write a local, offline replay next to a bridge trace. No server or network."""
 import bisect
 import json
+import math
 from pathlib import Path
 import sys
+
+
+def highlights(rows):
+    # Pick distinct viewpoints even on a round trip. A 30-degree pivot
+    # counts like a metre of travel. Avoid claiming motion during a hold.
+    def pose(row):
+        f=row['sample']
+        return (*f['position'],2*math.sin(f['yaw']),2*math.cos(f['yaw']))
+    poses={r['image']:pose(r) for r in rows if 'image' in r and 'yaw' in r['sample']}
+    if not poses: return []
+    chosen=[min(poses)]
+    while len(chosen)<3:
+        distance,frame=max((min(math.dist(p,poses[i]) for i in chosen),t) for t,p in poses.items())
+        if distance<.35: break
+        chosen.append(frame)
+    return sorted(chosen)
 
 
 def build(folder):
@@ -19,6 +36,8 @@ def build(folder):
                 row['image']=frames[index]
             rows.append(row)
     if not rows: raise ValueError('No position samples yet')
+    for stamp in highlights(rows):
+        print('Viewpoint',folder/f'{stamp}.jpg',flush=True)
     html=Path(__file__).with_name('report.html').read_text()
     path=folder/'replay.html'
     path.write_text(html.replace('/*SAMPLES*/',json.dumps(rows,separators=(',',':'),allow_nan=False).replace('<','\\u003c')))

@@ -1,5 +1,5 @@
-// Single callback through the loader's development interface. No keyboard,
-// focus, window or cursor changes. No callbacks retained after return.
+// Single callback through the loader's development interface. No keyboard events
+// or cursor movement. No callbacks retained after return.
 #import <AppKit/AppKit.h>
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -38,8 +38,26 @@ extern "C" void ml_dev(Addr site,const char* args,Logger log,Addr slide) {
         getpid()!=pid || !getenv("PRAIRIE_PLAYTEST") || NSApp.active || !site ||
         !prairie::findGame(_dyld_image_count(),slide,_dyld_get_image_header,_dyld_get_image_vmaddr_slide) ||
         (tick && get<uint32_t>(site+0x15bd4)-tick>45)) return;
-    log("Station check %s tick=%u pending=%u",cmd,tick,unsigned(get<uint8_t>(site+0x10518)));
     const std::string op(cmd),item(key);
+    if (op=="resume") {
+        // One fixed, OCR-confirmed button in the inactive game's own UI.
+        auto& io=ImGui::GetIO();
+        const auto* menu=ImGui::FindWindowByName("start screen");
+        const auto* ticket=ImGui::FindWindowByName("start screen/chit_3E57AC41");
+        if (item!="flower" || tick || !menu || !menu->Active || !ticket || !ticket->Active ||
+            ticket->Pos.x!=1360 || ticket->Pos.y!=811 ||
+            io.DisplaySize.x!=1728 || io.DisplaySize.y!=1052 ||
+            (io.ConfigFlags & ImGuiConfigFlags_NoMouse) || io.WantTextInput ||
+            ImGui::IsAnyMouseDown() || ImGui::IsAnyItemActive() ||
+            ImGui::IsPopupOpen(nullptr,ImGuiPopupFlags_AnyPopup)) return;
+        io.AddMousePosEvent(988,925);
+        io.AddMouseButtonEvent(0,true);
+        io.AddMouseButtonEvent(0,false);
+        io.AddMousePosEvent(-FLT_MAX,-FLT_MAX);
+        log("Playtest requested Continue on the Flower Hill ticket");
+        return;
+    }
+    log("Station check %s tick=%u pending=%u",cmd,tick,unsigned(get<uint8_t>(site+0x10518)));
     bool supported=false;
     for (const auto* id:{"sc_breaker800","sc_d9","sc_r30","sc_t320","sc_pb600","sc_line14","sc_ps14"})
         if (item==id) supported=true;
@@ -86,7 +104,19 @@ extern "C" void ml_dev(Addr site,const char* args,Logger log,Addr slide) {
         }
     }
     log("Station %s %s nearby=%d present=%d",cmd,key,station,index!=n);
-    if (op=="exit" && !foot && station && walker<n && index<n && list[index]==car) {
+    if (op=="close" && !foot && index<n && list[index]==car) {
+        // Ask SDL to process its regular window-close event. Do not force quit.
+        NSWindow* game=nil;
+        for (NSWindow* window in NSApp.windows) {
+            if (!window.visible || ![window.title containsString:@"Dirt Town"]) continue;
+            if (game) return;
+            game=window;
+        }
+        if (game && !NSApp.active) {
+            log("Playtest requesting normal game window close");
+            [game performClose:nil];
+        }
+    } else if (op=="exit" && !foot && station && walker<n && index<n && list[index]==car) {
         const auto localWalker=list[walker];
         // The on-foot action selects the local walker and clears the seat inputs.
         reinterpret_cast<void(*)(Addr)>(slide+0x1008ce0a4)(site);

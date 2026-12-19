@@ -136,12 +136,21 @@ class Driver:
     def control(self,f,dt,x,z,yaw):
         p=self.part
         tools=p.get('axes',{})
+        # Keep a deliberately continuous cutter running as we stop between
+        # consecutive cutting segments. Never carry lift, travel or press
+        # inputs across a boundary, recovery, abort or the end of a route.
+        stopAxes=BRAKE
+        cutting=f['vehicle']=='sc_breaker800' and tools.get('mulch')==1
+        if cutting and self.index+1<len(self.route):
+            following=self.route[self.index+1].get('axes',{})
+            if following.get('mulch')==1 and not following.get('lift') and not tools.get('lift'):
+                stopAxes={**BRAKE,'mulch':1}
         if self.settling:
             self.rest=self.rest+dt if abs(self.velocity)<.08 else 0
             if self.rest>.35:
                 self.begin(f)
-                return BRAKE
-            return BRAKE
+                return stopAxes
+            return stopAxes
         if 'hold' in p:
             if 'until' in p:
                 name,measure,op,target=p['until']
@@ -153,18 +162,18 @@ class Driver:
                     value=math.degrees(math.asin(limit(component,-1,1)))
                 if (value>=target if op=='>=' else value<=target):
                     self.begin(f)
-                    return BRAKE
+                    return stopAxes
                 if self.age>=p['hold']: raise Halt('Implement target timed out for '+name)
             if self.age>=p['hold']:
                 self.begin(f)
-                return BRAKE
+                return stopAxes
             return {**BRAKE,**tools}
         if 'turn' in p:
             clear(f,0)
             error=angle(yaw-self.yaw)
             if abs(error)<.045:
                 self.settling=True
-                return BRAKE
+                return stopAxes
             return {**tools,'steering':self.pivot(error,dt,limit(abs(error)*1.2,.29,.75))}
         d=self.dir
         if self.recovery>0:
@@ -181,11 +190,14 @@ class Driver:
         # Flower Hill D9 in low rolled only 5 cm after braking at 0.54 m/s.
         # Keep the wider approach for fast runs and unmeasured drivetrains.
         precision=f['vehicle']=='sc_d9' and 0<f.get('range',1)<.34 and p.get('speed',.65)<=.7
+        # M800 at range 2 rolled 3–8 cm at 0.48–0.69 m/s in both directions.
+        if f['vehicle']=='sc_breaker800' and f.get('range')==.75 and p.get('speed',.65)<=.7:
+            precision=True
         if precision and speed_now<.8:
             stop=.075+.14*speed_now
         if remaining<stop:
             self.settling=True
-            return BRAKE
+            return stopAxes
         if remaining>self.best+1.5: raise Halt('Diverging from route')
         # Aim along the line between the original start and the waypoint.
         ux,uz=(gx-self.start[0])/self.length,(gz-self.start[1])/self.length
@@ -194,7 +206,7 @@ class Driver:
         # few centimetres of lateral drift at the end of a straight pass.
         if precision and remaining<.24 and along<stop:
             self.settling=True
-            return BRAKE
+            return stopAxes
         if along<-.25: raise Halt('Overshot waypoint')
         lead=max(0,along-2.5-abs(self.velocity))
         bearing=math.atan2((gx-lead*ux-x)*d,(gz-lead*uz-z)*d)
@@ -217,6 +229,10 @@ class Driver:
             return BRAKE
         if self.tracked:
             steer=0 if abs(error)<.018 else math.copysign(self.power*limit(.14+abs(error)*.96,.14,.75),error)
+            # Give the M800's straight-ahead relief a chance before the
+            # stall timeout. A small heading correction held it off on a bank.
+            if cutting and d>0 and self.stall>.25 and abs(error)<.20:
+                steer=limit(steer,-.18,.18)
         else:
             steer=limit(1.5*error*d,-.8,.8)
         return {**tools,'travel':d*self.power,'steering':steer}

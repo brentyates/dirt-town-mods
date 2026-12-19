@@ -26,7 +26,47 @@ MAGIC=0x50544231
 OBSERVE,AWAY,HERE,DRIVE,STOP=range(5)
 
 
-def launch():
+BACKGROUND_ENV={
+    'SDL_MAC_BACKGROUND_APP':'1',
+    'SDL_MAC_REGISTER_ACTIVATION_HANDLERS':'0',
+    'SDL_WINDOW_ACTIVATE_WHEN_SHOWN':'0',
+    'SDL_WINDOW_ACTIVATE_WHEN_RAISED':'0',
+    'SDL_WINDOW_ALLOW_TOPMOST':'0',
+}
+
+
+@contextlib.contextmanager
+def windowed(settings,session):
+    # Exclusive fullscreen can switch Spaces even if SDL never requests
+    # focus. Change only this startup preference and preserve later edits.
+    original=settings.read_bytes()
+    modes=re.findall(rb'(?m)^fullscreen = (true|false)\r?$',original)
+    if len(modes)!=1: raise Halt('Expected one fullscreen setting')
+    if modes[0]==b'false':
+        yield
+        return
+    patch=re.sub(rb'(?m)^fullscreen = true(?=\r?$)',b'fullscreen = false',original)
+    backup=Path(session,'original.machine.toml')
+    backup.write_bytes(original)
+    def replace(expected,data):
+        with tempfile.NamedTemporaryFile(dir=settings.parent,delete=False) as f:
+            try:
+                f.write(data)
+                f.flush()
+                os.fchmod(f.fileno(),settings.stat().st_mode&0o777)
+                if settings.is_symlink() or settings.read_bytes()!=expected:
+                    raise Halt(f'Settings changed during launch. Original retained at {backup}')
+                os.replace(f.name,settings)
+            finally:
+                Path(f.name).unlink(missing_ok=True)
+    replace(original,patch)
+    try:
+        yield
+    finally:
+        if settings.read_bytes()!=original: replace(patch,original)
+
+
+def launch(background=False):
     game=Path((LOADER/'game_folder.txt').read_text().strip())/'Dirt Town'
     lib=LOADER/'libdtmodloader.dylib'
     mod=LOADER/'mods/prairie_playtest/prairie_playtest.dylib'
@@ -40,10 +80,24 @@ def launch():
     session=tempfile.mkdtemp(prefix='prairie-test-',dir='/tmp')
     env=dict(os.environ,PRAIRIE_PLAYTEST=session,SteamAppId='5275590',SteamGameId='5275590',
              DYLD_INSERT_LIBRARIES=str(lib))
-    game_process=subprocess.Popen([game],cwd=game.parent,env=env,start_new_session=True,
-                                  stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-    Path(session,'pid').write_text(str(game_process.pid))
-    print(session,flush=True)
+    guard=contextlib.nullcontext()
+    if background:
+        choices=list(HOME.glob('*/settings.machine.toml'))
+        if len(choices)!=1 or choices[0].is_symlink(): raise Halt('Expected one local settings file')
+        env.update(BACKGROUND_ENV)
+        guard=windowed(choices[0],session)
+    with guard:
+        proc=subprocess.Popen([game],cwd=game.parent,env=env,start_new_session=True,
+                              stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        Path(session,'pid').write_text(str(proc.pid))
+        print(session,flush=True)
+        if background:
+            for _ in range(150):
+                if proc.poll() is not None: raise Halt('Game exited during launch')
+                log=next(HOME.glob(f'*/log/run.*.{proc.pid}.log'),None)
+                if log and b'window created:' in log.read_bytes(): break
+                time.sleep(.1)
+            else: raise Halt('No game window confirmation. Check the current session.')
 
 
 class Link:
@@ -137,9 +191,7 @@ def camera(folder,pid,wanted):
         proc.wait(timeout=2)
         # Share only immutable frames. The moving pointer is for the watchdog.
         frames=sorted(p for p in folder.glob('*.jpg') if p.stem.isdecimal())
-        if frames:
-            for i in sorted({0,len(frames)//2,len(frames)-1}):
-                print('Frame',frames[i],flush=True)
+        if frames: print('Final frame',frames[-1],flush=True)
 
 
 def run(link,args):
@@ -192,7 +244,7 @@ def run(link,args):
 def main():
     parser=argparse.ArgumentParser()
     actions=parser.add_subparsers(dest='action',required=True)
-    actions.add_parser('launch')
+    actions.add_parser('launch').add_argument('--background',action='store_true')
     for name in ('status','stop','watch','probe','run','aim'):
         sub=actions.add_parser(name)
         sub.add_argument('session')
@@ -205,7 +257,7 @@ def main():
         if name=='watch': sub.add_argument('--seconds',type=int,default=10)
         if name=='run': sub.add_argument('route',type=Path)
     args=parser.parse_args()
-    if args.action=='launch': return launch()
+    if args.action=='launch': return launch(args.background)
     with contextlib.closing(Link(args.session)) as link:
         if args.action=='stop': print(link.send(STOP)['state'])
         elif args.action in ('status','aim'):

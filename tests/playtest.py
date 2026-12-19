@@ -11,7 +11,8 @@ import time
 from types import SimpleNamespace
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'playtest'))
 import bridge
-from controls import parked,publish
+from controls import menu,parked,publish
+from report import highlights
 from driver import Driver,Halt,plan
 
 controls=['travel','steering','brake','pick','lift','curl','rake','deeper']
@@ -24,6 +25,35 @@ def rejected(fn):
     raise AssertionError('Accepted an unsafe instruction')
 
 def courses():
+    assert not highlights([])
+    rows=[dict(sample=frame(x=x),image=i) for i,x in enumerate([0,1,2,3,2,1,0])]
+    assert 3 in highlights(rows) and 6 not in highlights(rows)
+    assert highlights([dict(sample=frame(yaw=y),image=i)
+                       for i,y in enumerate([0,.01,.5,.02])])==[0,2]
+    title=dict(background=True,active=False,braking=False,vehicle='',tick=0)
+    assert menu(title)
+    for k,v in dict(background=False,active=True,braking=True,vehicle='sc_r30',tick=1).items():
+        assert not menu(dict(title,**{k:v}))
+    with tempfile.TemporaryDirectory() as root:
+        path=Path(root)/'settings.machine.toml'
+        original=b'fullscreen = true\r\nscale = 1\r\n'
+        patch=original.replace(b'true',b'false')
+        for data in [patch,original]:
+            path.write_bytes(data)
+            try:
+                with bridge.windowed(path,root):
+                    assert path.read_bytes()==patch
+                    raise TimeoutError()
+            except TimeoutError: pass
+            assert path.read_bytes()==data
+        def launch():
+            with bridge.windowed(path,root): path.write_bytes(b'changed')
+        rejected(launch)
+        assert path.read_bytes()==b'changed'
+        for data in [b'',patch+original,original*2]:
+            path.write_bytes(data)
+            rejected(launch)
+            assert path.read_bytes()==data
     seat=dict(background=True,active=False,braking=False,vehicle='sc_r30',
               ready=True,epoch=2,tick=100,position=[1,2,3])
     later=dict(seat,tick=120)
@@ -48,6 +78,20 @@ def courses():
     jam=Driver([{'turn':60}],frame())
     for i in range(1,30): assert jam.next(frame(i*100))['steering']>0
     rejected(lambda: jam.next(frame(3100)))
+    def cutter(t,z=0,yaw=0):
+        return dict(frame(t,z=z,yaw=yaw,vehicle='sc_breaker800'),
+                    range=.75,controls=['travel','steering','brake','mulch','lift'])
+    on={'mulch':1}
+    d=Driver([{'go':.4,'axes':on},{'hold':.3,'axes':on},{'hold':1}],cutter(0))
+    for i in range(1,7):
+        assert d.next(cutter(i*100,i*.05))['mulch']==1
+    for i in range(7,17):
+        cmd=d.next(cutter(i*100,.32))
+        assert cmd['brake']==1 and cmd.get('mulch',0)==int(d.index<2)
+    jam=Driver([{'go':3,'axes':on}],cutter(0))
+    for i in range(1,18): turn=jam.next(cutter(i*100,0,.14))
+    assert turn['travel']>.7 and 0<turn['steering']<.20
+    assert jam.next(cutter(1800,0,.35))['steering']>.20
     def low(t,z,x=0):
         return dict(frame(t,x=x,z=z,vehicle='sc_d9'),range=.32759)
     for sign in (-1,1):
