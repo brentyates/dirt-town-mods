@@ -36,7 +36,7 @@ The [retail drive test](../tests/mac_tracks.py) turns both machines for two seco
 
 **Checks.** All six archives passed `python3 verify.py --retail` with D9 v22 and PB600 v10. The optional Mac switch SDK checks were skipped. In the 11 D9 push runs, travel rose in nine, was level in one and fell from 4.00 to 3.93 m in one, which cut 1.070 m³ instead of 0.967. All ten runs that cut soil moved more than v21. The run that stalls on v21 still stalls, at 1.67 m of travel. The five-second ramp went from 4.92 to 4.99 m on firm ground and from 4.26 to 4.34 m with low grip.
 
-**Outstanding.** V22 and the rebuilt plugin have not been installed or driven in the game. Check a loaded turn in both directions and an AUTO pass on a side slope steeper than the blade can tilt.
+**Outstanding.** D9 v22, PB600 v10 and the rebuilt plugin were installed on December 19, 2026. The installed files matched the verified packages and the previous versions were backed up. They have not been driven in the game. Check a loaded turn in both directions and an AUTO pass on a side slope steeper than the blade can tilt.
 
 ## D9 v21 track assist for stalled turns
 
