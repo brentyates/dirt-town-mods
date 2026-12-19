@@ -16,7 +16,17 @@ Review every grading technique or defect for both the Prairie Cut PS14 and Prair
 
 The D9 now uses 0.75 lateral friction, down from 1.0. Forward friction stays at 2.25. The drive, controls, blade and Mac plugin are unchanged. In the 60 Hz offline test below, first-range rotation in the first second rose from 0.69° to 20.83° in both directions under end loading and from 27.04° to 34.18° under even loading. The packaged D9 passed all 90 paired track cases. On Flower Hill, check the raised-blade pivot on sand and watch for sideways drift while cutting across a slope.
 
-All six archives passed `python3 verify.py`. With the game closed, all six installed D9 files matched v18 and the backup matched v17. Live handling remains untested.
+All six archives passed `python3 verify.py`. With the game closed, all six installed D9 files matched v18 and the backup matched v17.
+
+### Flower Hill drive with v18
+
+Of 231 D9 readings, 52 showed full steering with zero travel input. All 52 reported full drive load and zero differential trim. The median absolute belt speed difference rose from 0.07 m/s in the previous 34 samples on v17 to 0.11 m/s. The drives covered different ground and the logger samples transitions more frequently. These figures describe readings, not time spent turning or actual rotation.
+
+Splitting v18 by the magnitude of the logged cut force gives 0.22 m/s median belt separation below 10 kN (29 readings) and 0.02 m/s at or above 10 kN (23 readings). With the heavier load and forward speed magnitude at most 0.15 m/s, 14 of 15 samples showed at most 0.10 m/s separation. Loaded turns struggled under manual control as well as AUTO. The cut threshold is an analysis choice. Track side loads were unavailable.
+
+The controller skips bite relief during steering-only turns. Its stationary descent guard stops applying at 0.12 m/s in either direction. During one left turn with zero travel input, AUTO requested full down at +0.50 and −0.36 m/s as cut force rose from 21 to 49 kN. Replaying those two snapshots separately through the installed script with fixed inputs and synthetic clearance profiles reproduced full down at 30, 60 and 120 Hz. Holding the first snapshot otherwise fixed, ±0.119 m/s held height and ±0.121 m/s requested full down. Test a loaded pivot guard based on steering and travel intent. Preserve manual authority.
+
+Chassis bank estimated from lean and pitch reached about 22°. The reported yaw is blade slew. Neither chassis heading nor lateral velocity was logged, so downhill drift cannot be established. Capture signed lateral speed, chassis turn rate and individual track loads before reducing grip further. No vehicle settings changed in this review.
 
 ## Steering from rest
 
