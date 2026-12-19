@@ -228,6 +228,30 @@ def check_contacts(g,item,hz):
     assert turns[0]<0<turns[1] and abs(sum(turns))<1e-6
 
 
+def check_pivot_feedback(g,item):
+    # Flower Hill, D9 v19. Isolate the belt speed update by supplying the
+    # solved impulses and load-weighted speeds directly. This does not
+    # predict which soil or implement contacts produced those impulses.
+    for hz in (30,60,120):
+        dt=1/hz
+        for share in g.ranges:
+            tracks=Tracks(g,item)
+            _,_,left,right=g.drive(share,dict(travel=0,steering=-1))
+            for _ in range(hz//2):
+                tracks.demand(share,(left,right),(0,0),dt=dt,pivot=True)
+            for ratio,speeds in ((.9799,(0,0)),(.9801,(0,0)),(1,(0,0)),(1,(.03,-.012))):
+                for row,sign,normal,v in zip(tracks.rows,(-1,1),(267400,171700),speeds):
+                    target,_,limit=g.read(row+0x44,'fff')
+                    assert sign*target>1 and abs(limit-324000)<1
+                    g.put(row+0x5c,'fff',sign*ratio*limit*dt,normal*v,normal)
+                tracks.feedback(dt)
+                if ratio<.98:
+                    assert tracks.belts[0]<-.8 and tracks.belts[1]>.8
+                else:
+                    assert max(abs(a-b) for a,b in zip(tracks.belts,speeds))<1e-6
+    print('D9 loaded belt speed at the 98% force threshold passed in all ranges at 30/60/120 Hz')
+
+
 def pivot_sweep(g,item,d9=False):
     """One second from rest, with lateral contact at every authored station."""
     zero=(0,0,0)
@@ -276,6 +300,7 @@ def pivot_sweep(g,item,d9=False):
     if shoe['lateral_friction']>.60:
         assert reduced+.01>=ends
     if d9:
+        check_pivot_feedback(g,item)
         assisted=turn(-1,low,10,assist=True)
         opposite=turn(1,low,10,assist=True)
         assert assisted>ends and abs(opposite-assisted)<.05

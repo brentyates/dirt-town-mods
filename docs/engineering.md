@@ -22,7 +22,13 @@ In the [end-loaded test](#steering-from-rest), first-second rotation in range 1 
 
 With simulated 100 ms hydraulic lag, both replay cases began lifting after 0.18–0.20 s and reached 18.0–18.2 cm of rise in three seconds. All six archives passed `python3 verify.py --retail`. With Dirt Town closed, we verified the installed D9 v19 and signed fleet plugin against the build, and the backups against the previous installation.
 
-On Flower Hill compare raised and loaded pivots on the same strip. Verify that the script holds height through rollback, the force assist tapers off and side drift stays manageable across a slope. The live loader callback and the per-track readings still need in-game confirmation.
+### Flower Hill v19 drive and the belt speed cutoff
+
+All 69 full-left samples with no travel input showed pivot mode, brake off and zero straight-line trim. The long hold included 23 consecutive quarter-second records with 17.9–18.1 cm arm rise. Across those 5.75 s the D9 turned about 1.18°. Left pull was −324 kN and right pull was +318.7 to +324 kN throughout those readings. Five records showed both belt speeds rounded to zero. One also showed zero yaw rate and zero lateral speed, 33.8 kN cut force, blade tilt at its stop and minimum edge clearance of −91 mm. The terrain profile put the left tip lowest. Arm rise alone cannot establish clearance.
+
+On D2C66119 the drive feedback routine stores signed impulse divided by step duration as pull. With positive support and at least 98% of the applicable force limit, the belt speed becomes the load-weighted contact speed. The [isolated test](../tests/mac_tracks.py) supplies stationary contact with 267.4 and 171.7 kN of support. In range 1, raising the supplied force from 97.99% to 98.01% of the limit changes the reported speeds from ±0.898 m/s to zero. A nonzero contact speed passes through too. This checks the speed calculation independently of what resisted the turn.
+
+The pivot assist reached its full 20% in game. Blade drag and track resistance remain possible contributors. No steering-only sample had a clear, unloaded blade. Compare a high-blade pivot at the same spot before changing grip. A future AUTO change could use remaining tip clearance and measured rotation to decide whether to unload further. This review leaves the installed vehicle and plugin unchanged.
 
 ## D9 v18 pivot adjustment
 
