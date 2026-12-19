@@ -38,7 +38,7 @@ The six-archive run covered 630 input and range combinations, 240 motion reading
 
 **Hydraulics.** The tested command path keeps the next target within 5 mm or 0.005 radians of the measured position, subject to the stops. The velocity request can remain at full rate. Never infer actual travel from either output alone. Check physical motion under load on the T320 rakes, PS14 elevator and M800 drum before adjusting their rates.
 
-**Moving checks.** The runner feeds retail terrain readings into the fleet C++ sampler, supplies either Smooth or surveyed AUTO readings to each packaged controller, and passes lift and roll requests through the retail ram code. Its next synthetic joint pose follows the position target. Upstream Luau replay matched both requests over 24 passes and 9,280 ticks. Each 12 m pass includes a 10 cm bump, a 13 cm dip, independent heave and roll, an 8% grade and 2% crossfall. The 30 Hz run climbs at 1.03 m/s. The two 60 Hz runs descend at 1.78 m/s with identical inputs except for joint response.
+**Moving checks before the fleet control changes.** The runner feeds retail terrain readings into the fleet C++ sampler, supplies either Smooth or surveyed AUTO readings to each packaged controller, and passes lift and roll requests through the retail ram code. Its next synthetic joint pose follows the position target. Upstream Luau replay matched both requests over 24 passes and 9,280 ticks. Each 12 m pass includes a 10 cm bump, a 13 cm dip, independent heave and roll, an 8% grade and 2% crossfall. The 30 Hz run climbs at 1.03 m/s. The two 60 Hz runs descend at 1.78 m/s with identical inputs except for joint response.
 
 Centre height RMS error in millimetres relative to the underlying road line, excluding the first second at 60 Hz
 
@@ -69,7 +69,41 @@ On this Mac, `python3 verify.py --retail` also runs seven installed Metal comput
 | T320 | 44 |
 | D9 raised | 0 |
 
-The surface, loose-grain and wheel fixtures run independently. They do not turn a cut into loose grains, redeposit them, or feed the measured reaction back into vehicle dynamics. The T320 plate omits its chain and the PS14 plate omits its bowl. The M800 has no comparable grade face. Full chassis collisions, working on a bank, material-dependent tyre grip, tracked traction and actual cut and fill still need validation.
+Those individual surface, plate and wheel checks remain independent. The T320 plate omits its chain and the PS14 plate omits its bowl. The M800 has no comparable grade face.
+
+### D9 push test and fleet control changes
+
+Run `python3 verify.py --retail` on the supported Mac. Open `build/d9-push.html` and switch between the six runs at the same time on the slider. The side view draws a schematic at the logged positions. It shows the centre strip of the soil bed and projects loose material from the full width of the blade. All six runs start from rest in first range at full forward demand. The 3.5 second test reaches a 15 cm rise. It never opens a game window, loads a save or issues live inputs.
+
+**Where the measurements come from**
+
+1. The packaged D9 step runs in Lua. It receives the updated pitch, tool pose, speed, belt speeds, terrain clearances and load. The upstream Luau replay checks the same lift, bank and track-trim outputs on each recorded input. The fixture supplies the level target, nine sample locations, travel demand and plugin channels.
+2. The installed ARM64 calculations handle terrain queries, the blade reference, grade errors, valve commands, seat mixing, hydrostatic demand and power sharing, contact friction limits, the two-track bounded impulse solve and belt speed feedback. The fixture constructs the inverse mass matrix, velocity residuals, compliance and bounds. The two-track calculation is tested separately across the four crawlers, three ranges and three tick rates with forward, reverse, pivots, braking, free spin and loss of grip on either side.
+3. The test integrates six components of motion for one compound chassis. It uses the three authored masses and neutral inertia boxes, 16 compliant support stations, lateral scrub, rolling resistance and the lift and tilt pivots. A simplified actuator follows 70% of each position increment. The chassis assumptions include small angles, a fixed inertia tensor, full available engine power and no hydraulic power deduction.
+4. The fixture measures the newly swept strip in 1 cm increments along travel. Cutting resistance comes from cross-sectional area times a chosen soil strength. Each 15.625 L detached parcel enters the same live Metal collision bed. The installed grain kernels step it against the moving face and one another. Normal and tangential impulses return to the chassis on the next tick. Every step checks the bed loss against live parcel volume and the unallocated remainder. Final deposition bins the last positions for a volume check. This step does not predict settled pile shape.
+5. The firm and disconnected runs isolate the effect of grain reaction. Mean track pull over the last 90 ticks was 286.0 kN with feedback and 256.5 kN without it. The raised pass must cut nothing. On low grip, freezing the arm after a second must stall the machine and letting AUTO work must restore motion. The hard bed checks repeated overload. The report tracks total cut separately from parcels that travelled forward.
+
+**D9 v13.** After a confirmed bog, the controller feathers the return into the same bank for up to 1.5 seconds. Under heavy drive load a buried edge can request lift again as forward speed returns. Manual takeover, a turn or reversing clears this intervention. Normal power, blade rates and track settings are unchanged.
+
+| 60 Hz synthetic pass | v12 travel | v13 travel | v12 cut | v13 cut | Ticks below 0.15 m/s after 1 s, old → new |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Firm, grip 0.55 and 370 kPa | 3.42 m | 3.42 m | 1.469 m³ | 1.469 m³ | 0 → 0 |
+| Loose, grip 0.15 and 370 kPa | 2.65 m | 2.65 m | 0.456 m³ | 0.448 m³ | 23 → 23 |
+| Hard, grip 0.55 and 1200 kPa | 2.21 m | 2.80 m | 0.345 m³ | 0.430 m³ | 44 → 13 |
+
+In a separate eight-bed comparison, the four hardest cases (950–1300 kPa) each improved travel and cut volume. Slow ticks fell from 29, 35, 48 and 50 to 0, 0, 18 and 33. The other four cases had no slow ticks with either version. The loose pass above traded 8 L of cut for the same progress. These are sensitivity checks on dry, synthetic ground with chosen grip and strength.
+
+**Other vehicles.** The seat checks now exercise all 69 named inputs including range selectors, releasing each non-selector while its neighbours remain active. The hydraulic fixtures cover 43 rams. The tests operate on control channels after key mapping. They cannot verify the player's bindings.
+
+| Machine | Control change | Offline comparison |
+| --- | --- | --- |
+| G14 v14 | With tilt lock off, height follows changes in grade relative to the drawbar. Bank stays manual. | At 60 Hz with 100 ms lag, centre RMS fell from 24.0 to 8.5 mm on the moving target. The test also covers 30 and 120 Hz. |
+| PS14 v30 | Respond earlier to a rising line while limiting extra lift near grade. A 7% manual lift input releases AUTO. The trunnion sign stays inverted. | On the 8.05% ramp at 60 Hz peak lag fell from 19.9 to 17.7 mm. The test checks level recovery and no unintended discharge. |
+| PB600 v6 | Anticipate carrier motion on an unloaded blade. Clear the estimate in relief, on braking and when backing up. | The delayed 22 m terrain test at 60 Hz improved from 13.5 to 11.9 mm RMS at 1.03 m/s and from 24.1 to 21.3 mm at 1.78 m/s. The higher-speed 30 Hz peak fell from 68.2 to 67.7 mm. |
+| T320 v9 | A braked stop or rollback beyond 0.025 m/s blocks further automatic lowering. Cutting and lifting can continue. | Held 1 m depth within 15 mm during a deeper request on the brake. Reached 3 m after release at all three test rates. |
+| M800 v8 | Skip the extra timber pressure pulse on reverse selection or a steering demand of 20% or more. | With contact present, the pulse stays off through braking, reverse and turning, then resumes on a straight approach. |
+
+**Limits and live follow-up.** The retail world, chassis joint solver, grouser penetration, compaction and conversion of intact soil to grains remain outside this test. Soil strength, effective contact area, the cut impulse proxy and a single planar blade face are approximations. The plate omits the curved mouldboard and wings. Compare measured speed, pitch, edge position and time to recover on the same uphill run before tuning machine power. The straight test does not establish sidehill stability, pile retention, tree cutting, water interaction or frame rate. All six new releases still require in-game testing.
 
 ## Keyboard conventions for the fleet
 

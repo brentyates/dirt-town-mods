@@ -80,6 +80,9 @@ local function drive(hz,tick,speed,lag)
     write(string.format("%s virtual edge at %d Hz %.2f m/s %.0f ms: RMS %.1f mm peak %.1f mm",
         id,hz,speed,lag*1000,1000*rms,1000*peak))
     assert(rms<.04 and peak<.10,"lost the rising road")
+    if id=="sc_pb600" then
+        assert(rms<(speed<1.1 and .0125 or .026) and peak<.069,"groomer fell behind the terrain")
+    end
 end
 
 local function test(hz)

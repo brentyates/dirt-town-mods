@@ -213,16 +213,16 @@ local function followClimb(dt, err, v, angle)
     if lastAngle then
         local change = err - lastError - (angle - lastAngle) * (.32 / 6)
         -- Reject stick changes, large jolts and implausible joint motion.
-        if math.abs(change) > .60 * dt or math.abs(angle-lastAngle) > 8 * dt then
+        if math.abs(angle-lastAngle) > 8 * dt then
             climb = 0
         else
-            climb = climb + dt / (.12 + dt) * (change / dt - climb)
+            climb = gradeVelocity(climb,change,dt,.60,.045)
         end
     end
     lastAngle, lastError = angle, err
     -- Only anticipate a sustained rise. Never drive the lip deeper or
     -- change the surveyed target used for material handling.
-    lead = err >= -.003 and math.clamp((climb - .01) * .23, 0, .055) or 0
+    lead = err > .003 and math.clamp((climb - .006) * .25, 0, math.min(.055,err*2)) or 0
 end
 
 -- Both paths share gradeDemand. Only this machine has an inverted trunnion.

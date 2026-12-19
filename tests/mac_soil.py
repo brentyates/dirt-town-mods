@@ -96,7 +96,7 @@ def evaluate(output,labels):
     return dict(soil=soil,passes=passes,slides=slides)
 
 
-def run_metal(path,fleet,curves):
+def run_metal(path,fleet,curves,g):
     directory=path.parent/'shaders'
     for name,digest in SHADERS.items():
         if hashlib.sha256((directory/(name+'.metallib')).read_bytes()).hexdigest()!=digest:
@@ -109,6 +109,8 @@ def run_metal(path,fleet,curves):
         subprocess.run(['clang++','-std=c++17','-fobjc-arc','-Wall','-Wextra','-Werror',
                         '-framework','Metal','-framework','Foundation',HERE/'mac_soil.mm','-o',exe],check=True)
         output=subprocess.check_output([exe,directory,*args],text=True,env=env,timeout=120)
+        from mac_push import run_push
+        run_push(g,*fleet['sc_d9'],exe,directory,env)
     results=evaluate(output,args[1::5])
     results.update(wheels=curves,shoe=float(args[0]))
     build=HERE.parent/'build'

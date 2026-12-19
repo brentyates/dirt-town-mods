@@ -160,7 +160,11 @@ for _,hz in ipairs({30,60,120}) do
     run(16)
     assert(bottom>hz*.75 and top>hz*.75 and casts>=3 and nose>hz and head>hz)
     assert(math.abs(depth()-1)<.01)
+    brake=true
     adjust("lower",10)
+    run(.4)
+    assert(ask.boom>=0 and math.abs(depth()-1)<.015,'deepened the cut with brake held')
+    brake=false
     run(10)
     assert(math.abs(depth()-3)<.01)
     dofile(script)

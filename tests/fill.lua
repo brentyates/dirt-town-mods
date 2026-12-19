@@ -200,7 +200,7 @@ end
 
 for _,hz in ipairs({30,60,120}) do
   local normal,assisted=climb(hz,true),climb(hz,false)
-  assert(assisted<.03 and assisted<normal*.6)
+  assert(assisted<.020 and assisted<normal*.4)
   write('PS14 8.05% ramp',hz,'Hz, peak lag (m) without / with lead',normal,assisted)
   -- No extra lift if the chassis already follows the target.
   start(hz);moving()

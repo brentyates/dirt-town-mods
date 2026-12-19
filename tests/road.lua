@@ -376,3 +376,26 @@ for _,hz in ipairs({30,60,120}) do
     write(model,'nine-point profile and 1/2/3 throttle checks passed',hz,'Hz')
     write(model,'terrain preview, edge contacts, relief and takeover passed',hz,'Hz')
 end
+-- Raise and lower on a moving design line with tilt lock disabled.
+-- Keep crossfall manual. Delay the elevation valve by 100 ms.
+if not nativeAdvance and not scraper then
+    for _,hz in ipairs({30,60,120}) do
+        dt=1/hz
+        start()
+        s.locked=false
+        local angle,sum,count,queue=0,0,0,{}
+        for i=1,10*hz do
+            local h=math.rad(angle)
+            local lift=.9*(1-math.cos(h))+2.675*math.sin(h)
+            s["ball.elevation"]=angle
+            s.err=.075*math.sin(i*dt*1.55)-lift
+            queue[i]=run(dt)
+            assert(s.on and cmd.roll==0)
+            angle=angle+5*dt*(queue[i-math.floor(.10*hz)] or 0)
+            if i>hz then sum,count=sum+s.err^2,count+1 end
+        end
+        local rms=math.sqrt(sum/count)
+        write("G14 height only",hz,"Hz RMS m",rms)
+        assert(rms<.02)
+    end
+end

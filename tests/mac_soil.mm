@@ -9,6 +9,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <iostream>
+#include <iomanip>
 
 static void check(bool valid, const char *message) {
     if (!valid) {
@@ -257,10 +259,53 @@ static float slide(GPU& g,float mu,float speed,float compression,float width) {
     return vx;
 }
 
+// The D9 driver owns the cut ledger. This process keeps the same live
+// loose bed from one tick to the next, appending new material at the lip.
+static int push(GPU& g) {
+    Bed b(g,.48f);
+    float radius,mass,width,height,depth;
+    check(bool(std::cin>>radius>>mass>>width>>height>>depth),"missing blade");
+    check(radius>0 && mass>0 && width>0 && height>0 && depth>0,"invalid dimensions");
+    f(b.p)[5]=radius;
+    f(b.p)[6]=.65f;
+    f(b.p)[104]=1/mass;
+    int count=0,added;
+    std::cout<<std::setprecision(9);
+    while(std::cin>>added){
+        check(added>=0 && added<=256-count,"one workgroup exceeded");
+        float pose[15];
+        for(auto& v:pose) std::cin>>v;
+        b.plate(pose[0],pose[1],pose[2],width,height,depth,pose[3],pose[5]);
+        auto box=f(b.tools)+1377*4;
+        box[21]=pose[4];
+        for(int i=0;i<9;i++) box[4+i+i/3]=pose[6+i];
+        for(int i=0;i<1024;i++) std::cin>>f(b.ground)[i];
+        for(int i=count;i<count+added;i++){
+            for(int j=0;j<3;j++) std::cin>>f(b.grains)[12*i+j];
+            u(b.grains)[12*i+7]=1;
+            u(b.grains)[12*i+11]=10<<8;
+        }
+        check(bool(std::cin),"incomplete push tick");
+        count+=added;
+        u(b.p)[0]=u(b.p)[10]=count;
+        if(count) b.step(count);
+        for(int i=0;i<3;i++) std::cout<<b.impulse(i)+b.impulse(i+4)<<' ';
+        for(int i=0;i<count;i++){
+            auto a=f(b.grains)+12*i;
+            check(u(b.grains)[12*i+7] && a[0]>=0 && a[0]<8 && a[2]>=0 && a[2]<8 &&
+                  a[1]>-1 && a[1]<5,"grain left test patch");
+            std::cout<<a[0]<<' '<<a[1]<<' '<<a[2]<<' ';
+        }
+        std::cout<<std::endl;
+    }
+    return 0;
+}
+
 int main(int argc,char** argv) {
     @autoreleasepool {
         check(argc>=3,"expected shader directory and shoe width");
         GPU g(argv[1]);
+        if(std::string(argv[2])=="--push") return push(g);
         for(int scene=0;scene<3;scene++)soil(g,scene);
         float width=std::stof(argv[2]);
         for(float speed:{-.6f,.6f}){

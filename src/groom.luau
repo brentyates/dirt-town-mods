@@ -7,6 +7,7 @@ local left,right=machine.ram("cup_l"),machine.ram("cup_r")
 local drag=machine.ram("lift_rear")
 local grooming,backing=false,false
 local floorHeight,ceiling,slow,recovery=nil,nil,0,0
+local lastGoal,trend=nil,0
 local abs,clamp=math.abs,math.clamp
 local minPin,maxPin=-16.25,24.25
 local function armHeight(pin)
@@ -15,6 +16,7 @@ end
 local minHeight=armHeight(minPin)
 
 local function resetPush()
+    lastGoal,trend=nil,0
     floorHeight,ceiling,slow,recovery=nil,nil,0,0
 end
 
@@ -97,6 +99,23 @@ local function blade(dt,travel)
             -- Unloading the blade at a standstill is not forward progress.
             recovery=math.max(0,recovery-dt)
             if recovery==0 then floorHeight=floorHeight-.14*dt end
+        end
+        -- The short lift arm needs more lead than the dozer. Follow
+        -- changes in carrier pitch only while freely moving on grade.
+        if v>.15 and not bog and not floorHeight and not heavy then
+            local goal=height+err
+            trend=lastGoal and gradeVelocity(trend,goal-lastGoal,dt,.40,.025) or 0
+            lastGoal=goal
+            if abs(err)>.003 and abs(err)<.10 then
+                local rate=1.379*math.cos(math.rad(pin))*math.rad(14)
+                -- Ease off as the edge catches the target. Never let
+                -- the predicted motion reverse the current correction.
+                local change=clamp(.65*trend/rate,-.28,.42)
+                local scale=1-.5*clamp(abs(trend)/.025,0,1)
+                request=clamp(scale*request+change,err>0 and 0 or -1,err>0 and 1 or 0)
+            end
+        else
+            lastGoal,trend=nil,0
         end
         if floorHeight then
             local lowerBound=floorHeight-height

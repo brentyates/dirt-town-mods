@@ -243,7 +243,7 @@ local function autoStep(dt)
     local locked = grade:locked()
     local ok, err, cross = pcall(readGrade, grade, locked)
     if not ok or not usable(err) or not usable(cross) or math.abs(cross)>3
-        or math.abs(machine.lever("lift")) > .10 or math.abs(machine.lever("bank")) > .06 then
+        or math.abs(machine.lever("lift")) > .06 or math.abs(machine.lever("bank")) > .06 then
         resetPass()
         grade:let_go()
         return

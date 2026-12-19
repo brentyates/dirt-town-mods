@@ -9,8 +9,10 @@ local liftRate,bankRate,angleRate,pitchRate=11,8.5,11,10
 local abs,max,min,clamp=math.abs,math.max,math.min,math.clamp
 local slow,relief,recovery,anchor,peak,clearTime=0,0,0,nil,0,0
 local protected,releaseTime=false,0
+local reentry=0
 local lastLift,lastGoal,lead=nil,nil,0
 local function resetPush(coast)
+    reentry=0
     -- Keep only a descent rate limit on pedal release. Don't keep
     -- asking for a raised blade or re-arm the timer each coast tick.
     if not coast then releaseTime=0
@@ -252,6 +254,7 @@ local function push(dt,err,a,s)
     local losing=loaded and (s.spin or v<.31 or fading)
     slow=losing and min(.5,slow+dt) or max(0,slow-2*dt)
     if losing and slow>=.16 then
+        reentry=1.5
         -- The design can be far below the present cut. Pause descent at
         -- the bite height, but never store that gap as extra lift. When
         -- the tractor pitches down the old reference must come down too.
@@ -265,6 +268,7 @@ local function push(dt,err,a,s)
         recovery=.18
     else
         recovery=max(0,recovery-dt)
+        reentry=max(0,reentry-dt)
         if anchor then
             anchor=min(anchor,max(0,-err))
             if recovery==0 then anchor=max(0,anchor-.40*dt) end
@@ -287,6 +291,16 @@ local function push(dt,err,a,s)
     -- requires a sustained loss of progress. Keep the guard through gaps
     -- in contact once relief has been confirmed.
     s.guard=(s.stall and loaded) or (anchor~=nil and (losing or s.stall or recovery>0))
+    -- Once rolling again, feather the blade back into the same bank.
+    -- A loaded drive has little room for another bite. A clear edge,
+    -- manual input or a change of direction releases the limit.
+    if reentry>0 and grid and grid.clearance<.045 and not s.skip then
+        local room=clamp((.90-s.load)/.50,0,1)
+        s.downLimit=min(s.downLimit or 1,.10*room+max(0,1-reentry*2))
+        if heavy and v>.31 and err<0 and grid.clearance<-.035 then
+            s.recoverLift=min(.45,(-grid.clearance-.035)*7,reentry)
+        end
+    end
     shallowPass(grid,err,s)
     protected=s.guard or anchor~=nil or s.passFloor~=nil
     return max((anchor or 0)+relief,s.preview)
@@ -360,6 +374,7 @@ local function bladeStep(dt,s)
     if ok then
         local before=valve(cmd,a,-11.3,16,liftRate,dt)
         if s.passFloor then cmd=max(cmd,s.passFloor) end
+        if s.recoverLift then cmd=max(cmd,s.recoverLift) end
         if s.downLimit then cmd=max(cmd,-s.downLimit) end
         local unrestricted=s.downLimit and max(before,-s.downLimit) or before
         s.limited=s.passFloor and valve(cmd,a,-11.3,16,liftRate,dt)>unrestricted+.001

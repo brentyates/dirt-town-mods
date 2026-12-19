@@ -448,7 +448,9 @@ function step(dt)
     local rate=pass.surface and height+floor<pass.surface+.12 and .22 or .58
     local demand=clamp((abs(err)>.003 and 9*err or 0)+correction,-rate,1)
     if pass.guard then demand=math.max(demand,clamp((pass.guard-angle)*1.8,-.2,.65)) end
-    if elapsed<.4 or guard or bog>.05 or pass.rollback>0 or lag>.14 or stuck>.25 then
+    -- Keep the chain clearing while the operator brakes. Never deepen
+    -- the bite during a braked stop or the first hint of rollback.
+    if elapsed<.4 or guard or bog>.05 or v<-.025 or machine.braking() or lag>.14 or stuck>.25 then
         demand=math.max(0,demand)
     end
     if jam>.3 or stuck>.5 then demand=angle<0 and 1 or 0 end

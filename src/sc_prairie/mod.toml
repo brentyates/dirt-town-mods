@@ -1,8 +1,8 @@
 format = 2
 id = "sc_prairie"
-name = "Prairie Cut - PS14 v29"
+name = "Prairie Cut - PS14 v30"
 author = "Shift Change"
-version = 29
+version = 30
 
 [[item]]
 id = "sc_ps14"

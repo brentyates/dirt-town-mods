@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prairie D9 · Push tests</title>
+<style>
+*{box-sizing:border-box}body{font:16px system-ui,sans-serif;background:#f3f1e9;color:#1d302f;margin:0 auto;padding:26px 4%;max-width:1560px}
+header,nav,section,footer,.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between}small,b,output{font:600 13px ui-monospace,monospace;letter-spacing:1px}
+h1{font-size:34px;margin:4px 0;letter-spacing:-1px}button{background:none;color:inherit;border:1px solid #bec6bc;border-radius:6px;padding:10px 16px;font:600 15px system-ui;cursor:pointer}
+button[aria-pressed=true],#play{background:#184d47;color:white;border-color:#184d47}
+section{margin:12px 0 18px;border-top:1px solid #c2c6bc;padding-top:16px}section div{flex:1;min-width:135px}
+span{display:block;font:600 26px system-ui;font-variant-numeric:tabular-nums}
+canvas{width:100%;display:block;border-radius:10px}
+.bar{margin:15px 0}#play{width:106px}input{flex:1;accent-color:#19655a;cursor:pointer}
+footer{justify-content:space-between;font-size:14px;line-height:1.5}p{margin:4px 0}#desc{font-weight:600}
+</style>
+<header><div><small>PRAIRIE FLEET &nbsp; / &nbsp; OFFLINE PHYSICS &nbsp; / &nbsp; 60 HZ</small>
+<h1>D9 &nbsp;·&nbsp; Pushing a 15 cm rise</h1></div><nav></nav></header>
+<section></section>
+<canvas width="2600" height="1000" aria-label="Side view of the D9, soil parcels, and graphs of ground speed, belt speed and cutting edge height"></canvas>
+<div class="bar"><button id="play">Replay</button><input aria-label="Test tick" id="seek" type="range" min="0" max="209" value="209"><output></output></div>
+<footer><p id="desc"></p><p>Range 1 &nbsp; / &nbsp; Full forward &nbsp; / &nbsp; 4.376 m blade</p></footer>
+<footer><p>Test schematic drawn from recorded positions. Retail track and grain calculations use a modelled chassis, dry soil and a flat blade face.</p></footer>
+<script>
+const runs=/*DATA*/;
+const $=s=>document.querySelector(s),c=$('canvas').getContext('2d'),seek=$('#seek'),play=$('#play')
+c.scale(2,2)
+const labels={Normal:'Firm soil',Loose:'Low grip',Fixed:'Fixed lift',Hard:'Hard cut',Raised:'Blade up',Detached:'No grain drag'}
+const desc={Normal:'AUTO follows the level target as newly cut soil gathers at the blade.',
+ Loose:'Both tracks slip. AUTO lifts the edge and forward speed recovers.',
+ Fixed:'Same low grip with the lift held from 1.00 s. The belts keep moving after the tractor stops.',
+ Hard:'Higher cutting resistance tests how the blade returns to work after overload.',
+ Raised:'Clearance control. The raised blade should leave the whole rise undisturbed.',
+ Detached:'Same firm bed with loose soil reaction disconnected. Cutting resistance still acts on the edge.'}
+let name=Object.hasOwn(runs,location.hash.slice(1))?location.hash.slice(1):'Normal',clock=0
+const ink='#142e30',paper='#fff9e9',grid='#335051',gold='#ffc44e',teal='#65dfc3'
+function line(points,col,w=1,fill=false){
+ c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y))
+ if(fill){c.fillStyle=col;c.fill()}else{c.lineWidth=w;c.strokeStyle=col;c.stroke()}
+}
+function txt(t,x,y,col=paper,size=14){c.fillStyle=col;c.font='500 '+size+'px ui-monospace,monospace';c.fillText(t,x,y)}
+function box(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
+function circle(x,y,r,col){c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=col;c.fill()}
+function draw(){
+ const run=runs[name],f=run.frames,i=+seek.value,d=f[i],z=d.edge[2]
+ $('output').textContent=((i+1)/60).toFixed(2)+' / 3.50 s'
+ $('#desc').textContent=desc[name]
+ const stats=[['TRAVEL',(d.pos[2]+3.2).toFixed(2)+' m'],['GROUND SPEED',d.v.toFixed(2)+' m/s'],
+  ['EDGE HEIGHT',Math.round(d.edge[1]*1000)+' mm'],['TRACK FORCE',Math.round((d.pull[0]+d.pull[1])/1000)+' kN'],
+  ['VOLUME CUT',d.volume.toFixed(3)+' m³'],['LIVE PARCELS',d.grains.length]]
+ $('section').innerHTML=stats.map(([k,v])=>'<div><b>'+k+'</b><span>'+v+'</span></div>').join('')
+ box(0,0,1300,500,ink)
+ const X=z=>410+z*66,Y=y=>374-y*66
+ for(let a=-6;a<=7;a++)line([[X(a),55],[X(a),405]],grid)
+ for(let a=0;a<5;a++)line([[14,Y(a)],[898,Y(a)]],grid)
+ txt('01   /   SIDE VIEW',25,32);txt('CUTTING DIRECTION   →',690,32,gold)
+ const surface=bed=>bed.flatMap((h,j)=>[[X(j/4),Y(h)],[X((j+1)/4),Y(h)]])
+ const bed=[[0,Y(0)],...surface(d.bed)]
+ line([...bed,[940,500],[0,500]],'#70513b',1,true)
+ line(bed,'#d7aa79',2);c.setLineDash([5,5]);line(surface(run.initial),paper,1.5);c.setLineDash([])
+ for(const [x,y,p] of d.grains){circle(X(p),Y(y),7.4,'#543b2d');circle(X(p),Y(y),6.3,x>4?'#db8e4e':'#ffc47c')}
+ // Schematic carrier and push arm. The world-space edge is independent
+ // of the carrier sprite so both pitch and lift are visible.
+ c.save();c.translate(X(d.pos[2]),Y(d.pos[1]));c.rotate(d.angle[0])
+ const poly=(p,col)=>line(p,col,0,true)
+ poly([[-163,-70],[-163,-117],[119,-117],[153,-82],[153,-60]],'#d49128')
+ box(-138,-127,250,44,gold);box(41,-141,95,51,gold)
+ box(113,-138,20,43,ink);box(83,-178,9,37,'#a7b6ad')
+ poly([[-94,-128],[-86,-217],[7,-217],[28,-128]],gold)
+ poly([[-84,-151],[-79,-209],[0,-209],[16,-151]],'#6a9998')
+ box(-52,-210,6,62,ink);box(-96,-224,113,9,'#e9e2cb')
+ box(-88,-143,85,30,ink);txt('D9',-62,-121,gold,22)
+ const path=[[-114,-34],[-30,-88],[114,-34],[-114,-34]]
+ c.lineJoin='round';line(path,'#0b1c1d',68);line(path,'#72817d',61);line(path,'#273c3b',54)
+ for(let k=-75;k<=76;k+=25){circle(k,-22,12,ink);circle(k,-22,8,'#929e92')}
+ for(const [x,y] of path.slice(0,3)){circle(x,y,25,'#0b1c1d');circle(x,y,21,'#c98824');circle(x,y,11,gold)}
+ c.restore()
+ const pivot=[X(d.pos[2]-.6),Y(d.pos[1]+.73)],ball=[X(z-.72),Y(d.edge[1]+.76)]
+ line([pivot,ball],'#80591c',19);line([pivot,ball],gold,13);circle(...pivot,6,ink)
+ line([ball,[X(z)-3,ball[1]]],gold,16)
+ box(X(z)-6,Y(d.edge[1]+1.934),6,1.934*66,gold)
+ circle(X(z),Y(d.edge[1]),5,teal)
+ txt('0 m',X(0)-10,425);for(let a=2;a<=6;a+=2)txt(a+' m',X(a)-10,425)
+ txt('– –  Original bed',26,471);txt('●  Cutting edge',287,471,teal);txt('●  Loose soil across full width',515,471,'#ffd494')
+ box(906,0,394,500,'#102627')
+ function chart(y,title,lo,hi,series){
+  txt(title,928,y)
+  const px=j=>973+294*j/209,py=v=>y+160-125*(v-lo)/(hi-lo)
+  for(const v of [lo,(lo+hi)/2,hi]){
+   txt(String(+v.toFixed(2)),923,py(v)+4,'#a4bdb6',12)
+   line([[973,py(v)],[1267,py(v)]],grid)
+  }
+  for(const [fn,col] of series)line(f.map((row,j)=>[px(j),py(fn(row))]),col,2.5)
+  line([[px(i),y+25],[px(i),y+165]],paper)
+  for(const [fn,col] of series)circle(px(i),py(fn(d)),4,col)
+  txt('0 s',969,y+183);txt('3.5 s',1224,y+183)
+ }
+ chart(32,'02  /  SPEED   m/s',-.1,1.4,[[q=>q.belts[0],gold],[q=>q.belts[1],'#ff9d4c'],[q=>q.v,teal]])
+ txt('Belt pair',975,240,gold);txt('Ground',1113,240,teal)
+ chart(286,'03  /  EDGE ABOVE TARGET   cm',-8,42,[[q=>q.edge[1]*100,teal]])
+}
+function stop(){cancelAnimationFrame(clock);clock=0;play.textContent='Replay'}
+function choose(key){stop();name=key;for(const b of $('nav').children)b.setAttribute('aria-pressed',b.textContent===labels[key]);draw()}
+for(const [key,label] of Object.entries(labels)){
+ const b=document.createElement('button');b.textContent=label;b.onclick=()=>choose(key);$('nav').append(b)
+}
+seek.oninput=()=>{stop();draw()}
+play.onclick=()=>{
+ if(clock)return stop()
+ if(+seek.value===209)seek.value=0
+ const start=performance.now()-Number(seek.value)*1000/60
+ play.textContent='Pause'
+ function tick(t){seek.value=Math.min(209,Math.floor((t-start)*.06));draw();if(+seek.value<209)clock=requestAnimationFrame(tick);else stop()}
+ clock=requestAnimationFrame(tick)
+}
+choose(name)
+</script></html>

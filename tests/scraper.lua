@@ -64,7 +64,7 @@ legacy=false
 dofile(arg[1])
 assert(tick(false,.1)==nil)
 for _,s in ipairs({1,-1})do
-  assert(tick(true,.1,s*.11)==nil and not active)
+  assert(tick(true,.1,s*.07)==nil and not active)
   assert(tick(active,.05)==nil)
   assert(tick(true,s*.003)==0)
   assert(tick(true,s*.05)==-s*.5)

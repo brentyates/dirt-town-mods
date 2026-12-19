@@ -163,7 +163,8 @@ function step(dt)
     if not floorAngle and retry==0 then entry=nil end
     local press=false
     if not blockedTravel and retry==0 and not floorAngle and advancing and pressing<.18
-        and valid(v) and v>=-.05 and request==0 and clearance<=.046
+        and valid(v) and v>=-.05 and machine.lever("travel")>=0 and abs(machine.lever("steering"))<.2
+        and request==0 and clearance<=.046
         and (gap or nominal)>.025 and not machine.braking() and timber then
         pressing=pressing+dt
         request=-.12

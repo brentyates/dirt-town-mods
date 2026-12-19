@@ -50,6 +50,19 @@ def controls(g,item):
             expected=float(v>=.5) if kind=='press' else min(1,max(-1 if kind=='axis' else 0,v))
             near(value,expected)
             near(g.input_value(i),expected)
+    # Mix travel, braking and tool commands. Release each control in
+    # turn while all neighbours stay live, including after a range change.
+    for share in g.ranges:
+        for released in [None,*g.keys]:
+            active={c['name']:(.75 if c['kind']!='axis' else (-1)**i*(i+1)/len(controls))
+                    for i,c in enumerate(controls) if c['name']!=released}
+            g.drive(share,active)
+            near(g.lever('speed')[0],share)
+            for i,c in enumerate(controls):
+                value=active.get(c['name'],0)
+                expected=float(value>=.5) if c['kind']=='press' else value
+                near(g.lever(c['name'])[0],expected)
+                near(g.input_value(i),expected)
     g.drive(1,dict.fromkeys(g.keys,1),powered=False)
     for i,key in enumerate(g.keys):
         assert g.lever(key)[0]==g.input_value(i)==0
@@ -251,12 +264,16 @@ def run_fleet(path,archives=None):
         holds=grades(g,item) if 'grade_hold' in item else 0
         print(name,samples,'drives,',motion_tests(g),'motion readings,',moves,'valve commands,',holds,'grade poses,',
               gimbals(g,item),'gimbal poses passed')
+    from mac_tracks import track_tests
+    for name,(item,_) in machines.items():
+        if 'hydrostatic_drive' in item:
+            print(name,track_tests(g,item),'paired track cases passed')
     trim_tests(g,machines['sc_d9'][0])
     moving_tests(g,machines)
     curves=wheel_tests(g,machines)
     if sys.platform=="darwin":
         from mac_soil import run_metal
-        run_metal(path,machines,curves)
+        run_metal(path,machines,curves,g)
 
 
 def compose(axes,angles):

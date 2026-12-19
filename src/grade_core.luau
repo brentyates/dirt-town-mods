@@ -23,6 +23,16 @@ local function gradeEnds(height, cross)
     return height - .5*cross, height + .5*cross
 end
 
+-- Track motion of the design line relative to the supports. Callers
+-- subtract the implement's own travel before filtering. A new stick,
+-- a jump in the survey or a missed tick discards the old trend.
+local function gradeVelocity(previous,change,dt,limit,lag)
+    if not usable(dt) or dt<=0 or dt>.12 or not usable(change) or math.abs(change)>=limit*dt then
+        return 0
+    end
+    return previous+dt/(lag+dt)*(change/dt-previous)
+end
+
 local function gradeDemand(hold, locked, dt, gain)
     local ok, e, cross = pcall(readGrade, hold, locked)
     if not ok or not usable(e) or not usable(cross) then
@@ -280,7 +290,7 @@ local function road(hold,dt,name,scoutName,half,up,forward,err,v,pedal,force)
     else
         traction=math.max(0,traction-2*dt)
     end
-    return {grid=grid,ahead=ahead,distance=distance,inferred=inferred,left=l,right=r,
+    return {grid=grid,ahead=ahead,distance=distance,inferred=inferred,left=l,right=r,speed=v,pedal=pedal,
         strain=traction>=.10 and pedal>=.70 and v>=0 and force>=15000}
 end
 

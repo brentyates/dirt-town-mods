@@ -172,7 +172,10 @@ for _,hz in ipairs({30,60,120}) do
     s.rows[#s.rows+1]={body='drum',against='tree',force=0/0}
     run(dt)
     assert(ask==0 and s.trace:find('press=false sensor=rows tree_steps=1 wood_steps=1 peak_force=6800'))
-    s.brake=false;run(dt);assert(ask==-.12)
+    s.brake=false
+    s.travel=-1;run(dt);assert(ask==0,'pressed into wood on reverse selection')
+    s.travel,s.steering=1,1;run(dt);assert(ask==0,'pressed into wood while turning')
+    s.steering=0;run(dt);assert(ask==-.12)
     s.rows={};run(dt);assert(ask==0,'stale wood pressure')
     local reads=s.reads
     s.lift=1;run(dt);assert(s.reads==reads and ask==1 and drive==0)

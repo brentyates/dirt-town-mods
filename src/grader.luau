@@ -198,6 +198,7 @@ end
 -- Add measured motion of the target relative to the frame. Including
 -- actual blade height cancels the lift and bank caused by our own valves.
 local lastLeft,lastRight,leadLeft,leadRight
+local lastCentre,centreLead=nil,0
 local function endRate(error,lead)
     if abs(error)<=.001 then return 0 end
     local rate=error*(error>0 and 6 or 4)
@@ -211,9 +212,8 @@ local function followEnds(h,b,c,p,x,err,cross,limit,dt)
     local goalLeft,goalRight=height+halfRise+left,height-halfRise+right
     if lastLeft and usable(dt) and dt>0 and dt<=.12
         and abs(goalLeft-lastLeft)<.55*dt and abs(goalRight-lastRight)<.55*dt then
-        local blend=dt/(.085+dt)
-        leadLeft=leadLeft+blend*((goalLeft-lastLeft)/dt-leadLeft)
-        leadRight=leadRight+blend*((goalRight-lastRight)/dt-leadRight)
+        leadLeft=gradeVelocity(leadLeft,goalLeft-lastLeft,dt,.55,.085)
+        leadRight=gradeVelocity(leadRight,goalRight-lastRight,dt,.55,.085)
     else
         leadLeft,leadRight=0,0
     end
@@ -297,6 +297,19 @@ function step(dt)
                 crossError=de
                 v,w=followEnds(h,b,c,p,x,err,de,limit,dt)
             else
+                -- Height-only hold leaves bank in the operator's hands.
+                -- Remove the drawbar's own motion before predicting pitch.
+                if roadInfo and not limit and roadInfo.pedal>.1 and roadInfo.speed>.15 then
+                    local arm,_,_,_,height=geometry(h,b,c,p,x)
+                    local goal=height+err
+                    centreLead=lastCentre and gradeVelocity(centreLead,goal-lastCentre,dt,.45,.10) or 0
+                    lastCentre=goal
+                    if arm>1 and abs(err)>.003 and err*centreLead>0 then
+                        effort=clip(effort+math.clamp(centreLead/(arm*rad(5)),-.25,.40))
+                    end
+                else
+                    lastCentre,centreLead=nil,0
+                end
                 if approach>0 then effort=math.max(effort,clip((err+approach)*11)) end
                 v=limit and math.max(effort,limit) or effort
             end
@@ -309,6 +322,7 @@ function step(dt)
         end
     end
     if not crossError then lastLeft,lastRight=nil,nil end
+    if not gradeError or crossError then lastCentre,centreLead=nil,0 end
     local ringError=math.deg(b)-machine.joint("index")
     if abs(ringError)>3 and w*ringError>0 then
         w=0
