@@ -11,6 +11,8 @@ local slow,relief,recovery,anchor,peak,clearTime=0,0,0,nil,0,0
 local protected,releaseTime=false,0
 local reentry=0
 local lastLift,lastGoal,lead=nil,nil,0
+local padWait,padPin=0,nil
+local tiltReach=4.376*math.sin(math.rad(12.4))
 local function resetPush(coast)
     reentry=0
     -- Keep only a descent rate limit on pedal release. Don't keep
@@ -22,6 +24,7 @@ local function resetPush(coast)
 end
 local function reset()
     lastLift,lastGoal,lead=nil,nil,0
+    padWait,padPin=0,nil
     forgetGrade()
     resetRoad()
     resetPush()
@@ -231,7 +234,12 @@ local function push(dt,err,a,s)
         s.downLimit=max(0,1-releaseTime)
         releaseTime=max(0,releaseTime-dt)
     end
-    if s.skip then return 0 end
+    if s.skip then
+        -- The surface is still moving under the knife on pedal release.
+        -- Keep the bite limit without retaining drive or stall relief.
+        if s.skip=="coast" then shallowPass(grid,err,s) end
+        return 0
+    end
     -- Release the stored bite after cresting. Ignore momentary gaps.
     clearTime=anchor and grid and grid.clearance>.12 and not contact and clearTime+dt or 0
     if clearTime>=.15 then resetPush() end
@@ -365,9 +373,40 @@ local function bladeStep(dt,s)
         reset()
         return "sensor"
     end
+    -- Cross error is actual minus requested end rise. Allow a modest
+    -- residual at the stop for normal hillside work. A pad can ask for
+    -- metres beyond that. Neither end is then a safe lift reference.
+    local targetRise=4.376*math.sin(math.rad(b))-cross
+    if locked and abs(targetRise)>tiltReach+.20 then
+        padWait=.20
+    elseif locked then
+        padWait=max(0,padWait-dt)
+    else
+        padWait=0
+    end
+    if padWait>0 and not padPin then
+        padPin=a
+        resetPush()
+        if type(machine.toast)=="function" then pcall(machine.toast,"D9   Tilt out of reach - grade paused") end
+    elseif padWait==0 and padPin then
+        padPin=nil
+        resetRoad()
+        resetPush()
+        releaseTime=1
+    end
     local ok,ease=false,0
-    if s then ok,ease=pcall(push,dt,err,a,s) end
+    if s then ok,ease=pcall(push,dt,padPin and 0 or err,a,s) end
     if not ok then resetPush() resetRoad() ease=0 end
+    if padPin then
+        forgetGrade()
+        lastLift,lastGoal,lead=nil,nil,0
+        resetRoad()
+        -- A confirmed bog can still unload from the entry position.
+        -- Never convert the unreliable grade error into stored lift.
+        local rise=3.90*(math.sin(math.rad(a))-math.sin(math.rad(padPin)))
+        local rescue=ok and s.guard and relief>0 and clamp(6*(relief-rise),0,.45) or 0
+        return "pad",valve(rescue,a,-11.3,16,liftRate,dt),err,0,cross
+    end
     local bank
     local correction=followPitch(a,err,dt,s)
     if ease>0 then cmd=clamp((err+ease)*6,-1,1)
@@ -388,6 +427,13 @@ local function bladeStep(dt,s)
         local unrestricted=s.downLimit and max(before,-s.downLimit) or before
         s.limited=s.passFloor and valve(cmd,a,-11.3,16,liftRate,dt)>unrestricted+.001
         if s.guard then cmd=max(0,cmd) end
+        -- Do not sink a stationary tractor by pushing either corner
+        -- into the bed. Allow height corrections in free air and lift.
+        if abs(s.v)<.12 and (s.brake or abs(s.pedal)<.06) and
+            ((s.grid and s.grid.clearance<=.045) or (s.cut or 0)>=500) then
+            cmd=max(0,cmd)
+            if locked then bank=0 end
+        end
     end
     cmd=valve(cmd,a,-11.3,16,liftRate,dt)
     return ok and (s.skip or "auto") or "sensor",cmd,err,bank,cross

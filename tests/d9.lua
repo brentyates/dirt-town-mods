@@ -136,7 +136,10 @@ local function valley(hz)
             assert(cmd.hoist<=previous and previous-cmd.hoist<=dt+1e-6,'coast ramp jumped')
             previous=cmd.hoist
         end
-        assert(previous==-1 and s.held,'coast never returned to grade')
+        assert(previous<-.2 and previous>-.4 and s.held,'coast bypassed the shallow cut')
+        s.grid={.5,.5,.5,0,0,0,0,0,0}
+        tick()
+        assert(cmd.hoist==-1,'coast never returned to grade over clear ground')
     end
     pinned(.713)
     tick()
@@ -160,6 +163,44 @@ local function valley(hz)
         else assert(cmd.hoist==-1 and s.held) end
     end
     write('D9 Valley immediate guard and both pedal releases passed',hz,'Hz')
+end
+
+local function sandPad(hz)
+    -- Sampled pad targets, not a reconstruction of the soil between frames.
+    for _,sign in ipairs({-1,1}) do
+        start(hz)
+        s.v,s.l,s.r,s.load=2.68,2.68,2.68,1
+        s.grid={-.343,0,0,0,0,0,0,0,0}
+        s['ball.tilt'],s.cross,s.err=10.22*sign,2.370*sign,-.179
+        tick()
+        assert(cmd.hoist==0 and cmd.roll==0 and s.held,'chased unreachable pad')
+        s.travel,s.v,s.cut=0,3.12,6556
+        s['ball.tilt'],s.cross,s.err=9.19*sign,3.817*sign,-.426
+        assert(run(.25)==0 and cmd.roll==0,'lifted on a crossfall spike')
+        s.v,s.cut=-.01,38452
+        s['ball.tilt'],s.cross,s.err=11.71*sign,-.883*sign,-.885
+        assert(run(1)==0 and cmd.roll==0,'reversed into the stops')
+        s.cross,s.err=.12*sign,-.49
+        assert(run(.5)==0 and cmd.roll==0 and s.held,'dug in place after recovery')
+        s.travel,s.v,s.l,s.r=1,1,1,1
+        tick()
+        assert(cmd.roll*sign<0 and cmd.hoist<0,'failed to resume a reachable cut')
+        s.cross=3.817*sign
+        tick()
+        s.lift=1
+        tick()
+        assert(not s.held and not cmd.hoist and not cmd.roll,'pad guard blocked manual takeover')
+    end
+    start(hz)
+    s.v,s.l,s.r,s.load,s.cut=.04,.9,.9,1,38000
+    s.cross,s.err=3.817,-.426
+    assert(run(.12)==0 and run(.3)>0 and cmd.roll==0,'lost stall rescue on bad pad')
+    s.lift_pin=3.2
+    assert(run(1)==0,'rescue exceeded its allowance')
+    s.v,s.l,s.r,s.load,s.cut,s.cross=1,1,1,.1,0,0
+    assert(run(.1)==0 and run(.20)<0 and cmd.hoist>-.2,'abrupt restart after spike')
+    assert(run(1)==-1,'did not resume on clear ground')
+    write('D9 sand pad, mirrored crossfall and stationary cut passed',hz,'Hz')
 end
 
 local function shallowCuts(hz)
@@ -316,6 +357,7 @@ for _,hz in ipairs({30,60,120})do
         write('D9 native manual and AUTO single-track relief in both directions passed',hz,'Hz')
         write('D9 native nine-point link and tracked pedal pass-through passed',hz,'Hz')
     else
+        sandPad(hz)
         valley(hz)
         shallowCuts(hz)
         -- Test full manual valve combinations in both directions. Use

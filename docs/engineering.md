@@ -12,6 +12,16 @@ Review every grading technique or defect for both the Prairie Cut PS14 and Prair
 - Compare previous and new ZIP contents and preserve vehicle IDs. Build one archive per vehicle on main. Run the manual controls, bail and auto-eject checks against the same PS14 ZIP. Use commits for rollback.
 - Verify on an expendable site in the game when available. Check raised and lowered targets, grade changes on actual slopes, changing load, manual takeover, cab controls and saving/reloading. Report simulator-only results as such.
 
+## Prairie D9 v16 on sand
+
+**Field evidence from v15.** The five-stick pad had tilt locked on all three engagements. In consecutive diagnostic samples the cross error went from +0.023 m to +3.817 m at nearly identical tilt, then to −0.883 m as the tractor stopped. The hoist went from full up to full down with zero recorded stall relief at both samples. The arm subsequently reached −11.3° and tilt reached +12.4°. These sparse readings establish the command reversal. They cannot distinguish a pad boundary from a discontinuity in the game's reference, or reconstruct sand movement between samples.
+
+**Control change.** Estimate the required end rise in the push frame from the current tilt and native cross error. The 4.376 m blade can produce about 0.94 m at 12.4°. Allow 0.20 m extra for ordinary corner protection at the stop. Beyond that, pause both grade valves and discard pitch history. Seven logged samples exceeded that threshold. A confirmed bog can still lift relative to the arm position at entry. Require 0.20 s back inside the margin before resuming, then ease descent back in. Keep the shallow pass limit while coasting. Block downward demand and automatic bank at rest with ground evidence and no pedal or with the brake applied.
+
+**Scope and checks.** The G14 controls the ends individually and the PS14 limits end lift separately through its inverted trunnion. Neither uses the D9 push frame or its pedal-release logic. Leave their calibration and shared grade math unchanged. The [D9 fixture](../tests/d9.lua) uses selected readings and their mirror at 30, 60 and 120 Hz. It checks paused valves, recovery, a loaded stall during the pause, manual release and a coasting cut. V15 failed the unreachable-pad case. V16 passed the fixture. A live pass over the same sand is still needed to check the warning frequency, grade recovery and the steep fore-and-aft pitching.
+
+**Verification.** `python3 verify.py --retail` passed all six archives, including the isolated Mac calculations and coupled D9 pushes. The low-grip run travelled 3.78 m with three slow ticks. Its ground and target differ from the field pad. Verified the six installed v16 files and the previous v15 backup with the game closed. Only the D9 controller and manifest changed in the package.
+
 ## Fleet proving grounds
 
 These results compare the six packaged controllers at `3935b80` with the current releases. Dirt Town stayed closed. On the supported Mac, run `python3 verify.py --retail` to replay all five courses per vehicle, the traction climbs, hydraulic checks, Metal soil tests and eleven coupled D9 runs. The numerical course results go to `build/courses.json`. Open `build/d9-push.html` to compare individual D9 passes.

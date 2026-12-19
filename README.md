@@ -36,7 +36,7 @@ Use **Left Shift + /** for terrain smoothing on the D9, G14, PS14 or PB600 with 
 | ZIP in `dist/` | Contents |
 | --- | --- |
 | Prairie-Channel-T320-v11-Mac | 1 m chain trencher with progressive digging, stall relief, cross-levelling and left discharge |
-| Prairie-D9-v15-Mac | High-drive crawler with semi-U blade, automatic bite reduction and compact rear counterweight |
+| Prairie-D9-v16-Mac | High-drive crawler with semi-U blade, automatic bite reduction and compact rear counterweight |
 | PistenBully-600-Select-v8-Mac | [Local build](models/README.md#pistenbully-600-select) from the private simulator model with folding blade wings, grade hold and a passive rear finisher |
 | Prairie-Breaker-M800-v10-Mac | Tracked forestry mulcher with a 2.3 m drum, push frame, automatic head height and three speed ranges |
 | Prairie-Line-G14-v16-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
@@ -74,7 +74,7 @@ Without the plugin, grade mode starts each pass with a 35 cm limit below the tra
 
 Manual lift or bank cancels automation. If the tracks slip, let the machine ease the cut and regain forward travel. Once both tracks grip again the boom can ease back in even at a slow crawl. Selecting reverse stows immediately. Holding the brake or rolling back faster than 0.025 m/s pauses automatic lowering. Rollback faster than 0.12 m/s for 0.25 s, rollback faster than 0.30 m/s, forward speed over 0.65 m/s, grade loss or persistent tool blockage requests stow. The tracks can move while the boom rises. [Offline results and remaining live checks](docs/engineering.md#prairie-channel-t320-v8).
 
-### Prairie D9 v15
+### Prairie D9 v16
 
 ![Prairie D9 showing the compact counterweight and drawbar](docs/D9-rear.jpg)
 
@@ -93,6 +93,8 @@ Buy the **Prairie D9** at the trailer. For the first hillside pass, select **1**
 | Grade hold, comma / period | Toggle AUTO, lower / raise the offset by 2 cm |
 
 Float and AUTO take over from each other. Use **W** or **S** to take manual control of lift. The blade holds its selected pitch relative to the tractor as the arms move. In AUTO, a loaded stall stops the blade from lowering immediately. If you release forward during relief, the blade pauses before easing down.
+
+If you see **Tilt out of reach**, AUTO pauses grade corrections because the requested side slope exceeds the available tilt by a wide margin. It resumes after 0.2 seconds back in range. If the warning persists, reposition the D9 or take manual control. While stopped with the blade against the soil, release the pedal to prevent AUTO from digging deeper.
 
 Squaring returns angle and pitch to neutral and centres tilt unless AUTO controls the cross slope. It leaves lift alone. The fixed rear weight shortens the tail and carries the recovery hitch.
 
