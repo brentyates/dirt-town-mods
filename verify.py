@@ -81,8 +81,8 @@ def check_mod(base):
                     assert sorted(xyz)==[0,0,1]
                     order.append((1,2,0).index(xyz.index(1)))
                 assert order and order==sorted(set(order)), f"{j['name']}: expected ram axes in Y, Z, X order"
-        if base.name=='sc_iron':
-            # Two independently ordered vehicles, no speed selector.
+        if base.name in {'sc_iron','sc_b410'}:
+            # Native road drive, no range selector. Dedicated tests below.
             continue
         if base.name in {'sc_m800','sc_r30'}:
             assert (base/d['scripts']['step']).is_file()
@@ -176,7 +176,7 @@ def main():
         if luau:
             luau_test(luau,TESTS/file,arguments)
     vehicles = build()
-    assert len(vehicles) in (7,8)
+    assert len(vehicles) in (8,9)
     seen = set()
     steps = {}
     for path in vehicles:
@@ -193,6 +193,9 @@ def main():
             if folder.name=='sc_iron':
                 subprocess.run([sys.executable,TESTS/'iron.py',folder],check=True)
                 test('iron.lua',folder/'tractor.luau')
+            elif folder.name=='sc_b410':
+                subprocess.run([sys.executable,TESTS/'backhoe.py',folder],check=True)
+                test('backhoe.lua',folder/'backhoe.luau')
             elif folder.name=='sc_m800':
                 subprocess.run([sys.executable, TESTS/'mulcher.py', folder],check=True)
                 test('mulcher.lua',folder/'mulcher.luau')
@@ -289,7 +292,7 @@ def main():
                 test('knife.lua', controller, boxes)
                 test('cut_load.lua', controller, str(sum(b['mass'] for b in ps['body'])),
                      str(ps['engine'][0]['power']), str(ps['wheel_drive'][0]['rimpull']))
-    assert seen-{'sc_pb600'} == {'sc_prairie', 'sc_g14', 'sc_m800', 'sc_d9', 'sc_t320', 'sc_r30', 'sc_iron'}
+    assert seen-{'sc_pb600'} == {'sc_prairie', 'sc_g14', 'sc_m800', 'sc_d9', 'sc_t320', 'sc_r30', 'sc_iron', 'sc_b410'}
     if 'sc_pb600' not in seen:
         with tempfile.TemporaryDirectory() as temp:
             script=Path(temp)/'groom.luau'
@@ -305,6 +308,10 @@ def main():
             subprocess.run(['c++','-std=c++17','-O2','-Wall','-Wextra','-Werror',TESTS/'playtest.cpp',
                             '-o',gate],check=True)
             run_native_test(gate)
+            hitch=Path(temp)/'hitch'
+            subprocess.run(['c++','-std=c++17','-O2','-Wall','-Wextra','-Werror',TESTS/'hitch.cpp',
+                            '-o',hitch],check=True)
+            run_native_test(hitch)
     if sys.platform=='darwin' and os.uname().machine=='arm64' and shutil.which('c++'):
         sdk=os.environ.get('DIRT_TOWN_MAC_SDK')
         if sdk:
@@ -317,6 +324,8 @@ def main():
                 run_native_test(probe)
                 subprocess.run([*flags,'-fvisibility=hidden','-dynamiclib','-undefined','dynamic_lookup',
                                 ROOT/'native/quick_switch.cpp','-o',Path(temp)/'prairie_switch.dylib'],check=True)
+                subprocess.run([*flags,'-fvisibility=hidden','-dynamiclib','-undefined','dynamic_lookup',
+                                ROOT/'native/hitch_guide.cpp','-o',Path(temp)/'prairie_hitch.dylib'],check=True)
                 subprocess.run(['sh',ROOT/'playtest/build.sh',temp],check=True)
                 if os.environ.get('PRAIRIE_TEST_SOCKET')=='1':
                     host=Path(temp)/'playtest-host'

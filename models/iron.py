@@ -193,13 +193,15 @@ def tractor():
         for z in (-1.51,-2.93):
             box(s*1.31,1.359,z,.034,.069,1.16,steel2)
             for i in (-1,1):hub(s*1.34,1.36,z+i*.46,.034,.02,orange)
+        # The two amber bands line up in a side view at pickup.
+        box(s*1.314,1.36,-2.10,.042,.09,.15,yellow)
     part('truck')
-    box(0,1.175,-2.10,1.08,.17,.86,steel)
+    box(0,1.13,-2.10,1.30,.10,.98,steel)
     for s in sides:
         upright(s*.344,-2.1,.401,1.126,.093,chrome)
-        box(s*.51,1.18,-2.1,.071,.123,.85,brass)
-    upright(0,-2.1,1.26,1.515,.169,steel2,16)
-    upright(0,-2.1,1.515,1.585,.117,brass,16)
+        box(s*.62,1.13,-2.1,.071,.094,.97,brass)
+    upright(0,-2.1,1.18,1.58,.152,steel2,16)
+    upright(0,-2.1,1.58,1.64,.124,brass,16)
     part('saddle',(0,1.22,-2.10))
     upright(0,-2.10,.12,1.48,.065,chrome)
     upright(0,-2.10,1.48,1.565,.105,brass)
@@ -217,8 +219,9 @@ def trailer():
         box(s*.62,1.83,3.89,.28,.28,2.28,shadow)
         plate(s*.94,.135,[(2.01,1.39),(3.32,1.39),(5.4,1.74),(5.4,1.99),(2.84,1.99)],green)
         beam(s*.94,(3.30,1.40),(5.38,1.75),.19,.064,shadow)
-        box(s*.515,1.84,5,.49,.24,1.08,steel2)
-        tube((s*.323,1.59,4.677),(s*.717,1.59,5.703),.101,yellow,8)
+        box(s*.59,1.84,5,.34,.24,1.08,steel2)
+        tube((s*.508,1.59,4.677),(s*.902,1.59,5.703),.101,yellow,8)
+        box(s*1.01,1.87,5,.025,.208,.15,yellow)
         box(s*.689,1.84,5.495,.115,.21,.122,brass)
         # Two braced square drop legs, pads and cross shaft.
         x=s*.91
@@ -253,8 +256,9 @@ def trailer():
     # Receiver sleeve guides the inner rod when the saddle is raised.
     upright(0,5,1.92,2.30,.176,steel,16)
     upright(0,5,2.22,2.31,.196,steel2,16)
-    for z in (5.41,4.59): box(0,1.84,z,.56,.24,.26,steel)
-    box(0,1.59,4.65,.86,.26,.16,steel2)
+    box(0,1.865,5.41,.84,.19,.26,steel)
+    box(0,1.84,4.51,.84,.24,.18,steel)
+    box(0,1.59,4.68,1.14,.26,.16,steel2)
     box(0,1.969,5,1.53,.06,.72,steel2)
     for z in (-5.26,-3.51,-2.23,2.51,3.5):box(0,1.50,z,2.36,.21,.117,steel2)
     box(0,1.82,-5.26,2.50,.49,.15,green)
@@ -324,13 +328,13 @@ def trailer():
         x=s*1.314
         beam(x,(0,3.24),(0,.571),.062,.153,steel)
         beam(x,(0,1.59),(3.21,1.59),.062,.144,steel)
-        beam(x,(3.21,1.59),(4.57,2.38),.062,.14,steel)
-        beam(x,(4.57,2.38),(5,2.38),.062,.139,steel)
+        beam(x,(3.21,1.59),(4.57,2.46),.062,.14,steel)
+        beam(x,(4.57,2.46),(5,2.46),.062,.139,steel)
         box(s*1.247,.566,0,.204,.117,.229,steel)
         plate(x,.074,[(-.43,.53),(.43,.53),(.31,1.14),(0,1.47),(-.31,1.14)],green)
         hub(x,1.1,0,.071,.105,brass,10)
-    box(0,2.38,5,2.68,.145,.18,shadow)
-    box(0,2.38,5,.82,.19,.90,steel)
+    box(0,2.46,5,2.68,.145,.18,shadow)
+    box(0,2.46,5,1.10,.19,1.04,steel)
     part('sector',(0,3.24,0))
     return wheels(bed)
 

@@ -1,0 +1,461 @@
+name = "Prairie Dig B410 - 4x4 backhoe loader"
+
+[scripts]
+step = "backhoe.luau"
+
+# +X left, +Y up, +Z toward the loader. Geometry is in the parked pose.
+[[body]]
+name = "tractor"
+part = "tractor"
+mass = 4920
+center_of_mass = [0,1.04,0.20]
+inertia_box = [0.88,0.79,1.64]
+hull = true
+solver = { velocity_steps = 48, position_steps = 10 }
+shape = [
+ { box = [0.53,0.30,1.79], at = [0,0.77,0.10] },
+ { box = [0.74,0.89,0.76], at = [0,2.04,-0.48] },
+ { box = [0.49,0.335,0.78], at = [0,1.335,1.12] },
+ { box = [0.546,0.158,0.119], at = [0,0.72,1.961] },
+ { box = [0.79,0.18,0.145], at = [0,0.92,-1.78] }
+]
+
+[[body]]
+name = "loader"
+part = "loader"
+origin = [0,1.71,0.37]
+mass = 470
+center_of_mass = [0,1.39,1.55]
+inertia_box = [0.72,0.46,1.08]
+shape = [
+ { box = [0.084,0.114,0.655], at = [0.67,1.635,1.06], rot_deg = [6,0,0], ground = false },
+ { box = [0.084,0.114,0.655], at = [-0.67,1.635,1.06], rot_deg = [6,0,0], ground = false },
+ { box = [0.084,0.111,0.458], at = [0.67,1.16,2.011], rot_deg = [54,0,0], ground = false },
+ { box = [0.084,0.111,0.458], at = [-0.67,1.16,2.011], rot_deg = [54,0,0], ground = false },
+ { box = [0.66,0.077,0.08], at = [0,1.035,2.124], ground = false }
+]
+
+# Both ends have cutting floors. Only the hoe owns the machine's blade record.
+[[body]]
+name = "scoop"
+part = "scoop"
+origin = [0,0.55,2.43]
+mass = 435
+center_of_mass = [0,0.52,2.86]
+inertia_box = [1.16,0.50,0.53]
+cut = { sharpness = 0.024 }
+grains = true
+shape = [
+ { box = [1.16,0.045,0.50], at = [0,0.205,2.91], mouth = true },
+ { box = [1.16,0.21,0.044], at = [0,0.373,2.457], rot_deg = [-21,0,0] },
+ { box = [1.16,0.329,0.044], at = [0,0.861,2.46], rot_deg = [14,0,0] },
+ { box = [0.035,0.448,0.26], at = [1.125,0.643,2.688] },
+ { box = [0.035,0.448,0.26], at = [-1.125,0.643,2.688] },
+ { box = [0.035,0.219,0.26], at = [1.125,0.415,3.132] },
+ { box = [0.035,0.219,0.26], at = [-1.125,0.415,3.132] }
+]
+
+[[body]]
+name = "boom"
+part = "boom"
+origin = [0,1.12,-2.10]
+mass = 575
+center_of_mass = [0,2.43,-2.49]
+inertia_box = [0.24,1.23,0.54]
+solver = { velocity_steps = 48, position_steps = 10 }
+shape = [
+ { box = [0.164,0.15,0.66], at = [0,1.858,-2.253], rot_deg = [78,0,0], ground = false },
+ { box = [0.156,0.113,0.466], at = [0,2.852,-2.69], rot_deg = [57,0,0], ground = false }
+]
+
+[[body]]
+name = "stick"
+part = "stick"
+origin = [0,3.59,-3.18]
+mass = 345
+center_of_mass = [0,2.69,-3.256]
+inertia_box = [0.13,1.10,0.17]
+solver = { velocity_steps = 48, position_steps = 10 }
+shape = [
+ { box = [0.097,1.042,0.111], at = [0,2.61,-3.214], rot_deg = [1.82,0,0], ground = false }
+]
+
+# The lip faces the tractor. Curling into the dipper draws material forward.
+[[body]]
+name = "hoe"
+part = "hoe"
+origin = [0,1.39,-3.25]
+mass = 220
+center_of_mass = [0,1.145,-2.993]
+inertia_box = [0.36,0.33,0.46]
+cut = { sharpness = 0.016, face = { at = [0,0.87,-2.44], width = 0.72, height = 0.09, thickness = 0.05 } }
+grains = true
+shape = [
+ { box = [0.36,0.045,0.40], at = [0,0.915,-2.84], mouth = true },
+ { box = [0.36,0.17,0.045], at = [0,1.031,-3.306], rot_deg = [-33,0,0] },
+ { box = [0.36,0.20,0.045], at = [0,1.333,-3.352], rot_deg = [12,0,0] },
+ { box = [0.029,0.29,0.226], at = [0.331,1.18,-3.126] },
+ { box = [0.029,0.29,0.226], at = [-0.331,1.18,-3.126] },
+ { box = [0.029,0.153,0.218], at = [0.331,1.046,-2.699] },
+ { box = [0.029,0.153,0.218], at = [-0.331,1.046,-2.699] }
+]
+
+# Independent stabilizers with a shared hand lever. Shoes lie flat at 120 degrees.
+[[body]]
+name = "left"
+part = "left"
+origin = [0.87,0.94,-1.81]
+mass = 172
+inertia_box = [0.19,0.66,0.20]
+shape = [
+ { box = [0.074,0.602,0.092], at = [1.01,1.585,-1.81], rot_deg = [0,0,-12.25] },
+ { box = [0.238,0.06,0.226], at = [1.15,2.23,-1.81], rot_deg = [0,0,120] }
+]
+
+[[body]]
+name = "right"
+part = "right"
+origin = [-0.87,0.94,-1.81]
+mass = 172
+inertia_box = [0.19,0.66,0.20]
+shape = [
+ { box = [0.074,0.602,0.092], at = [-1.01,1.585,-1.81], rot_deg = [0,0,12.25] },
+ { box = [0.238,0.06,0.226], at = [-1.15,2.23,-1.81], rot_deg = [0,0,-120] }
+]
+
+[[joint]]
+name = "loader_pin"
+kind = "hinge"
+parent = "tractor"
+child = "loader"
+at = [0, 1.71, 0.37]
+axis = [-1, 0, 0]
+min_deg = -9
+max_deg = 73
+
+[[joint]]
+name = "scoop_pin"
+kind = "hinge"
+parent = "loader"
+child = "scoop"
+at = [0, 0.55, 2.43]
+axis = [-1, 0, 0]
+min_deg = -121
+max_deg = 39
+
+[[joint]]
+name = "tower"
+kind = "gimbal"
+parent = "tractor"
+child = "boom"
+at = [0, 1.12, -2.1]
+axes = [
+ { name = "swing", axis = [0, -1, 0], min_deg = -82, max_deg = 82 },
+ { name = "boom_up", axis = [1, 0, 0], min_deg = -120, max_deg = 3 }
+]
+
+[[joint]]
+name = "elbow"
+kind = "hinge"
+parent = "boom"
+child = "stick"
+at = [0, 3.59, -3.18]
+axis = [1, 0, 0]
+min_deg = 0
+max_deg = 129
+
+[[joint]]
+name = "wrist"
+kind = "hinge"
+parent = "stick"
+child = "hoe"
+at = [0, 1.39, -3.25]
+axis = [-1, 0, 0]
+min_deg = -108
+max_deg = 49
+
+[[joint]]
+name = "left_pin"
+kind = "hinge"
+parent = "tractor"
+child = "left"
+at = [0.87, 0.94, -1.81]
+axis = [0, 0, -1]
+min_deg = 0
+max_deg = 124
+
+[[joint]]
+name = "right_pin"
+kind = "hinge"
+parent = "tractor"
+child = "right"
+at = [-0.87, 0.94, -1.81]
+axis = [0, 0, 1]
+min_deg = 0
+max_deg = 124
+
+[[seat]]
+name = "cab"
+body = "tractor"
+eye = [0,2.49,-0.45]
+fov_deg = 86
+chase_focus = { body = "tractor", at = [0,0,-0.55], up = 1.39 }
+chase_distance_scale = 1.33
+
+[[control]]
+name = "travel"
+kind = "axis"
+label = "Travel"
+key = "Up / Down"
+ends = ["reverse", "forward"]
+pad = "-LS y"
+
+[[control]]
+name = "steering"
+kind = "axis"
+label = "Steer"
+key = "Left / Right"
+ends = ["right", "left"]
+pad = "-LS x"
+
+[[control]]
+name = "brake"
+kind = "hold"
+label = "Brake"
+key = "Space"
+pad = "B"
+
+[[control]]
+name = "lift"
+kind = "axis"
+label = "Loader arms"
+key = "W / S"
+ends = ["lower", "raise"]
+pad = "-RS y"
+
+[[control]]
+name = "curl"
+kind = "axis"
+label = "Front bucket"
+key = "A / D"
+ends = ["dump", "roll back"]
+pad = "-RS x"
+
+[[control]]
+name = "dipper"
+kind = "axis"
+label = "Rear stick"
+key = "Q / E"
+ends = ["out", "in"]
+
+[[control]]
+name = "slew"
+kind = "axis"
+label = "Swing facing rear"
+key = "X / Z"
+ends = ["left", "right"]
+
+[[control]]
+name = "boom"
+kind = "axis"
+label = "Rear boom"
+key = "I / K"
+ends = ["lower", "raise"]
+
+[[control]]
+name = "bucket"
+kind = "axis"
+label = "Rear bucket"
+key = "J / L"
+ends = ["dump", "curl"]
+
+[[control]]
+name = "legs"
+kind = "axis"
+label = "Stabilizers"
+key = "U / H"
+ends = ["lower", "raise"]
+
+[[control]]
+name = "stow"
+kind = "press"
+label = "Fold rear arm / cancel"
+key = "/"
+pad = "X"
+
+[[engine]]
+name = "diesel"
+seat = "cab"
+idle_rpm = 765
+rated_rpm = 2100
+start_s = 1.3
+
+[[pump]]
+name = "pump"
+engine = "diesel"
+
+[[ram]]
+name = "raise"
+joint = "loader_pin"
+pump = "pump"
+rate_deg = 18
+relief = 118000
+
+[[ram]]
+name = "tilt"
+joint = "scoop_pin"
+pump = "pump"
+rate_deg = 39
+relief = 58500
+
+[[ram]]
+name = "swing"
+joint = "tower.swing"
+pump = "pump"
+rate_deg = 38
+relief = 48000
+
+[[ram]]
+name = "boom_up"
+joint = "tower.boom_up"
+pump = "pump"
+rate_deg = 24
+relief = 143000
+
+[[ram]]
+name = "reach"
+joint = "elbow"
+pump = "pump"
+rate_deg = 38
+relief = 92000
+
+[[ram]]
+name = "dig"
+joint = "wrist"
+pump = "pump"
+rate_deg = 59
+relief = 46500
+
+[[ram]]
+name = "port"
+joint = "left_pin"
+pump = "pump"
+rate_deg = 35
+relief = 51000
+
+[[ram]]
+name = "starboard"
+joint = "right_pin"
+pump = "pump"
+rate_deg = 35
+relief = 51000
+
+[wheels]
+radius = 0.62
+width = 0.418
+rim_radius = 0.303
+mass = 131
+tyre_freq = 4.6
+tyre_damping = 0.92
+friction = 0.94
+keyed = 0.26
+rolling_resistance = 0.027
+tyre_pressure = 260
+
+[[axle]]
+name = "front"
+body = "tractor"
+z = 1.28
+y = 0.62
+track = 1.82
+mount = "tyre"
+oscillate = { pivot_y = 0.71, roll_max_deg = 9, roll_rate = 1.1, roll_friction = 0.045 }
+
+[[axle]]
+name = "rear"
+body = "tractor"
+z = -1.02
+y = 0.62
+track = 1.82
+mount = "tyre"
+
+[[road_drive]]
+name = "drive"
+engine = "diesel"
+axles = ["front","rear"]
+four_wheel_drive = true
+throttle = "travel.value"
+brake = "brake.value"
+steer = "steering.value"
+steer_max_deg = 39
+steer_rate = 1.35
+brake_torque = 7700
+max_speed = 10.5
+limited_slip = 1.27
+engine_torque = 430
+torque_curve = [0.82,1.0,0.79]
+engine_inertia = 1.54
+gear_ratios = [10.2,6.3,3.6,1.96,1.1]
+reverse_ratios = [-9.7,-5.3,-3.1]
+differential_ratio = 11.3
+
+[[recovery]]
+body = "tractor"
+side = "front"
+at = [0,0.74,2.17]
+
+[[recovery]]
+body = "tractor"
+side = "rear"
+at = [0,0.77,-1.94]
+
+[warning_light]
+part = "tractor"
+at = [0.54,3.24,-0.93]
+
+[[engine_voice]]
+name = "sound"
+engine = "diesel"
+gain = 0.116
+cylinders = 4
+pipe_m = 1.05
+muffler_m = 0.82
+stack_m = 1.31
+turbo = 0.035
+mode_q = 2.6
+outlet_hz = 995
+fan = 0.031
+
+[model]
+file = "b410.mesh"
+rig = "backhoe_rig.toml"
+frames = [
+ { body = "tractor", at = [0, 0, 0] },
+ { body = "loader", at = [0, 1.71, 0.37] },
+ { body = "scoop", at = [0, 0.55, 2.43] },
+ { body = "boom", at = [0, 1.12, -2.1] },
+ { body = "stick", at = [0, 3.59, -3.18] },
+ { body = "hoe", at = [0, 1.39, -3.25] },
+ { body = "left", at = [0.87, 0.94, -1.81] },
+ { body = "right", at = [-0.87, 0.94, -1.81] }
+]
+
+[[lamp]]
+part = "tractor"
+at = [-0.64,2.94,0.302]
+aim = [-0.14,-0.34,1]
+
+[[lamp]]
+part = "tractor"
+at = [-0.64,2.94,-1.26]
+aim = [-0.14,-0.34,-1]
+
+[[lamp]]
+part = "tractor"
+at = [0.64,2.94,0.302]
+aim = [0.14,-0.34,1]
+
+[[lamp]]
+part = "tractor"
+at = [0.64,2.94,-1.26]
+aim = [0.14,-0.34,-1]

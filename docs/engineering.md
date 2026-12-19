@@ -1145,3 +1145,30 @@ The isolated Mac Metal fixture drops 66 loose grains on the packaged slopes at f
 | 20 cm | 0 | 0 | 36 | 66 |
 
 The early sample keeps discharged grains inside the synthetic 8 m bed. A longer exploratory run at partial opening exceeded that boundary. The fixture uses installed grain kernels, prescribed geometry and synthetic particles. The background game did not haul a live load. Test actual crushed rock, metering on grades, loaded braking, gate closing under pressure, tight turns and long hauls before relying on uniform coverage.
+
+### C600 alignment guide
+
+Prairie Iron v2 keeps both machine IDs. On v1 the last observed fifth-wheel position was 0.587 m, below the 0.63 m spread threshold. Other attempts reached full lift. Those readings alone cannot identify where the pin was. In the level v1 geometry a narrow cap resting on the stop could leave the wider shoulder 30 mm under the rear lip. This is one possible interference during pickup.
+
+The v2 socket is 0.84 × 0.68 m with an underhung stop forward of the rear lip, flared guides and a wider, lower bearing plate. Nominal vertical overlap at the front retaining lip increases from 65 to 150 mm. The gate follower is higher and wider to accommodate the revised bearing height and lateral clearance. Tap W or S at rest for a full stroke. The gate retracts first. Driving, leaving the seat, losing power, manual gate control or timeout cancels a pending stroke. Both models have amber alignment marks.
+
+The optional Mac plugin reads the controlled C600 saddle and nearby B16 chassis frames on the supported build. It projects the pin onto the nearest receiver's axes and draws a dot and ring in the world view. The text reports the pin's position relative to the trailer. A green prompt requires a lowered saddle, within 22 cm laterally, from 16 cm behind to 10 cm ahead of centre, within 12° heading and an acceptable approach height. The guide cannot sense load or a mechanical lock. Confirm pickup by watching both feet and the trailer on a gentle pull. No placement calls, steering inputs or changes to saves. The overlay times out when measurements stop.
+
+Build on Apple Silicon with DIRT_TOWN_MAC_SDK set to the macloader 0.11.0 SDK root. With the game closed, install the signed library under the loader's mods/prairie_hitch directory.
+
+```sh
+c++ -std=c++17 -O2 -fvisibility=hidden -dynamiclib -undefined dynamic_lookup \
+  -I"$DIRT_TOWN_MAC_SDK/include" -I"$DIRT_TOWN_MAC_SDK/third_party/imgui" \
+  native/hitch_guide.cpp -o prairie_hitch.dylib
+codesign --force --sign - prairie_hitch.dylib
+```
+
+Offline coverage includes 840 synthetic guide poses across different headings and slopes, 25 relative yaw angles at the stop and through the opening, and controller tests at 30, 60 and 120 Hz. These check static clearance and command sequencing. The earlier live pickup and tow above were v1 only. The v2 overlay, loading, articulation over crests and retention under drawbar force need in-game tests.
+
+## Prairie Dig B410
+
+The B410 is an original 4×4 backhoe loader in the size class of a [Deere 310 P](https://www-cm-us.deere.com/en-us/products-solutions/construction-equipment/backhoes/310-p-tier-backhoe-mtdcmvq). It has a 2.32 m front scoop and 0.72 m rear bucket with separate cutting floors. Only the rear bucket specifies a reported cutting face. The front loader holds chassis-relative pitch. The rear elbow follows measured boom angle to keep the wrist clear on a deep pull. Each leg has its own ram and both share the operator lever. Folding leaves the legs alone. Neither machine uses grade control or changes grade sticks.
+
+The packaged B410 weighs 7,833 kg including wheels. The geometry sweep gives 4.21 m maximum depth, 5.63 m ground reach from the tower and 2.35 m lip height at full front dump. These are kinematic limits. The loader cannot clear the B16's 3.49 m top rail at full tip on level ground. Use a raised loading pad or a taller loader.
+
+Offline tests check frame registration, wheel centres, ram anchors, initial collision box separation, leg contact and the lift and digging envelopes. Lua and Luau simulate lever inputs, blocked joints, folding timeout, manual takeover and invalid readings at 30, 60 and 120 Hz. Isolated Mac game functions passed 480 valve cases and nine tower poses. The Metal fixture runs the game's grain kernels on the two bucket shells with prescribed rotation above a flat bed. It retained 108/108 and 30/30 synthetic grains at 9° and observed all crossing below the bucket after tipping. That excludes the rest of the vehicle and soil cutting. Station delivery, control conflicts, stabilizer sinkage, loaded balance and actual trenching still need live checks.

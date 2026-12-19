@@ -30,9 +30,9 @@ inertia_box = [0.63,0.34,0.48]
 friction = 0.25
 solver = { velocity_steps = 48, position_steps = 10 }
 shape = [
- {box=[0.54,0.085,0.43],at=[0,1.175,-2.10],ground=false},
- {box=[0.145,0.135,0.145],at=[0,1.38,-2.10],ground=false},
- {box=[0.105,0.05,0.105],at=[0,1.535,-2.10],ground=false}
+ {box=[0.65,0.05,0.49],at=[0,1.13,-2.10],ground=false},
+ {box=[0.135,0.20,0.135],at=[0,1.38,-2.10],ground=false},
+ {box=[0.115,0.04,0.115],at=[0,1.60,-2.10],ground=false}
 ]
 
 # Independent ejector through the centre of the collar.
@@ -99,7 +99,7 @@ pad = "B"
 
 [[control]]
 name = "lift"
-label = "Fifth wheel (stopped)"
+label = "Fifth wheel (tap at rest)"
 kind = "axis"
 ends = ["lower","raise"]
 key = "W / S"

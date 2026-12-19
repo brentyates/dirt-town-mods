@@ -2,6 +2,7 @@
 
 Unofficial construction mods for the Steam edition of Dirt Town on Mac. The focus is believable machinery, readable controls and the game's existing difficulty.
 
+![Prairie Dig B410 backhoe loader](docs/B410.jpg)
 ![Prairie Iron C600 tractor and B16 belly dump](docs/Iron.jpg)
 ![Prairie Channel T320 chain trencher](docs/T320.jpg)
 ![Prairie D9 hillside crawler](docs/D9.jpg)
@@ -41,7 +42,8 @@ Use **Left Shift + /** for terrain smoothing on the D9, G14, PS14 or PB600 with 
 
 | ZIP in `dist/` | Contents |
 | --- | --- |
-| Prairie-Iron-C600-B16-v1-Mac | Separate C600 6×6 gravel tractor and B16 tridem belly dump with adjustable road spreading |
+| Prairie-Dig-B410-v1-Mac | 4×4 backhoe loader with parallel lift, stabilizers and folding rear arm |
+| Prairie-Iron-C600-B16-v2-Mac | Separate C600 6×6 gravel tractor and B16 tridem belly dump with adjustable road spreading |
 | Prairie-Rockhound-R30-v5-Mac | Tracked rock picker with a 3 m comb, manual sweeper and a high-dump hopper |
 | Prairie-Channel-T320-v12-Mac | 1 m chain trencher with progressive digging, stall relief, cross-levelling and left discharge |
 | Prairie-D9-v22-Mac | High-drive crawler with semi-U blade, automatic bite reduction and compact rear counterweight |
@@ -52,15 +54,34 @@ Use **Left Shift + /** for terrain smoothing on the D9, G14, PS14 or PB600 with 
 
 Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
 
+### Prairie Dig B410
+
+![B410 working position](docs/B410-dig.jpg)
+
+Drive with the **arrows** and brake with **Space**. Use **W / S** to raise or lower the loader and **A / D** to roll back or dump. Release tilt and the loader holds the chosen bucket angle relative to the chassis.
+
+For rear digging, stop on firm ground, lower the front bucket for support and hold **H** to lower the stabilizers. Face the back of the machine.
+
+| Control | First key / second key |
+| --- | --- |
+| I / K | Boom up / down |
+| Q / E | Stick in / out |
+| J / L | Rear bucket curl / dump |
+| X / Z | Swing right / left facing rear |
+| U / H | Raise / lower stabilizers |
+| / | Fold rear arm or cancel |
+
+Reach out with **E**, lower with **K**, then draw in with **Q** while curling with **J**. Lift before swinging. Stop and press **/** to fold. A rear lever cancels folding. Raise the feet separately with **U** before travel. [Dimensions and test limits](docs/engineering.md#prairie-dig-b410).
+
 ### Prairie Iron C600 and B16
 
 Order **both** machines at the station. Drive the C600. Use a clear, level pad and line up straight. The B16 has a small auxiliary drive for station delivery. Use the tractor for hauling.
 
-1. Hold **E** to retract the gate plunger, then **S** to lower the fifth wheel. Back slowly under the neck until the pin is centred in the socket above the tandem. Stop and hold **W** until the landing pads lift. Pull forward gently to check the connection.
+1. Stop and tap **S**. Wait for the gate plunger to retract and the fifth wheel to lower. Reverse slowly under the narrow end of the trailer. Align the two amber bands in side view. With the optional [Mac guide](docs/engineering.md#c600-alignment-guide), watch the pin dot approach the socket ring and stop on **Aligned**. Hold **Space**, tap **W** and wait about two seconds. Check both landing pads are up and pull forward gently to see whether the trailer follows. If it stays put, stop and tap **S** before lining up again.
 2. Load a small scoop first. Use graded haul roads and broad turns. The physical coupling can come apart on abrupt crests. The game does not report a confirmed lock.
 3. Press **/** to arm road spreading. Start near walking speed, around 3–4 km/h. Try a small load of crushed rock at the default **6/20**. Press **.** to open farther if the strip is thin or broken, or **,** to reduce flow if it piles up. The numbers adjust the gate opening. No setting has been calibrated for a specific material.
 4. Spread mode opens farther as you accelerate, starts closing when you stop or back up and limits operation to 4 m/s (14.4 km/h). Allow for hydraulic travel. Press **/** again before the end of a pass to retract fully.
-5. For manual dumping, tap or hold **Q** to open and **E** to close. Either takes over from spread mode. Release to hold the plunger. To uncouple, stop on level ground, hold **E** until fully retracted, then hold **S** until the trailer rests on the pads and pull straight away.
+5. For manual dumping, tap or hold **Q** to open and **E** to close. Either takes over from spread mode. Release to hold the plunger. To uncouple, stop on level ground, tap **S**, wait until the trailer rests on the pads and the saddle is fully down, then pull straight away.
 
 The tractor has no measurement of gravel flow or finished depth. A second B16 cannot attach behind the first. [Design and test limits](docs/engineering.md#prairie-iron-c600-and-b16).
 

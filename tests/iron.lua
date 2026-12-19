@@ -51,7 +51,10 @@ for _,hz in ipairs({30,60,120}) do
     drive(1,0,1)
     assert(state.fifth==0)
     state.speed=0
-    drive(1,0,3)
+    drive(0,0,1)
+    assert(state.fifth==0)
+    drive(1,0,.1)
+    drive(0,0,3)
     assert(state.fifth>.679)
     state.speed=4.2
     drive(-1,1,1)
@@ -61,7 +64,8 @@ for _,hz in ipairs({30,60,120}) do
     assert(state.outlet>1.859)
     state.speed=0
     drive(-1,0,1)
-    assert(state.fifth>.679 and state.outlet>1.859)
+    assert(state.fifth>.679 and state.outlet<1.30)
+    -- Moving cancels the queued lower even after retraction.
     state.speed=-5
     drive(0,-1,5)
     assert(state.outlet<.001)
@@ -102,7 +106,20 @@ for _,hz in ipairs({30,60,120}) do
     drive(0,1,.2)
     assert(state.outlet>start and state.outlet-start<.03)
     drive(0,-1,3)
-    drive(-1,0,3)
+    drive(-1,0,.1)
+    drive(0,0,3)
+    assert(state.fifth<.001)
+    drive(1,0,.1)
+    state.seat=false
+    drive(0,0,1)
+    state.seat=true
+    drive(0,0,3)
+    assert(state.fifth<.05)
+    drive(1,0,3)
+    drive(0,1,5)
+    drive(-1,0,.1)
+    drive(0,0,6)
+    assert(state.outlet<.005)
     assert(state.fifth<.001)
 end
 write('C600 saddle and gate sequence passed at 30, 60 and 120 Hz')

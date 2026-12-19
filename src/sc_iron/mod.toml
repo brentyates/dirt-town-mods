@@ -2,7 +2,7 @@ format = 2
 id = "sc_iron"
 name = "Prairie Iron - C600 and B16"
 author = "Shift Change"
-version = 1
+version = 2
 
 [[item]]
 id = "sc_c600"

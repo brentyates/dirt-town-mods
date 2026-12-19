@@ -183,7 +183,27 @@ def belly(exe,directory,env,item):
         assert low>0 if i==0 else low==0
 
 
-def run_metal(path,fleet,curves,g,profile,trailer=None):
+def buckets(exe,directory,env,item):
+    cases=[]
+    for name,ram,columns in [('scoop','tilt',18),('hoe','dig',5)]:
+        body,=[b for b in item['body'] if b['name']==name]
+        _,y,z=body['origin']
+        rate,=[r['rate_deg'] for r in item['ram'] if r['name']==ram]
+        assert body['grains'] and body['shape'][0]['mouth']
+        cases.append(f"{y} {z} {rate} {len(body['shape'])} {columns}")
+        for part in body['shape']:
+            pitch,yaw,roll=part.get('rot_deg',[0,0,0])
+            assert yaw==roll==0
+            cases.append(' '.join(map(str,[*part['at'],*part['box'],math.radians(pitch)])))
+    output=subprocess.check_output([exe,directory,'--buckets'],input='\n'.join(cases),
+                                   text=True,env=env,timeout=90)
+    for label,line in zip(('loader','hoe'),output.splitlines(),strict=True):
+        total,held,dumped=map(int,line.split())
+        print('B410',label,total,'grains, retained at 9 degrees',held,'below after tipping',dumped)
+        assert held>=.95*total and dumped>=.95*total
+
+
+def run_metal(path,fleet,curves,g,profile,trailer=None,backhoe=None):
     directory=path.parent/'shaders'
     for name,digest in SHADERS.items():
         if hashlib.sha256((directory/(name+'.metallib')).read_bytes()).hexdigest()!=digest:
@@ -200,6 +220,8 @@ def run_metal(path,fleet,curves,g,profile,trailer=None):
             sieve(exe,directory,env,fleet['sc_r30'][0])
         if trailer:
             belly(exe,directory,env,trailer)
+        if backhoe:
+            buckets(exe,directory,env,backhoe)
         drain(exe,directory,env,profile)
         from mac_push import run_push
         run_push(g,*fleet['sc_d9'],exe,directory,env)

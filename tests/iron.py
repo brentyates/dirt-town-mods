@@ -30,7 +30,31 @@ def check(root):
     cheek,_,lip,_,stop,*guides=base['shape'][-7:]
     bottom=lambda s:s['at'][1]-s['box'][1]
     assert bottom(stop)<pin<bottom(lip)
-    assert cheek['at'][0]-cheek['box'][0]>.2
+    # At the stop even the narrow cap must leave room for the broader
+    # collar to rise. Include relative yaw and lateral error at pickup.
+    plate,collar,cap=saddle['shape']
+    rear=base['shape'][-4]
+    back_limit=stop['at'][2]+stop['box'][2]
+    half_gap=cheek['at'][0]-cheek['box'][0]
+    assert half_gap>=.419 and bottom(lip)-pin>.12 and pin-bottom(stop)>.17
+    assert back_limit-rear['at'][2]-rear['box'][2]>.15
+    for angle in range(-12,13):
+        a=radians(angle)
+        span=abs(sin(a))+cos(a)
+        extent=span*collar['box'][0]
+        assert .22+extent<half_gap
+        for z in (back_limit+cap['box'][2]*span,5,5.10):
+            assert rear['at'][2]+rear['box'][2]<z-extent
+            assert z+extent<lip['at'][2]-lip['box'][2]
+            for side in (-.22,0,.22):
+                for guide in guides:
+                    yaw=radians(guide['rot_deg'][1])
+                    gap=abs((side-guide['at'][0])*cos(yaw)-(z-guide['at'][2])*sin(yaw))
+                    assert gap>guide['box'][0]+extent
+    # Trailer rests on the lowered bearing plate. Check remaining pin overlap.
+    plate_top=plate['at'][1]+plate['box'][1]
+    assert pin-plate_top+bottom(stop)-bottom(lip)>.14
+    assert plate_top+fifth['max']-bottom(stop)>.39
     assert min(map(bottom,guides))>1.26
     assert pin+fifth['max']>bottom(lip)+.25
     assert bottom(sector['shape'][1])>rod['origin'][1]+fifth['max']

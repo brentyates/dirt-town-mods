@@ -380,11 +380,82 @@ static int sieve(GPU& g, bool belly=false) {
     return 0;
 }
 
+// Fill a bucket at a modest carry angle, settle, then rotate about the
+// actual pin at a specified rate. Geometry comes from the packaged item.
+static int buckets(GPU& g) {
+    float py,pz,rate;
+    int n,columns;
+    while(std::cin>>py>>pz>>rate>>n>>columns){
+        check(n>0 && n<=32 && columns>0 && columns<=20 && rate>10 && rate<90,"bucket dimensions");
+        Bed b(g,.45f);
+        f(b.p)[6]=.65f;
+        u(b.p)[2]=n;
+        auto bin=u(b.tools)+1376*4;
+        f(b.tools)[1376*4]=.125f;
+        bin[1]=65537; bin[2]=7000; bin[3]=7001;
+        u(b.tools)[7000]=n;
+        float local[32][7];
+        for(int i=0;i<n;i++){
+            u(b.tools)[7001+i]=i;
+            for(auto &v:local[i])check(bool(std::cin>>v),"bucket plate");
+        }
+        int count=columns*6;
+        u(b.p)[0]=u(b.p)[10]=count;
+        const auto& floor=local[0];
+        for(int i=0;i<count;i++){
+            auto a=f(b.grains)+12*i;
+            a[0]=4+(i%columns-(columns-1)*.5f)*.105f;
+            a[1]=2.55f;
+            a[2]=4+floor[2]-pz+(i/columns-2.5f)*.106f;
+            u(b.grains)[12*i+7]=1;
+            u(b.grains)[12*i+11]=10<<8;
+        }
+        // The pin stands 2 m over a flat bed. No synthetic retaining plane.
+        int retained=0,released=0;
+        bool discharged[120]={};
+        for(int tick=0;tick<282;tick++){
+            float angle=std::min(68.f,-9.f+std::max(0,tick-90)*rate/60)*.01745329252f;
+            for(int i=0;i<n;i++){
+                const auto& row=local[i];
+                auto b0=f(b.tools)+1377*4+i*28;
+                float y=row[1]-py,z=row[2]-pz;
+                b0[0]=4+row[0];
+                b0[1]=2+y*std::cos(angle)-z*std::sin(angle);
+                b0[2]=4+z*std::cos(angle)+y*std::sin(angle);
+                b0[4]=1;
+                b0[9]=b0[14]=std::cos(angle+row[6]);
+                b0[10]=std::sin(angle+row[6]);
+                b0[13]=-b0[10];
+                for(int j=0;j<3;j++) b0[j+16]=row[j+3];
+            }
+            b.step(count);
+            for(int i=0;i<count;i++){
+                if(discharged[i])continue;
+                auto a=f(b.grains)+12*i;
+                if(!(u(b.grains)[12*i+7] && a[1]>0 && a[1]<4))
+                    fprintf(stderr,"tick %d grain %d at %f,%f,%f\n",tick,i,a[0],a[1],a[2]);
+                check(u(b.grains)[12*i+7] && a[1]>0 && a[1]<4,"bucket grain inactive");
+                if(tick==89 && a[1]>1.4f && std::abs(a[0]-4)<floor[3] &&
+                   a[2]>4+floor[2]-pz-floor[5] && a[2]<4+floor[2]-pz+floor[5]+.10f) retained++;
+                // Record the first crossing before a loose grain can roll
+                // beyond the fixture. A pre-dump loss is never a release.
+                if(a[1]<.6f){
+                    discharged[i]=true;
+                    if(tick>=90)released++;
+                }
+            }
+        }
+        printf("%d %d %d\n",count,retained,released);
+    }
+    return 0;
+}
+
 int main(int argc,char** argv) {
     @autoreleasepool {
         check(argc>=3,"expected shader directory and shoe width");
         GPU g(argv[1]);
         if(std::string(argv[2])=="--settle") { soil(g,3); return 0; }
+        if(std::string(argv[2])=="--buckets") return buckets(g);
         if(std::string(argv[2])=="--belly") return sieve(g,true);
         if(std::string(argv[2])=="--sieve") return sieve(g);
         if(std::string(argv[2])=="--push") return push(g);
