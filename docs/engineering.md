@@ -35,7 +35,7 @@ Everything raised left the hopper when dumped. The machine did not tip over. Roc
 
 **Checks.** All seven archives passed `python3 verify.py --retail` with the optional rock bed enabled through `RAPIER3D`. That bed uses made-up rock sizes and delivered 42 of 46. The drive, track and hydraulic checks run the game's own code. The optional Mac switch SDK checks were skipped.
 
-**Outstanding.** The R30 has not been driven in the game. Check that it appears at the trailer, that a half-buried rock comes loose in range 1, that the rake starts on contact and that the hopper empties. The trace line starting with `R30` in the game log records speed, depth, contact and rake position.
+**Outstanding.** R30 v1 and T320 v12 were installed on December 19, 2026. The installed files matched the verified packages and T320 v11 was backed up. The R30 has not been driven in the game. Check that it appears at the trailer, that a half-buried rock comes loose in range 1, that the rake starts on contact and that the hopper empties. The trace line starting with `R30` in the game log records speed, depth, contact and rake position.
 
 **T320 v12.** The game log showed `[[body]] 'bar' cuts and has a box of half extents [0.47, 0.017, 0.8]` on every load and refused T320 v11. Four guide plates are now 0.02 m, the game's minimum. [verify.py](../verify.py) checks this for every cutting body. The trencher has not been driven since the fix.
 
