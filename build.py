@@ -53,6 +53,11 @@ def vehicle(folder):
         files['mulcher.luau'] = instruments.encode() + files['mulcher.luau']
         return package(f'Prairie-Breaker-M800-v{version}-Mac',
                        {folder + '/' + k:v for k,v in files.items()})
+    if folder == 'sc_r30':
+        files = {f.name: f.read_bytes() for f in base.iterdir() if f.suffix in {'.toml','.mesh','.jpg'}}
+        files['picker.luau'] = (instruments + (SRC / 'picker.luau').read_text()).encode()
+        return package(f'Prairie-Rockhound-R30-v{version}-Mac',
+                       {folder + '/' + k:v for k,v in files.items()})
     source = instruments + (SRC / 'grade_core.luau').read_text() + '\n'
     if folder != 'sc_t320':
         source += (SRC / 'terrain_hold.luau').read_text() + '\n'
@@ -87,7 +92,7 @@ def vehicle(folder):
 
 def build():
     archives = [vehicle('sc_g14'), vehicle('sc_prairie'), vehicle('sc_m800'), vehicle('sc_d9'),
-                vehicle('sc_t320')]
+                vehicle('sc_t320'), vehicle('sc_r30')]
     if pb_assets():
         archives.append(vehicle('sc_pb600'))
     return archives

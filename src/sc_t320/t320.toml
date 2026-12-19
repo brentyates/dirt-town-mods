@@ -53,10 +53,10 @@ shape = [
  { box = [0.47,0.16,0.024], at = [0,2.35420,-8.97129], rot_deg = [58,0,0], ground = false },
  { box = [0.47,0.16,0.024], at = [0,2.46292,-8.68805], rot_deg = [80,0,0], ground = false },
  # The last 1.6 m under the working run supports spoil into the drive turn.
- { box = [0.47,0.017,0.8], at = [0,0.906,-4.35], ground = false },
- { box = [0.47,0.017,0.068], at = [0,0.908945,-3.482541], rot_deg = [-5,0,0], ground = false },
- { box = [0.47,0.017,0.068], at = [0,0.932373,-3.349674], rot_deg = [-15,0,0], ground = false },
- { box = [0.47,0.017,0.068], at = [0,0.978518,-3.222893], rot_deg = [-25,0,0], ground = false },
+ { box = [0.47,0.02,0.8], at = [0,0.906,-4.35], ground = false },
+ { box = [0.47,0.02,0.068], at = [0,0.908945,-3.482541], rot_deg = [-5,0,0], ground = false },
+ { box = [0.47,0.02,0.068], at = [0,0.932373,-3.349674], rot_deg = [-15,0,0], ground = false },
+ { box = [0.47,0.02,0.068], at = [0,0.978518,-3.222893], rot_deg = [-25,0,0], ground = false },
  # Trailing shoe. The arch is carried rigidly by the bar.
  { box = [0.46,0.18,0.044], at = [0,2.535,-9.88], rot_deg = [-13.75,0,0] }
 ]

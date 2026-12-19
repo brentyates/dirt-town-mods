@@ -1,0 +1,192 @@
+from math import radians, degrees, sin, cos, dist, hypot, atan2, acos
+from pathlib import Path
+from struct import unpack_from
+import sys
+import tomllib
+
+folder=Path(sys.argv[1])
+item=tomllib.loads((folder/'r30.toml').read_text())
+rig=tomllib.loads((folder/item['model']['rig']).read_text())
+raw=(folder/item['model']['file']).read_bytes()
+_,_,n,groups,nv,ni=unpack_from('<4s5I',raw)
+parts={}
+for i in range(n):
+    name,parent,*xyzq=unpack_from('<32si7f',raw,24+i*64)
+    parts[name.rstrip(b'\0').decode()]=(parent,xyzq[:3])
+    assert abs(sum(x*x for x in xyzq[3:])-1)<.0001
+first=24+64*n
+v0=first+20*groups
+i0=v0+28*nv
+for i in range(groups):
+    part,slot,start,size,base=unpack_from('<5I',raw,first+i*20)
+    assert part<n and slot in (5,10) and start+size<=ni and size%3==0
+    assert base+max(unpack_from(f'<{size}I',raw,i0+start*4))<nv
+
+bodies={b['name']:b for b in item['body']}
+joints={j['name']:j for j in item['joint']}
+rams={r['joint']:r for r in item['ram']}
+assert list(bodies)==['carrier','boom','box','arm','rake']
+assert [(j['parent'],j['child']) for j in item['joint']]==[
+    ('carrier','boom'),('boom','box'),('box','arm'),('arm','rake')]
+assert set(rams)==set(joints) and all(j['axis']==[-1,0,0] for j in joints.values())
+assert all(j['min_deg']<0<j['max_deg'] for j in joints.values())
+for b,f in zip(item['body'],item['model']['frames'],strict=True):
+    assert b['name']==f['body'] and f['at']==b.get('origin',[0,0,0])
+    assert dist(parts[b['part']][1],f['at'])<1e-5
+for j in joints.values():
+    if j['name']!='curl_pin':
+        assert j['at']==bodies[j['child']]['origin']
+mass=sum(b['mass'] for b in item['body'])
+assert 27000<mass<28500
+
+box=bodies['box']
+assert 'cut' in box and 'friction' not in box and 'solver' not in box and 'grains' not in box
+tines=sorted((s for s in box['shape'] if s['at'][2]>4.7 and s['box'][0]<.04),key=lambda s:s['at'][0])
+bars=sorted((s for s in box['shape'] if 3.5<s['at'][2]<3.65 and s['box'][0]<.04),key=lambda s:s['at'][0])
+assert len(tines)==len(bars)==12
+gaps=[b['at'][0]-a['at'][0]-a['box'][0]-b['box'][0] for a,b in zip(tines,tines[1:])]
+assert max(gaps)<.20 and min(gaps)>.15
+track,=item['track_pair']
+half=track['x']+track['width']/2
+assert max(abs(s['at'][0])+s['box'][0] for s in box['shape'])>half+.10
+
+def turn(p,pin,angle):
+    a=radians(angle)
+    z,y=p[0]-pin[0],p[1]-pin[1]
+    return pin[0]+z*cos(a)-y*sin(a),pin[1]+z*sin(a)+y*cos(a)
+
+lift=(joints['lift_pin']['at'][2],joints['lift_pin']['at'][1])
+curl=(joints['curl_pin']['at'][2],joints['curl_pin']['at'][1])
+
+def place(p,body,a,b):
+    if body=='carrier': return p
+    return turn(turn(p,curl,b) if body=='box' else p,lift,a)
+
+def rect(shape,body='carrier',a=0,b=0):
+    _,y,z=shape['at']
+    _,h,d=shape['box']
+    t=radians(shape.get('rot_deg',[0])[0])
+    out=[]
+    for u,v in ((-1,-1),(-1,1),(1,1),(1,-1)):
+        out.append(place((z+v*d*cos(t)+u*h*sin(t),y-v*d*sin(t)+u*h*cos(t)),body,a,b))
+    return out
+
+def gap(a,b):
+    best=-1e9
+    for poly in (a,b):
+        for i in range(4):
+            dz,dy=poly[i][0]-poly[i-1][0],poly[i][1]-poly[i-1][1]
+            l=hypot(dz,dy)
+            m,k=-dy/l,dz/l
+            p=[z*m+y*k for z,y in a]
+            q=[z*m+y*k for z,y in b]
+            best=max(best,min(q)-max(p),min(p)-max(q))
+    return best
+
+carrier=bodies['carrier']['shape']
+clear=1e9
+for a in range(-6,53):
+    for body in ('boom','box'):
+        poses=[0] if body=='boom' else [k-a for k in range(-45,17,5) if -100<=k-a<=28]
+        for b in poses:
+            for shape in bodies[body]['shape']:
+                moving=rect(shape,body,a,b)
+                for fixed in carrier:
+                    side=abs(shape['at'][0]-fixed['at'][0])-shape['box'][0]-fixed['box'][0]
+                    clear=min(clear,max(side,gap(moving,rect(fixed))))
+assert clear>.01,clear
+
+origin=(box['origin'][2],box['origin'][1])
+a=joints['lift_pin']['max_deg']
+tip=(5.25,.06)
+dumped=place(tip,'box',a,joints['curl_pin']['min_deg'])
+assert place(origin,'box',a,-a)[1]>3.75 and dumped[1]>1.9
+assert a+joints['curl_pin']['min_deg']<=-45
+depth=[place(tip,'box',k,-k-4)[1] for k in (-6,0)]
+assert depth[0]<-.35 and depth[1]<.05
+
+load=3000
+def moment(a):
+    total=place((3.6,.75),'box',a,-a)[0]*load
+    for name,b in bodies.items():
+        c=b.get('center_of_mass',b.get('origin',[0,0,0]))
+        p=(c[2],c[1])
+        if name=='boom': p=place(p,'boom',a,0)
+        if name in ('box','arm','rake'): p=place(p,'box',a,-a)
+        total+=p[0]*b['mass']
+    return total/(mass+load)
+reach=track['spacing']*(track['stations']-1)/2
+balance=max(moment(a) for a in range(-6,53))
+assert balance<reach-.25,balance
+
+arm_at=(bodies['arm']['origin'][2],bodies['arm']['origin'][1])
+hand_at=(bodies['rake']['origin'][2],bodies['rake']['origin'][1])
+first_link=dist(arm_at,hand_at)
+tooth=(4.45,.45)
+second_link=dist(hand_at,tooth)
+rest=atan2(hand_at[1]-arm_at[1],hand_at[0]-arm_at[0])
+rest_tip=atan2(tooth[1]-hand_at[1],tooth[0]-hand_at[0])
+route=[(5.10,1.80),(5.25,.24),(4.55,.38),(3.50,.50),(3.65,1.85)]
+inside=1e9
+for (z,y),(t,u) in zip(route,route[1:]+route[:1]):
+    for k in range(20):
+        goal=(z+(t-z)*k/20,y+(u-y)*k/20)
+        dz,dy=goal[0]-arm_at[0],goal[1]-arm_at[1]
+        d=hypot(dz,dy)
+        bend=-acos((d*d-first_link**2-second_link**2)/(2*first_link*second_link))
+        p=atan2(dy,dz)-atan2(second_link*sin(bend),first_link+second_link*cos(bend))
+        s=degrees(p-rest)
+        e=degrees(bend-rest_tip+rest)
+        assert joints['shoulder']['min_deg']<s<joints['shoulder']['max_deg']
+        assert joints['elbow']['min_deg']<e<joints['elbow']['max_deg']
+        for name in ('arm','rake'):
+            for shape in bodies[name]['shape']:
+                poly=rect(shape)
+                if name=='rake': poly=[turn(q,hand_at,e) for q in poly]
+                poly=[turn(q,arm_at,s) for q in poly]
+                for other in box['shape']:
+                    side=abs(shape['at'][0]-other['at'][0])-shape['box'][0]-other['box'][0]
+                    inside=min(inside,max(side,gap(poly,rect(other))))
+assert inside>.03,inside
+
+frames=[f['body'] for f in item['model']['frames']]
+stroke={}
+for ram in rig['pinned_ram']:
+    base,p=parts[ram['barrel']]
+    head,q=parts[ram['rod']]
+    assert frames[base]==frames[ram['frame']] and head==base+1
+    p=[x+y for x,y in zip(p,item['model']['frames'][base]['at'])]
+    q=[x+y for x,y in zip(q,item['model']['frames'][head]['at'])]
+    assert abs(p[0]-q[0])<1e-5
+    joint=item['joint'][base]
+    pin=(joint['at'][2],joint['at'][1])
+    spans=[dist((p[2],p[1]),turn((q[2],q[1]),pin,k)) for k in range(joint['min_deg'],joint['max_deg']+1)]
+    assert max(spans)/min(spans)<1.85
+    stroke[ram['barrel'][2:-5]]=(min(spans),max(spans))
+assert len(rig['pinned_ram'])==4 and set(stroke)=={'hoist','tip'}
+
+drive,=item['hydrostatic_drive']
+engine,=item['engine']
+speed,=(c for c in item['control'] if c['kind']=='select')
+assert speed==dict(name='speed',kind='select',positions=[.34,.6,1.0],start=1)
+assert drive['range']=={'share':'speed.value'} and engine['power']==280000
+assert (drive['left'],drive['right'])==('mixer.left','mixer.right')
+assert drive['rimpull']/(mass*9.81)<1.96
+assert sum(radians(r['rate_deg'])*r['relief'] for r in item['ram'])<1.75*engine['power']
+keys=[k.strip() for c in item['control'] for k in (c.get('key','').split(' / ') if c.get('key')!='/' else ['/']) if k.strip()]
+assert len(keys)==len(set(keys)) and not set(keys)&{'1','2','3'}
+pick,=(c for c in item['control'] if c['name']=='pick')
+assert (pick['kind'],pick['key'])==('toggle','/')
+
+path=rig['path']['points']
+length=sum(dist(a,b) for a,b in zip(path,path[1:]+path[:1]))
+nodes=[row['node'] for row in rig['track']+rig['wheel']]
+assert len(set(nodes))==len(nodes)
+for side in (-1,1):
+    phases=sorted(shoe['phase_m'] for shoe in rig['track'] if shoe['side']==side)
+    assert all(abs(p-(i+.5)*length/len(phases))<.00001 for i,p in enumerate(phases))
+    for row in rig['track']+rig['wheel']:
+        if row['side']==side: assert abs(parts[row['node']][1][0]-track['x']*side)<1e-5
+print(f'R30 {len(tines)} comb tines at {max(gaps):.2f} m gaps, cab clearance {clear:.3f} m, '
+      f'lip {place(origin,"box",a,-a)[1]:.2f} m, dumped tips {dumped[1]:.2f} m, '
+      f'rake to hopper {inside:.3f} m, balance {reach-balance:.2f} m behind the toe with 3 t raised')

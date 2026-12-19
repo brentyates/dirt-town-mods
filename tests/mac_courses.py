@@ -215,6 +215,7 @@ def run(g,machines,search=False):
         subprocess.run(['c++','-std=c++17',HERE/'game_ground.cpp','-o',exe],check=True)
         with subprocess.Popen([exe,'--passes'],text=True,stdin=subprocess.PIPE,stdout=subprocess.PIPE) as driver:
             for name,(item,source) in machines.items():
+                if name=='sc_r30': continue
                 if search:
                     results[name]=sweep(g,driver,temp,name,item,source)
                 else:

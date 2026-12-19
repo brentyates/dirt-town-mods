@@ -63,6 +63,9 @@ def check_mod(base):
         for body in bodies.values():
             if 'cut' in body or body.get('bears'):
                 assert 'solver' not in body, f"{body['name']}: soil tool solver is fixed"
+                for shape in body['shape']:
+                    assert 'box' not in shape or min(shape['box'])>=.02, f"{body['name']}: cutting box {shape['box']} is thinner than 0.02 m"
+            assert 0<len(body['shape'])<=64, f"{body['name']}: too many shapes"
         for axle in d.get('axle',[]):
             body = bodies[axle['body']]
             assert 'cut' not in body and not body.get('bears')
@@ -78,7 +81,7 @@ def check_mod(base):
                     assert sorted(xyz)==[0,0,1]
                     order.append((1,2,0).index(xyz.index(1)))
                 assert order and order==sorted(set(order)), f"{j['name']}: expected ram axes in Y, Z, X order"
-        if base.name == 'sc_m800':
+        if base.name in {'sc_m800','sc_r30'}:
             assert (base/d['scripts']['step']).is_file()
             assert not d.get('grade_hold') and not d.get('axle')
             continue
@@ -170,7 +173,7 @@ def main():
         if luau:
             luau_test(luau,TESTS/file,arguments)
     vehicles = build()
-    assert len(vehicles) in (5,6)
+    assert len(vehicles) in (6,7)
     seen = set()
     steps = {}
     for path in vehicles:
@@ -204,6 +207,26 @@ def main():
             elif folder.name=='sc_t320':
                 subprocess.run([sys.executable, TESTS/'t320.py', folder],check=True)
                 test('t320.lua',folder/'trench.luau')
+            elif folder.name=='sc_r30':
+                subprocess.run([sys.executable, TESTS/'picker.py', folder],check=True)
+                test('picker.lua',folder/'picker.luau')
+                rapier,node=os.environ.get('RAPIER3D'),shutil.which('node')
+                if rapier and node:
+                    item=Path(temp)/'r30.json'
+                    item.write_text(json.dumps(tomllib.loads((folder/'r30.toml').read_text())))
+                    runs=[(soil,seed,subprocess.Popen([node,TESTS/'picker_sim.cjs',rapier,item,folder/'picker.luau',lua,
+                           json.dumps(dict(seed=seed,soil=soil,speed=.34,seconds=110,max=1.6,rocks=8,lane=28))],
+                           stdout=subprocess.PIPE,text=True)) for soil in ('drag','pop') for seed in (1,2,3)]
+                    reached=delivered=0
+                    for soil,seed,run in runs:
+                        result=json.loads(run.communicate()[0].splitlines()[-1])
+                        assert run.returncode==0 and result['left']==0 and result['tilt']<10, result
+                        reached+=result['fitReached']
+                        delivered+=result['fitUp']
+                    assert delivered>=.65*reached,(delivered,reached)
+                    print(f'R30 rock bed delivered {delivered} of {reached} rocks in {len(runs)} runs')
+                else:
+                    print('Skipping optional R30 rock bed (set RAPIER3D to a local rapier3d-compat and install node).')
             elif folder.name=='sc_pb600':
                 subprocess.run([sys.executable, TESTS/'pb600.py', folder],check=True)
                 test('groom.lua',folder/'groom.luau')
@@ -249,7 +272,7 @@ def main():
                 test('knife.lua', controller, boxes)
                 test('cut_load.lua', controller, str(sum(b['mass'] for b in ps['body'])),
                      str(ps['engine'][0]['power']), str(ps['wheel_drive'][0]['rimpull']))
-    assert seen-{'sc_pb600'} == {'sc_prairie', 'sc_g14', 'sc_m800', 'sc_d9', 'sc_t320'}
+    assert seen-{'sc_pb600'} == {'sc_prairie', 'sc_g14', 'sc_m800', 'sc_d9', 'sc_t320', 'sc_r30'}
     if 'sc_pb600' not in seen:
         with tempfile.TemporaryDirectory() as temp:
             script=Path(temp)/'groom.luau'

@@ -1,6 +1,6 @@
 # Geometry
 
-The D9, G14, PS14, T320 and M800 use checked-in meshes. The grader used Blender 4.3.2 and the v25 scraper was rebuilt with Blender 5.2.1. Both use DejaVu Sans Condensed Bold and Bold Oblique. Set `DEJAVU_DIR` to the directory containing `DejaVuSansCondensed-Bold.ttf` and `DejaVuSansCondensed-BoldOblique.ttf`. The default is the Linux DejaVu font directory. On a Mac the Blender executable is normally `/Applications/Blender.app/Contents/MacOS/Blender`.
+The D9, G14, PS14, T320, M800 and R30 use checked-in meshes. The grader used Blender 4.3.2 and the v25 scraper was rebuilt with Blender 5.2.1. Both use DejaVu Sans Condensed Bold and Bold Oblique. Set `DEJAVU_DIR` to the directory containing `DejaVuSansCondensed-Bold.ttf` and `DejaVuSansCondensed-BoldOblique.ttf`. The default is the Linux DejaVu font directory. On a Mac the Blender executable is normally `/Applications/Blender.app/Contents/MacOS/Blender`.
 
 Run these commands from the checkout root. Use a fresh background Blender process for each script. The scripts initialize an empty scene.
 
@@ -31,10 +31,14 @@ blender -b -t 6 --python-exit-code 1 -P models/mulcher.py
 
 Review the outputs in `build/models`. Promote `breaker.mesh`, `track_rig.toml` and `sc_breaker800.jpg` together to `src/sc_m800`. Copy the larger render `M800.jpg` to `docs`. Run `python3 verify.py` to check the packaged geometry and controller.
 
+## Rockhound R30
+
+Run `blender -b -t 6 --python-exit-code 1 -P models/picker.py` from the checkout root. The script reads part origins and track dimensions from `src/sc_r30/r30.toml`. Promote `r30.mesh`, `r30_rig.toml` and `sc_r30.jpg` together from `build/models` to `src/sc_r30` and copy `R30.jpg` into `docs`. The first five parts follow the vehicle frames. `docs/R30-loaded.jpg` is the same mesh posed from a simulated pass.
+
 ## PistenBully 600 Select
 
 The model comes from a private 1:7 simulator export. Keep the source geometry, converted assets, renders and ZIP local and off the Workshop. The build expects `rig.json` and 40 GLBs under `~/projects/pistenbully/sim/assets/models`. Set `PB600_MODELS` to the directory containing those files to use another location.
 
 Run `python3 verify.py` from the checkout root to build and check all available vehicles. The packager invokes Blender when the model needs rebuilding. It checks `BLENDER`, then the executable search path, then the standard Mac application path. The converter uses Blender's Python and NumPy. The local build used Blender 5.2.1.
 
-To force a new conversion, run `blender -b -t 6 --python-exit-code 1 -P models/pb600.py` and then `python3 verify.py`. The converter writes `pb600.mesh`, `snowcat_rig.toml`, `sc_pb600.jpg` and front and rear previews (`PB600.jpg` and `PB600-rear.jpg`) under the ignored `build/models` directory. The three package assets can be reused without the original export. With neither the export nor cached assets, verification still exercises the PB600 controller and builds the other three vehicles.
+To force a new conversion, run `blender -b -t 6 --python-exit-code 1 -P models/pb600.py` and then `python3 verify.py`. The converter writes `pb600.mesh`, `snowcat_rig.toml`, `sc_pb600.jpg` and front and rear previews (`PB600.jpg` and `PB600-rear.jpg`) under the ignored `build/models` directory. The three package assets can be reused without the original export. With neither the export nor cached assets, verification still exercises the PB600 controller and builds the other vehicles.

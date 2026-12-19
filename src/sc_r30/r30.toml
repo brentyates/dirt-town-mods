@@ -1,0 +1,354 @@
+name = "Prairie Rockhound R30 - rock picker"
+[scripts]
+step = "picker.luau"
+
+[[body]]
+name = "carrier"
+part = "carrier"
+mass = 22500
+center_of_mass = [0,1.12,-0.62]
+inertia_box = [1.25,0.95,2.15]
+solver = { velocity_steps = 40, position_steps = 8 }
+hull = true
+shape = [
+ { box = [0.72, 0.36, 1.95], at = [0, 0.9, -0.15] },
+ { box = [0.82, 0.46, 0.85], at = [0, 1.7, -1.28] },
+ { box = [0.78, 0.86, 0.78], at = [0, 2.12, 0.55] },
+ { box = [0.3, 0.32, 1.95], at = [1.125, 0.58, 0] },
+ { box = [0.3, 0.32, 1.95], at = [-1.125, 0.58, 0] },
+ { box = [1.02, 0.3, 0.2], at = [0, 1.2, -2.25] }
+]
+
+[[body]]
+name = "boom"
+part = "boom"
+origin = [0,2.05,-1.35]
+mass = 1700
+center_of_mass = [0,1.72,0.75]
+inertia_box = [1.15,0.35,1.95]
+solver = { velocity_steps = 40, position_steps = 8 }
+shape = [
+ { box = [0.09, 0.15, 1.6], at = [1.12, 1.9, 0.22], rot_deg = [5.3,0,0] },
+ { box = [0.09, 0.6, 0.13], at = [1.12, 1.2, 2.24], rot_deg = [-24,0,0] },
+ { box = [0.09, 0.15, 1.6], at = [-1.12, 1.9, 0.22], rot_deg = [5.3,0,0] },
+ { box = [0.09, 0.6, 0.13], at = [-1.12, 1.2, 2.24], rot_deg = [-24,0,0] },
+ { box = [1.03, 0.09, 0.09], at = [0, 0.98, 2.4] }
+]
+
+[[body]]
+name = "box"
+part = "box"
+origin = [0,0.14,4.35]
+mass = 2700
+center_of_mass = [0,0.55,3.60]
+inertia_box = [1.50,0.55,0.95]
+cut = { sharpness = 0.03 }
+shape = [
+ { box = [1.55, 0.72, 0.04], at = [0, 0.9, 2.76] },
+ { box = [1.55, 0.04, 0.06], at = [0, 0.18, 2.82] },
+ { box = [0.04, 0.66, 0.85], at = [1.55, 0.84, 3.6] },
+ { box = [0.04, 0.66, 0.85], at = [-1.55, 0.84, 3.6] },
+ { box = [0.04, 0.24, 0.28], at = [1.55, 0.42, 4.7] },
+ { box = [0.04, 0.24, 0.28], at = [-1.55, 0.42, 4.7] },
+ { box = [0.035, 0.03, 0.8], at = [-1.43, 0.17, 3.58] },
+ { box = [0.035, 0.03, 0.8], at = [-1.17, 0.17, 3.58] },
+ { box = [0.035, 0.03, 0.8], at = [-0.91, 0.17, 3.58] },
+ { box = [0.035, 0.03, 0.8], at = [-0.65, 0.17, 3.58] },
+ { box = [0.035, 0.03, 0.8], at = [-0.39, 0.17, 3.58] },
+ { box = [0.035, 0.03, 0.8], at = [-0.13, 0.17, 3.58] },
+ { box = [0.035, 0.03, 0.8], at = [0.13, 0.17, 3.58] },
+ { box = [0.035, 0.03, 0.8], at = [0.39, 0.17, 3.58] },
+ { box = [0.035, 0.03, 0.8], at = [0.65, 0.17, 3.58] },
+ { box = [0.035, 0.03, 0.8], at = [0.91, 0.17, 3.58] },
+ { box = [0.035, 0.03, 0.8], at = [1.17, 0.17, 3.58] },
+ { box = [0.035, 0.03, 0.8], at = [1.43, 0.17, 3.58] },
+ { box = [0.035, 0.03, 0.453349], at = [-1.43, 0.115, 4.8], rot_deg = [6.9683,0,0] },
+ { box = [0.035, 0.03, 0.453349], at = [-1.17, 0.115, 4.8], rot_deg = [6.9683,0,0] },
+ { box = [0.035, 0.03, 0.453349], at = [-0.91, 0.115, 4.8], rot_deg = [6.9683,0,0] },
+ { box = [0.035, 0.03, 0.453349], at = [-0.65, 0.115, 4.8], rot_deg = [6.9683,0,0] },
+ { box = [0.035, 0.03, 0.453349], at = [-0.39, 0.115, 4.8], rot_deg = [6.9683,0,0] },
+ { box = [0.035, 0.03, 0.453349], at = [-0.13, 0.115, 4.8], rot_deg = [6.9683,0,0] },
+ { box = [0.035, 0.03, 0.453349], at = [0.13, 0.115, 4.8], rot_deg = [6.9683,0,0] },
+ { box = [0.035, 0.03, 0.453349], at = [0.39, 0.115, 4.8], rot_deg = [6.9683,0,0] },
+ { box = [0.035, 0.03, 0.453349], at = [0.65, 0.115, 4.8], rot_deg = [6.9683,0,0] },
+ { box = [0.035, 0.03, 0.453349], at = [0.91, 0.115, 4.8], rot_deg = [6.9683,0,0] },
+ { box = [0.035, 0.03, 0.453349], at = [1.17, 0.115, 4.8], rot_deg = [6.9683,0,0] },
+ { box = [0.035, 0.03, 0.453349], at = [1.43, 0.115, 4.8], rot_deg = [6.9683,0,0] }
+]
+
+[[body]]
+name = "arm"
+part = "arm"
+origin = [0,1.62,3.02]
+mass = 380
+solver = { velocity_steps = 40, position_steps = 8 }
+shape = [
+ { box = [0.07, 0.1, 0.825], at = [0.95, 1.80487, 3.82402], rot_deg = [-12.9491,0,0], ground = false },
+ { box = [0.07, 0.1, 0.825], at = [-0.95, 1.80487, 3.82402], rot_deg = [-12.9491,0,0], ground = false }
+]
+
+[[body]]
+name = "rake"
+part = "rake"
+origin = [0,1.989741,4.628040]
+mass = 520
+friction = 0.75
+solver = { velocity_steps = 40, position_steps = 8 }
+shape = [
+ { box = [0.07, 0.09, 0.3255], at = [0.95, 1.6664, 4.59065], rot_deg = [96.5958,0,0], ground = false },
+ { box = [0.07, 0.09, 0.3255], at = [-0.95, 1.6664, 4.59065], rot_deg = [96.5958,0,0], ground = false },
+ { box = [1.32, 0.09, 0.09], at = [0, 1.34305, 4.55326], ground = false },
+ { box = [0.03, 0.045, 0.4495], at = [-1.3, 0.896525, 4.50163], rot_deg = [96.5958,0,0], ground = false },
+ { box = [0.03, 0.045, 0.4495], at = [-1.04, 0.896525, 4.50163], rot_deg = [96.5958,0,0], ground = false },
+ { box = [0.03, 0.045, 0.4495], at = [-0.78, 0.896525, 4.50163], rot_deg = [96.5958,0,0], ground = false },
+ { box = [0.03, 0.045, 0.4495], at = [-0.52, 0.896525, 4.50163], rot_deg = [96.5958,0,0], ground = false },
+ { box = [0.03, 0.045, 0.4495], at = [-0.26, 0.896525, 4.50163], rot_deg = [96.5958,0,0], ground = false },
+ { box = [0.03, 0.045, 0.4495], at = [0, 0.896525, 4.50163], rot_deg = [96.5958,0,0], ground = false },
+ { box = [0.03, 0.045, 0.4495], at = [0.26, 0.896525, 4.50163], rot_deg = [96.5958,0,0], ground = false },
+ { box = [0.03, 0.045, 0.4495], at = [0.52, 0.896525, 4.50163], rot_deg = [96.5958,0,0], ground = false },
+ { box = [0.03, 0.045, 0.4495], at = [0.78, 0.896525, 4.50163], rot_deg = [96.5958,0,0], ground = false },
+ { box = [0.03, 0.045, 0.4495], at = [1.04, 0.896525, 4.50163], rot_deg = [96.5958,0,0], ground = false },
+ { box = [0.03, 0.045, 0.4495], at = [1.3, 0.896525, 4.50163], rot_deg = [96.5958,0,0], ground = false }
+]
+
+[[joint]]
+name = "lift_pin"
+kind = "hinge"
+parent = "carrier"
+child = "boom"
+at = [0,2.05,-1.35]
+axis = [-1,0,0]
+min_deg = -6
+max_deg = 52
+
+[[joint]]
+name = "curl_pin"
+kind = "hinge"
+parent = "boom"
+child = "box"
+at = [0,0.62,2.62]
+axis = [-1,0,0]
+min_deg = -100
+max_deg = 28
+
+[[joint]]
+name = "shoulder"
+kind = "hinge"
+parent = "box"
+child = "arm"
+at = [0,1.62,3.02]
+axis = [-1,0,0]
+min_deg = -60
+max_deg = 95
+
+[[joint]]
+name = "elbow"
+kind = "hinge"
+parent = "arm"
+child = "rake"
+at = [0,1.989741,4.628040]
+axis = [-1,0,0]
+min_deg = -80
+max_deg = 78
+
+[[seat]]
+name = "station"
+body = "carrier"
+eye = [0,2.62,0.62]
+fov_deg = 88
+chase_focus = { body = "carrier", at = [0,0,1.5], up = 1.30 }
+chase_distance_scale = 1.30
+
+[[engine]]
+name = "diesel"
+seat = "station"
+power = 280000
+idle_rpm = 750
+rated_rpm = 1900
+start_s = 1.6
+
+[[control]]
+name = "travel"
+kind = "axis"
+label = "Travel"
+ends = ["reverse","forward"]
+key = "Up / Down"
+pad = "-LS y"
+
+[[control]]
+name = "steering"
+kind = "axis"
+label = "Steer tracks"
+ends = ["left","right"]
+key = "Right / Left"
+pad = "LS x"
+
+[[control]]
+name = "brake"
+kind = "hold"
+label = "Brake"
+key = "Space"
+pad = "B"
+
+[[control]]
+name = "speed"
+kind = "select"
+positions = [0.34,0.60,1.0]
+start = 1
+
+[[control]]
+name = "pick"
+kind = "toggle"
+label = "AUTO rock picking"
+key = "/"
+pad = "X"
+
+[[control]]
+name = "lift"
+kind = "axis"
+label = "Lift arms"
+ends = ["lower","raise"]
+key = "W / S"
+pad = "-RS y"
+
+[[control]]
+name = "curl"
+kind = "axis"
+label = "Tip hopper"
+ends = ["dump","roll back"]
+key = "Q / E"
+pad = "-RS x"
+
+[[control]]
+name = "rake"
+kind = "axis"
+label = "Rake by hand"
+ends = ["reach out","pull in"]
+key = "A / D"
+pad = "LB + RS y"
+
+[[control]]
+name = "deeper"
+kind = "press"
+label = "Comb deeper"
+key = ","
+
+[[control]]
+name = "shallower"
+kind = "press"
+label = "Comb shallower"
+key = "."
+
+[[filter]]
+name = "mixer"
+throttle = "travel.value"
+steer = "steering.value"
+
+[[track_pair]]
+name = "belts"
+x = 1.125
+axle_y = 0.50
+stations = 8
+spacing = 0.471429
+radius = 0.50
+width = 0.60
+keyed = 1.0
+longitudinal_friction = 2.25
+lateral_friction = 0.75
+rolling_resistance = 0.045
+
+[[hydrostatic_drive]]
+name = "transmission"
+engine = "diesel"
+tracks = "belts"
+left = "mixer.left"
+right = "mixer.right"
+brake = "brake.value"
+range = { share = "speed.value" }
+top_speed = 2.6
+rimpull = 530000
+stroke_s = 0.42
+brake_rise_s = 0.14
+pivot_speed = 0.60
+turn_speed = 0.80
+
+[[pump]]
+name = "pump"
+engine = "diesel"
+
+[[ram]]
+name = "hoist"
+joint = "lift_pin"
+pump = "pump"
+rate_deg = 13
+relief = 640000
+
+[[ram]]
+name = "tip"
+joint = "curl_pin"
+pump = "pump"
+rate_deg = 26
+relief = 260000
+
+[[ram]]
+name = "shoulder"
+joint = "shoulder"
+pump = "pump"
+rate_deg = 62
+relief = 95000
+
+[[ram]]
+name = "elbow"
+joint = "elbow"
+pump = "pump"
+rate_deg = 95
+relief = 62000
+
+[[recovery]]
+body = "carrier"
+side = "rear"
+at = [0,0.86,-2.52]
+
+[[lamp]]
+part = "carrier"
+at = [-0.62,3.03,1.34]
+aim = [-0.08,-0.42,1]
+
+[[lamp]]
+part = "carrier"
+at = [0.62,3.03,1.34]
+aim = [0.08,-0.42,1]
+
+[[lamp]]
+part = "carrier"
+kind = "tail"
+at = [0.72,1.62,-2.20]
+aim = [0,0,-1]
+
+[[lamp]]
+part = "carrier"
+kind = "tail"
+at = [-0.72,1.62,-2.20]
+aim = [0,0,-1]
+
+[warning_light]
+part = "carrier"
+at = [0.55,3.20,-0.10]
+
+[[engine_voice]]
+name = "sound"
+engine = "diesel"
+gain = 0.14
+cylinders = 6
+pipe_m = 1.6
+muffler_m = 0.80
+stack_m = 1.3
+turbo = 0.08
+mode_q = 3.1
+outlet_hz = 1150
+fan = 0.03
+
+[model]
+file = "r30.mesh"
+rig = "r30_rig.toml"
+frames = [{body = "carrier", at = [0,0,0]}, {body = "boom", at = [0,2.05,-1.35]}, {body = "box", at = [0,0.14,4.35]}, {body = "arm", at = [0,1.62,3.02]}, {body = "rake", at = [0,1.989741,4.628040]}]

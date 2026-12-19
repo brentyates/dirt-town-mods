@@ -12,6 +12,33 @@ Review every grading technique or defect for both the Prairie Cut PS14 and Prair
 - Compare previous and new ZIP contents and preserve vehicle IDs. Build one archive per vehicle on main. Run the manual controls, bail and auto-eject checks against the same PS14 ZIP. Use commits for rollback.
 - Verify on an expendable site in the game when available. Check raised and lowered targets, grade changes on actual slopes, changing load, manual takeover, cab controls and saving/reloading. Report simulator-only results as such.
 
+## R30 rock picker
+
+The R30 is a 27.8 t tracked carrier with lift arms, a combing hopper and a two-link rake. The same actions are used by real rock pickers: lift the rock with tines, sweep it over them and sieve out the soil. Engine power is 280 kW. The tracks pull 1.94 times the weight, the stock dozer's ratio.
+
+**Why a comb.** Rocks in the game stay fixed until a machine pushes hard enough, then become loose bodies. A solid blade has to move the soil as well. Twelve tines at 26 cm pitch put the push into the rock and let soil through. The rake provides the pull that a blade lacks. The rake does not collide with the ground, so it can sweep close to the comb without digging in.
+
+**Controller.** [picker.luau](../src/picker.luau) holds the tines 20 cm deep from the ground reading at the hopper. It falls back to the arm angles if that reading fails. A rake cycle starts when something other than ground, soil, trees or another machine touches the front of the comb. If contact readings are unavailable the rake cycles every 1.2 m. A blocked rake raises its path and passes over the rock.
+
+**Rock bed.** [picker_sim.cjs](../tests/picker_sim.cjs) drives the shipped controller against loose and buried convex rocks in the Rapier physics engine. Each row is nine 28 m passes with eight rocks in a 2.3 m strip, up to 1.6 m long. “Delivered” means still in the hopper at dump height, as a share of the rocks the comb reached. Firm soil keeps dragging on a freed rock. Loose soil lets it rise.
+
+| Run | Firm soil | Loose soil |
+| --- | ---: | ---: |
+| Range 1 | 51 of 66 (77%) | 66 of 71 (93%) |
+| Range 1, no contact readings | 53 of 69 (77%) | 57 of 69 (83%) |
+| Range 2 | 47 of 71 (66%) | 50 of 71 (70%) |
+| Range 1, 24 cm rolls every 9 m | 46 of 71 (65%) | 54 of 71 (76%) |
+
+Everything raised left the hopper when dumped. The machine did not tip over. Rocks missed in firm soil were mostly pushed under the comb. Two passes in range 1 stopped behind a rock that was too heavy. Dense beds overfill the hopper at about 14 rocks and the extra rocks fall off the front.
+
+**Limits of the test.** The soil and rock release forces are estimates tuned to the release forces in the game's own logs. They are not the game's code. The label the game gives rock contacts is not confirmed, so the controller excludes the known ones instead. The lowest point of the comb is 1.97 m above the ground when fully tipped.
+
+**Checks.** All seven archives passed `python3 verify.py --retail` with the optional rock bed enabled through `RAPIER3D`. That bed uses made-up rock sizes and delivered 42 of 46. The drive, track and hydraulic checks run the game's own code. The optional Mac switch SDK checks were skipped.
+
+**Outstanding.** The R30 has not been driven in the game. Check that it appears at the trailer, that a half-buried rock comes loose in range 1, that the rake starts on contact and that the hopper empties. The trace line starting with `R30` in the game log records speed, depth, contact and rake position.
+
+**T320 v12.** The game log showed `[[body]] 'bar' cuts and has a box of half extents [0.47, 0.017, 0.8]` on every load and refused T320 v11. Four guide plates are now 0.02 m, the game's minimum. [verify.py](../verify.py) checks this for every cutting body. The trencher has not been driven since the fix.
+
 ## D9 v22 compared with the stock dozer
 
 The game stores its own dozer in a packed file that we did not open. The reference values come from three published machines built from it. The Mezzgo D11 is a uniform 5.4 times the stock power (810 against 150 kW) and weighs 105.2 t, which puts the stock dozer at about 19.5 t. That agrees with the 36 kPa in the [v8 review](#d9-v8-drive-and-source-review). Its drawbar sits at the game's 2 MN limit, so the stock drawbar is at least 370 kN or 1.94 times its weight. This is an inference, not a reading of the stock file.
