@@ -78,11 +78,21 @@ Road pivots measured 35.6° left and 37.0° right on 35° requests. On the rutte
 
 ## R30 rock picker
 
-The R30 is a 27.8 t tracked carrier with lift arms, a combing hopper and a two-link rake. The same actions are used by real rock pickers: lift the rock with tines, sweep it over them and sieve out the soil. Engine power is 280 kW. The tracks pull 1.94 times the weight, the stock dozer's ratio.
+The R30 is a 30.3 t tracked carrier with lift arms, a combing hopper and a two-link rake. The same actions are used by real rock pickers: lift the rock with tines, sweep it over them and sieve out the soil. Engine power is 280 kW. Track pull remains 530 kN, about 1.78 times the ballasted weight.
 
 **Why a comb.** Rocks in the game stay fixed until a machine pushes hard enough, then become loose bodies. A solid blade has to move the soil as well. Twelve tines at 26 cm pitch put the push into the rock and let soil through. The rake provides the pull that a blade lacks. The rake does not collide with the ground, so it can sweep close to the comb without digging in.
 
 **Controller.** [picker.luau](../src/picker.luau) holds the tines 20 cm deep from the ground reading at the hopper. It falls back to the arm angles if that reading fails. A rake cycle starts when something other than ground, soil, trees or another machine touches the front of the comb. If contact readings are unavailable the rake cycles every 1.2 m. A blocked rake raises its path and passes over the rock.
+
+### R30 v4 rear counterweight
+
+The [rear casting](R30-rear.jpg) surrounds a recessed draw pin and carries the tail lamps. Its 2,500 kg at 1.12 m high and 2.40 m behind the origin is part of the carrier. That body now weighs 25 t with its centre 798 mm aft. The inertia box combines the original 22.5 t and a 2.20 × 0.68 × 0.40 m casting envelope using parallel-axis shifts. Neither the engine nor the lift, curl, track or rake settings changed.
+
+**Offline.** With 3 t centred in a level hopper, minimum static margin behind the front track station is 1.44 m over the lift sweep. With 6,575 kg fixed near the lip at full lift, the estimated forward tip angle changes from 20.65° to 25.98°. This assumes rigid ground, a stationary chassis and a fixed load. A rolling stone, a single unsupported track or a cross slope changes the result. All seven packages passed `python3 verify.py` including the Mac socket tests and Luau. The optional Rapier beds raised 50 of 52 in-size stones reached over eight runs, leaving none in the hopper after dumping. The optional ARM64 suite was not repeated.
+
+**Flower Hill.** All six installed files matched the package. Both the background and the normal Mac launch logged v4. All 2,737 recorded driving samples were in the background. The 6,042 kg boulder at the edge of the roadside pile is larger than the nominal comb size. Reversing out while raising the hopper to over 4 m clearance on the uneven shoulder tipped the picker sideways. The loader's placement function righted the unloaded R30 at the same location, facing the rock. No rocks were placed by the test tooling.
+
+On the second approach AUTO deepened to 35 cm but the boulder rolled ahead. Manual curl and a short lift got it onto the comb. The picker reversed 3.1 m and stopped with the same rock still touching the hopper and the lip 0.74 m above the ground. On further reverse the machine stalled in a rut and the rock came off beside the pile before the dump command. Moving forward slightly and turning 28° allowed it to back out onto the road. Keep oversized loads low. The live test did not establish a maximum load, a controlled dump of an oversized rock or a comparison against v3 on identical ground.
 
 ### R30 v2 review
 

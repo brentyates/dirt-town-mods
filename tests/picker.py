@@ -20,12 +20,16 @@ i0=v0+28*nv
 # Measure the actual local Z extent of the telescoping parts in the ZIP.
 names=list(parts)
 lengths={}
+rear=[]
 for i in range(groups):
     part,slot,start,size,base=unpack_from('<5I',raw,first+i*20)
     assert part<n and slot in (5,10) and start+size<=ni and size%3==0
     indices=unpack_from(f'<{size}I',raw,i0+start*4)
     assert base+max(indices)<nv
     key=names[part]
+    if key=='carrier':
+        rear.extend(p for j in set(indices)
+                    if (p:=unpack_from('<3f',raw,v0+(base+j)*28))[2]<-2.56)
     if key.endswith(('_case','_rod')):
         end=max(unpack_from('<f',raw,v0+(base+j)*28+8)[0] for j in set(indices))
         lengths[key]=max(lengths.get(key,0),end)
@@ -45,7 +49,19 @@ for j in joints.values():
     if j['name']!='curl_pin':
         assert j['at']==bodies[j['child']]['origin']
 mass=sum(b['mass'] for b in item['body'])
-assert 27000<mass<28500
+assert mass==30300
+base=bodies['carrier']
+assert base['mass']==25000 and base['center_of_mass']==[0,1.12,-.798]
+# Combined inertia box, using the parallel-axis theorem for the fixed casting.
+for measured,old,weight,offset in zip(base['inertia_box'],[1.25,.95,2.15],[1.1,.34,.20],[0,0,1.78]):
+    assert abs(measured**2-(.90*old**2+.10*weight**2+3*.90*.10*offset**2))<.00002
+tails=[lamp for lamp in item['lamp'] if lamp.get('kind')=='tail']
+assert len(tails)==2
+for lamp in tails:
+    x,y,z=lamp['at']
+    assert any(abs(u-x)<.09 and abs(v-y)<.06 and 0<w-z<.01 for u,v,w in rear)
+    assert any(abs(u-x/abs(x)*1.10)<.01 and v<.99 for u,v,w in rear)
+assert all(abs(x)<1.12 and y>.87 and z>-2.66 for x,y,z in rear)
 
 box=bodies['box']
 assert 'cut' in box and 'friction' not in box and 'solver' not in box and 'grains' not in box
@@ -118,19 +134,28 @@ assert a+joints['curl_pin']['min_deg']<=-45
 depth=[place(tip,'box',k,-k-4)[1] for k in (-6,0)]
 assert depth[0]<-.35 and depth[1]<.05
 
-load=3000
-def moment(a):
-    total=place((3.6,.75),'box',a,-a)[0]*load
+def centre(a,load=3000,point=(3.6,.75),old=False):
+    # Fixed payload in a level hopper, neutral rake. No soil deformation.
+    total=[v*load for v in place(point,'box',a,-a)]
     for name,b in bodies.items():
         c=b.get('center_of_mass',b.get('origin',[0,0,0]))
         p=(c[2],c[1])
         if name=='boom': p=place(p,'boom',a,0)
         if name in ('box','arm','rake'): p=place(p,'box',a,-a)
-        total+=p[0]*b['mass']
-    return total/(mass+load)
+        for i in range(2): total[i]+=p[i]*b['mass']
+    ballast=2500 if old else 0
+    return [(m-ballast*x)/(mass+load-ballast) for m,x in zip(total,(-2.40,1.12))]
 reach=track['spacing']*(track['stations']-1)/2
-balance=max(moment(a) for a in range(-6,53))
-assert balance<reach-.25,balance
+balance=max(centre(a)[0] for a in range(-6,53))
+assert reach-balance>1.4,balance
+def tip_angle(a,old):
+    z,y=centre(a,6575.2,(4.75,1.15),old)
+    return degrees(atan2(reach-z,y))
+for a in range(-6,53):
+    assert tip_angle(a,False)>tip_angle(a,True)+4
+    assert abs(centre(a,0)[0])<.30
+print('R30 static front limit, 6.575 t on raised lip, degrees v3/v4',
+      round(tip_angle(52,True),2),round(tip_angle(52,False),2))
 
 arm_at=(bodies['arm']['origin'][2],bodies['arm']['origin'][1])
 hand_at=(bodies['rake']['origin'][2],bodies['rake']['origin'][1])
@@ -194,7 +219,7 @@ speed,=(c for c in item['control'] if c['kind']=='select')
 assert speed==dict(name='speed',kind='select',positions=[.34,.6,1.0],start=1)
 assert drive['range']=={'share':'speed.value'} and engine['power']==280000
 assert (drive['left'],drive['right'])==('mixer.left','mixer.right')
-assert drive['rimpull']/(mass*9.81)<1.96
+assert drive['rimpull']==530000 and 1.75<drive['rimpull']/(mass*9.81)<1.80
 assert sum(radians(r['rate_deg'])*r['relief'] for r in item['ram'])<1.75*engine['power']
 keys=[k.strip() for c in item['control'] for k in (c.get('key','').split(' / ') if c.get('key')!='/' else ['/']) if k.strip()]
 assert len(keys)==len(set(keys)) and not set(keys)&{'1','2','3'}

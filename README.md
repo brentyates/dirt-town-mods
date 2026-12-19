@@ -40,7 +40,7 @@ Use **Left Shift + /** for terrain smoothing on the D9, G14, PS14 or PB600 with 
 
 | ZIP in `dist/` | Contents |
 | --- | --- |
-| Prairie-Rockhound-R30-v3-Mac | Tracked rock picker with a 3 m comb, automatic rake and a high-dump hopper |
+| Prairie-Rockhound-R30-v4-Mac | Tracked rock picker with a 3 m comb, automatic rake and a high-dump hopper |
 | Prairie-Channel-T320-v12-Mac | 1 m chain trencher with progressive digging, stall relief, cross-levelling and left discharge |
 | Prairie-D9-v22-Mac | High-drive crawler with semi-U blade, automatic bite reduction and compact rear counterweight |
 | PistenBully-600-Select-v10-Mac | [Local build](models/README.md#pistenbully-600-select) from the private simulator model with folding blade wings, grade hold and a passive rear finisher |
@@ -50,11 +50,11 @@ Use **Left Shift + /** for terrain smoothing on the D9, G14, PS14 or PB600 with 
 
 Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
 
-### Prairie Rockhound R30 v3
+### Prairie Rockhound R30 v4
 
 ![R30 rock picker](docs/R30.jpg)
 
-The R30 combs rocks out of the top of the ground, rakes them back into a slatted hopper and lifts them to dump. The front tines have 19 cm gaps. Loose soil can pass through the comb and hopper floor while rocks ride on the bars. It suits rocks up to about 1.5 m long. On Flower Hill, v2 carried two roadside rocks weighing 337 kg combined. The v3 changes still need a repeat pass.
+The R30 combs rocks out of the top of the ground, rakes them back into a slatted hopper and lifts them to dump. The front tines have 19 cm gaps. Loose soil can pass through the comb and hopper floor while rocks ride on the bars. It suits rocks up to about 1.5 m long. The 2.5 t [rear counterweight](docs/R30-rear.jpg) brings the R30 to 30.3 t. Keep the load low for travel. The lift and drive limits are unchanged.
 
 1. Select **1**, line up on the rocks and press **/**. The rake opens and the comb starts at 20 cm. It can reach 35 cm when a rock rides the tips. Either depth key sets a fixed target.
 2. Hold forward. When the comb meets a rock the rake reaches over it and pulls it in. Keep moving while it works.

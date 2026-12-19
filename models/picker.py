@@ -5,7 +5,7 @@ from math import sin, cos, pi, atan2, tau, dist
 from mathutils import Matrix, Vector as V
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from tracked import (X, black, steel, steel2, rim, coal, cab, window, trim, red, darkred,
+from tracked import (X, bpy, scene, black, steel, steel2, rim, coal, cab, window, trim, red, darkred,
                      white, orange, part, box, plate, hub, tube, logo, rail, finish)
 
 spec=tomllib.loads(Path('src/sc_r30/r30.toml').read_text())
@@ -21,8 +21,24 @@ def beam(a,b,x,w,h,c):
 box(0,.90,-.36,1.36,.66,3.28,coal)
 plate(0,1.62,[(-2.22,1.16),(-2.22,1.98),(-1.98,2.17),(-.50,2.20),(-.42,1.16)],red)
 plate(0,1.50,[(-2.10,2.00),(-1.94,2.24),(-.62,2.26),(-.54,2.00)],steel2)
-box(0,1.20,-2.28,1.96,.56,.28,steel2)
-box(0,.86,-2.46,.36,.20,.14,red)
+# Fixed rear ballast. Cast shoulders flank the recessed draw pin. The
+# bevel starts above the track return and clears the radiator grille.
+box(0,1.14,-2.235,1.62,.48,.35,steel2)
+for s in (-1,1):
+    plate(s*.64,.92,[(-2.20,.78),(-2.46,.78),(-2.60,.92),(-2.60,1.39),
+                     (-2.53,1.46),(-2.20,1.46)],darkred)
+    plate(s*.64,.926,[(-2.195,.965),(-2.608,.965),(-2.608,1.385),
+                       (-2.535,1.464),(-2.195,1.464)],red)
+    box(s*.64,.928,-2.603,.90,.042,.016,steel2)
+    for x in (.258,.485,1.018):
+        for y in (1.045,1.316):
+            tube((s*x,y,-2.606),(s*x,y,-2.632),.026,steel2,6)
+    box(s*.37,1.17,-2.611,.188,.067,.012,white)
+box(0,1.112,-2.42,.36,.468,.05,coal)
+for y in (.939,1.256):
+    box(0,y,-2.503,.35,.068,.166,steel2)
+tube((0,.884,-2.514),(0,1.306,-2.514),.047,trim,12)
+tube((0,1.299,-2.514),(0,1.333,-2.514),.068,steel,12)
 box(0,1.72,-2.235,1.34,.50,.04,black)
 for i in range(9):
     box(0,1.52+i*.05,-2.262,1.30,.02,.03,steel2)
@@ -96,9 +112,9 @@ for s in (-1,1):
         box(s*.62+i*.085,3.03,1.155,.068,.07,.014,white)
     box(s*.72,1.62,-2.245,.16,.10,.04,darkred)
     # Recessed rear markers, grab bars and service panel.
-    box(s*.76,1.224,-2.43,.364,.183,.044,black)
-    box(s*.817,1.224,-2.46,.168,.114,.026,red)
-    box(s*.655,1.224,-2.46,.118,.114,.026,orange)
+    box(s*.76,1.224,-2.611,.364,.183,.044,black)
+    box(s*.817,1.224,-2.64,.168,.114,.026,red)
+    box(s*.655,1.224,-2.64,.118,.114,.026,orange)
     for y in (1.54,1.886):
         tube((s*.735,y,-2.22),(s*.735,y,-2.315),.022,black,8)
     tube((s*.735,1.54,-2.315),(s*.735,1.886,-2.315),.022,black,8)
@@ -107,9 +123,7 @@ for s in (-1,1):
     box(s*.85,1.87,-.88,.026,.055,.145,coal)
 for x in (-.28,0,.28):
     tube((x,1.91,1.321),(x,2.85,1.175),.014,coal,8)
-# Draw pin, exhaust heat shield and an amber beacon with a dark plinth.
-box(0,.86,-2.555,.24,.123,.084,coal)
-tube((0,.726,-2.52),(0,1.013,-2.52),.044,trim,10)
+# Exhaust heat shield and an amber beacon with a dark plinth.
 tube((.50,2.20,-1.80),(.50,2.647,-1.80),.102,coal)
 for y in (2.32,2.59):
     tube((.50,y,-1.80),(.50,y+.033,-1.80),.109,steel)
@@ -290,3 +304,9 @@ for s,label in ((1,'l'),(-1,'r')):
 
 finish(rig,'r30_rig.toml','r30.mesh','R30.jpg','sc_r30.jpg',
        (9.6,-12.2,5.6),(0,-1.25,1.22))
+cam=scene.camera
+cam.location=(-8.7,10.3,4.85)
+cam.rotation_euler=(V((0,-.46,1.24))-cam.location).to_track_quat('-Z','Y').to_euler()
+scene.render.resolution_percentage=100
+scene.render.filepath=str(Path('build/models/R30-rear.jpg').resolve())
+bpy.ops.render.render(write_still=True)
