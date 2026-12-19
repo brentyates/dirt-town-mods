@@ -58,7 +58,7 @@ Order **both** machines at the station. Drive the C600. Use a clear, level pad a
 
 1. Hold **E** to retract the gate plunger, then **S** to lower the fifth wheel. Back slowly under the neck until the pin is centred in the socket above the tandem. Stop and hold **W** until the landing pads lift. Pull forward gently to check the connection.
 2. Load a small scoop first. Use graded haul roads and broad turns. The physical coupling can come apart on abrupt crests. The game does not report a confirmed lock.
-3. Press **/** to arm road spreading. Start near walking speed, around 3–4 km/h. Press **,** for less gravel and **.** for more. Try **6/20** for finer material and **14/20** for coarse material. The numbers are opening settings. Watch the strip behind the trailer and trim for the actual mix.
+3. Press **/** to arm road spreading. Start near walking speed, around 3–4 km/h. Try a small load of crushed rock at the default **6/20**. Press **.** to open farther if the strip is thin or broken, or **,** to reduce flow if it piles up. The numbers adjust the gate opening. No setting has been calibrated for a specific material.
 4. Spread mode opens farther as you accelerate, starts closing when you stop or back up and limits operation to 4 m/s (14.4 km/h). Allow for hydraulic travel. Press **/** again before the end of a pass to retract fully.
 5. For manual dumping, tap or hold **Q** to open and **E** to close. Either takes over from spread mode. Release to hold the plunger. To uncouple, stop on level ground, hold **E** until fully retracted, then hold **S** until the trailer rests on the pads and pull straight away.
 

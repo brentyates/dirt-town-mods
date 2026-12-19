@@ -1137,7 +1137,7 @@ The revised trailer pitched from −1.56° to +2.32° on pickup. The tractor mov
 
 **Offline tests.** `tests/iron.py` checks both packaged definitions, rig registration, nominal dimensions, pin height and gate sweep. `tests/iron.lua` runs the actual controller against simulated rams at 30, 60 and 120 Hz. The control target is 0.90 m plus 0.04 m per setting and a bounded speed correction. It senses plunger travel and vehicle motion. It cannot read gate angle, material flow or surface depth from the trailer.
 
-The isolated Mac Metal fixture drops 66 loose grains on the packaged slopes at fixed gate angles. Counts below the throat after 123 ticks (2.05 s) were as follows.
+The isolated Mac Metal fixture drops 66 loose grains on the packaged slopes at fixed gate angles. Both tests use the same synthetic material with different particle diameters. The diameters do not identify sand, gravel or a separate fine gravel product. The tests establish no material-specific spread settings. Counts below the throat after 123 ticks (2.05 s) were as follows.
 
 | Diameter | Shut | 6° | 10° | 14.46° |
 | --- | ---: | ---: | ---: | ---: |
