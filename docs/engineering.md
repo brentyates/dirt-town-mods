@@ -14,6 +14,20 @@ Review every grading technique or defect for both the Prairie Cut PS14 and Prair
 
 ## Prairie D9 v16 on sand
 
+### What the Mac PAD calculation does
+
+The installed Mac build has a discontinuity in its PAD height calculation on narrow triangles. The v16 guard limits actuator motion when the requested tilt is unreachable. It cannot correct the underlying height or slope. The original fleet courses supplied smooth targets to the grade reader, so they missed this failure.
+
+**Offline method.** On build D2C66119, the group rebuild at image offset `0xbb1b3c` calls `0x3a2dc0` to construct triangles, adjacency and boundary edges. The active hold update at `0xb81c00` calls `0x8b5cc4`, then `0x3a581c`. This samples `0x3a5940` at the edge reference and at ±0.125 m along each horizontal map axis. The mod grade reader at `0x16322c` projects those two finite differences along the blade, converts slope to rise over the blade width and subtracts the result from actual rise. Thus the tilt error can disagree with querying the PAD separately at the two tips.
+
+**Reproduction.** Ran the compiled builder, sampler and grade reader in isolation with the five saved marks and emulated allocation, memory and math calls. With a 1 m value for the stick setting `soft`, inferred from the readings, all 42 logged engagement heights agreed within 0.7 mm at the rounded coordinates. The scan used the saved heading and estimated final blade pose held fixed along a 3.6 m line. It excludes sand physics, hydraulic motion and the vehicle controller. This reconstructs the fault mechanism, not the exact sequence of driving ticks.
+
+**Cause.** In the same triangle at two points 1 mm apart, the triangle index at `0x3a5d38` remained 1 while the closest edge at `0x3a6850` changed from 2 to 0. The game switched from blending with the outer boundary to blending with the adjacent plane. Target elevation fell from 15.858 to 15.477 m. The jump persisted at 0.9 and 1.1 m smoothing. Over 0.72 m of travel the projected target changed from −4.12 to +3.68 m across the blade. The sampled left tip minus right tip stayed negative, changing from −0.46 to −0.63 m at those two positions. With equal mark elevations the same triangulation produced zero target rise throughout.
+
+**Implications.** A local level group avoids the narrow join. For a controller fix, compare native targets at both physical tips and several points in between before commanding lift or tilt. Retain native offset, tilt lock and manual release. This input issue can affect the G14 and PS14 too. Test the G14 at several circle angles and the PS14 at its actual moving knife before sharing a correction. The current nine-point terrain sampler measures soil, not the requested design. No fleet controller or saved survey was edited during this investigation.
+
+### Original drive and safeguards
+
 **Field evidence from v15.** The five-stick pad had tilt locked on all three engagements. In consecutive diagnostic samples the cross error went from +0.023 m to +3.817 m at nearly identical tilt, then to −0.883 m as the tractor stopped. The hoist went from full up to full down with zero recorded stall relief at both samples. The arm subsequently reached −11.3° and tilt reached +12.4°. These sparse readings establish the command reversal. They cannot distinguish a pad boundary from a discontinuity in the game's reference, or reconstruct sand movement between samples.
 
 **Control change.** Estimate the required end rise in the push frame from the current tilt and native cross error. The 4.376 m blade can produce about 0.94 m at 12.4°. Allow 0.20 m extra for ordinary corner protection at the stop. Beyond that, pause both grade valves and discard pitch history. Seven logged samples exceeded that threshold. A confirmed bog can still lift relative to the arm position at entry. Require 0.20 s back inside the margin before resuming, then ease descent back in. Keep the shallow pass limit while coasting. Block downward demand and automatic bank at rest with ground evidence and no pedal or with the brake applied.
