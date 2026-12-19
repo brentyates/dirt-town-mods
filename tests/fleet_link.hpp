@@ -4,7 +4,7 @@
 
 static Buffer *siteFixture, *seatFixture, *scriptFixture;
 static unsigned testTick=200;
-static Buffer *edgePose;
+static Buffer *edgePose,*testMachine;
 
 static int readLever(lua_State* L) {
     size_t length;
@@ -24,6 +24,20 @@ static int advance(lua_State* L) {
     seatFixture->put(0x58,float(luaL_optnumber(L,4,0)));
     if (lua_gettop(L)>=6) {
         edgePose->put(0xc0,Point{0,luaL_checknumber(L,5),luaL_checknumber(L,6)});
+    }
+    if (lua_gettop(L)>=7) {
+        static Buffer marks(3*24);
+        siteFixture->rows(0x14d0,marks);
+        testMachine->put(0x5c0,0);
+        testMachine->put(0x5d0,float(luaL_checknumber(L,7)));
+        testMachine->bytes[0x5b4]=1;
+        surveyHeight=[](Address,int,float x,float,float* h,float*,float*) {
+            *h=10.08f+.015f*x+(x==0 ? -1.f:0.f);
+            return true;
+        };
+    } else {
+        testMachine->bytes[0x5b4]=0;
+        surveyHeight=nullptr;
     }
     siteFixture->put(0x15bd4,++testTick);
     callback(siteFixture->addr());

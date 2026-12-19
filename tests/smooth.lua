@@ -7,7 +7,7 @@ print=function() end
 math.clamp=function(x,a,b) return math.min(b,math.max(x,a)) end
 local s,asks
 local native={
-    engaged=function()return s.native end,locked=function()return true end,
+    engaged=function()return s.native end,locked=function()return not s.unlocked end,
     error=function()return -.055 end,cross_error=function()return 0 end,
     let_go=function()s.native=false end
 }
@@ -21,6 +21,9 @@ machine={
     pressed=function(key)return key=="smooth" and s.key end,
     lever=function(key)
         if nativeLever and key:sub(1,3)=="pf_" then return nativeLever(key) end
+        if key=="pf_gdon" then return s.survey and 31 or 0 end
+        if key=="pf_gdel" then return s.centre end
+        if key=="pf_gdbk" then return s.cross end
         if key=="pf_smon" then
             s.calls=s.calls+1
             if s.missing then error("no plugin") end
@@ -91,7 +94,10 @@ local function test(hz)
     local function tick(press)
         s.key=press or false
         asks={}
-        if nativeAdvance then nativeAdvance(s.terrain or 1,1,0,0,s.y or 10,s.z or 0) end
+        if nativeAdvance then
+            if s.offset then nativeAdvance(0,1,0,0,10,0,s.offset)
+            else nativeAdvance(s.terrain or 1,1,0,0,s.y or 10,s.z or 0) end
+        end
         step(1/hz)
         return (asks[ram] or 0)*(ps and -1 or 1)
     end
@@ -104,6 +110,13 @@ local function test(hz)
     end
     assert(tick()==0 and s.calls==0)
     if nativeAdvance then
+        s.native,s.offset=true,0
+        assert(tick()>0 and nativeLever("pf_gdon")==31,id.." missed the surveyed seam")
+        assert(math.abs(asks[ps and "cross_level" or "roll"] or 0)>0)
+        s.offset=-.16
+        assert(tick()<0,id.." missed a live offset")
+        s.native,s.offset=false,nil
+        assert(tick()==0 and nativeLever("pf_gdon")==0)
         start()
         assert(tick()>0)
         assert(tick(true)==0 and tick()==0)
@@ -154,6 +167,25 @@ local function test(hz)
     local count=s.calls
     tick()
     assert(s.native and count==s.calls,"native grade must take over")
+    -- The stock height demands lowering. Both replacement channels
+    -- must be valid, come from this tick and use the actual knife sign.
+    s.survey,s.centre,s.cross=true,.08,.05
+    assert(tick()>0 and s.native,id.." ignored the fitted grade")
+    local roll=ps and "cross_level" or "roll"
+    assert(math.abs(asks[roll] or 0)>0,id.." ignored fitted crossfall")
+    s.unlocked=true
+    assert(tick()>0 and (asks[roll] or 0)==0,id.." overrode manual tilt")
+    s.unlocked=false
+    s.cross=0/0
+    assert(tick()<0 and s.native,id.." accepted an incomplete pair")
+    s.cross=0
+    assert(tick()>0)
+    s.survey=false
+    assert(tick()<0,id.." reused old group after Level")
+    s.survey,s.lift=true,1
+    tick()
+    assert(not s.native,id.." blocked manual takeover")
+    s.survey,s.lift=false,0
     start()
     assert(not s.native)
 end

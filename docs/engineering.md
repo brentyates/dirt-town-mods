@@ -12,6 +12,29 @@ Review every grading technique or defect for both the Prairie Cut PS14 and Prair
 - Compare previous and new ZIP contents and preserve vehicle IDs. Build one archive per vehicle on main. Run the manual controls, bail and auto-eject checks against the same PS14 ZIP. Use commits for rollback.
 - Verify on an expendable site in the game when available. Check raised and lowered targets, grade changes on actual slopes, changing load, manual takeover, cab controls and saving/reloading. Report simulator-only results as such.
 
+## Nine-point stick grading
+
+The D9 v17, G14 v17, PS14 v33 and PB600 v9 use the selected ROAD or PAD through the Mac fleet plugin. Use the normal grade key. The plugin measures nine equally spaced design elevations along the physical cutting edge. The PB600 uses the rigid centre section. The [fit](../native/blade_grade.hpp) takes the line between the tips as its reference and limits each sample's departure from that line to 40 mm before least squares. It constrains each fitted end to within 25 mm of the sampled tip before the rate limit.
+
+On a rough surface, a tip can cross the join itself. The change in each target elevation per callback is then limited to 10 mm plus 30% of the larger tip displacement in the horizontal plane. A change of group, site or machine, a missed tick or a move of at least half a metre starts fresh. The allowance can briefly delay a genuine abrupt grade change. Blade feedback and operator offset remain immediate. The [shared adapter](../src/terrain_hold.luau) uses the native reading if the survey is unavailable or incomplete. For surveyed cuts the PS14 bypasses its original low-corner correction because the plugin already measures the knife. Its inverted valve and load history stay intact.
+
+### Offline measurements
+
+The same saved marks, fixed pose and 3.6 m path described below were used for each span. The Mac group's compiled height query supplied 181 sets of nine readings at 2 cm intervals. Each set went through the plugin's C++ fit. The numbers are the largest changes between successive requested heights and end-to-end rises. The grader angles rotate the survey axis relative to the reference pose.
+
+| Edge | Height change in mm, native → fitted | Rise change in mm, native → fitted |
+| --- | ---: | ---: |
+| D9 | 399.4 → 8.4 | 2206.3 → 16.6 |
+| G14 straight | 399.4 → 8.4 | 2152.8 → 16.6 |
+| G14 +30° | 399.4 → 8.3 | 3656.8 → 15.4 |
+| G14 −40° | 399.4 → 16.6 | 4686.3 → 32.0 |
+| PS14 | 399.4 → 8.7 | 1512.5 → 32.0 |
+| PB600 | 399.4 → 8.7 | 1609.3 → 29.3 |
+
+On the D9 the requested left rise stayed between −0.772 m and −0.386 m through the join. The other machines can legitimately change sign when the two tips encounter different slopes. These are reference measurements. Actual movement in sand, frame cost and site-to-script timing need a live drive. Test the same pad with tilt lock, check an offset change, unlock tilt and take over manually. Check the loader log for `grade9=1` and `Grade9 tick=`. The offline bridge fixture checks all four controllers at 30, 60 and 120 Hz with a synthetic seam, including the direction of the offset and loss of the group.
+
+Both `python3 verify.py --retail` and `python3 verify.py` passed for all six archives. With Dirt Town closed, we verified the four installed packages, the ad hoc signed Mac fleet plugin and the backups of the previous versions.
+
 ## Prairie D9 v16 on sand
 
 ### What the Mac PAD calculation does

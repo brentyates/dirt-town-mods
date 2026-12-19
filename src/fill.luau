@@ -259,9 +259,9 @@ local function autoStep(dt)
         bank, axle = demand, angle
     end
     nativeError = err
-    -- The Mac smoothing target is already relative to the knife.
+    -- Both Mac references already measure the moving knife centre.
     local measured, centre, delta
-    if not grade.smoothing then
+    if not grade.smoothing and not grade.surveyed then
         measured, centre, delta = pcall(knifeError, err, locked and cross or nil)
     end
     if measured and usable(centre) and usable(delta) then

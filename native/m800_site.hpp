@@ -106,6 +106,14 @@ template<class Read> class View {
 public:
     explicit View(Read copy):read(copy) {}
 
+    bool stickGroup(Address site,Address machine,int& group) const {
+        uint8_t held,level;
+        Rows marks;
+        return get(machine,0x5b4,held) && held==1 && get(machine,0x5bc,level) && !level &&
+            get(machine,0x5c0,group) && group>=0 && group<8 &&
+            vector_at(site,0x14d0+32*group,24,1024,marks) && marks.count>0;
+    }
+
     // These two manifests put travel first. The select is stored separately.
     bool hasRanges(Address machine) const {
         Address def;

@@ -1,6 +1,7 @@
 // Synthetic memory layout only. On Apple Silicon also run the loader entry
 // points against this process and a stub loader, without opening Dirt Town.
 #include "../native/m800_site.hpp"
+#include "../native/blade_grade.hpp"
 #include <cassert>
 #include <cstdio>
 #include <iostream>
@@ -89,6 +90,43 @@ struct Buffer {
     }
 };
 
+static void surveyTests() {
+    using prairie::BladeGrade;
+    for (double half:{1.5,1.596,2.135,2.188}) {
+        prairie::Edge e{{2,10,-3},{.8f,0,.6f},{0,0,1},half,false};
+        BladeGrade result{};
+        int n=0;
+        auto height=[&](float x,float z,float* h) {
+            ++n;
+            *h=10+.04f*(x-2)+.1f*(z+3);
+            return true;
+        };
+        assert(prairie::survey(e,0,height,{},result) && n==9);
+        assert(std::abs(result.centre()-10)<1e-5 && !result.rough);
+        assert(std::abs(result.rise()-2*half*.092)<1e-5);
+        e.centre.y+=1;
+        auto seam=[&](float x,float z,float* h) {
+            height(x,z,h);
+            if (x==2) *h+=1.5;
+            return true;
+        };
+        auto previous=result;
+        assert(prairie::survey(e,0,seam,previous,result) && result.rough);
+        assert(std::abs(result.centre()-10)<.005 && std::abs(result.rise()-previous.rise())<1e-5);
+        auto jump=[](float x,float,float* h){*h=x>2?11:10;return true;};
+        previous=result;
+        assert(prairie::survey(e,0,jump,previous,result));
+        assert(std::abs(result.tips[1].y-previous.tips[1].y)<=.01001);
+        assert(prairie::survey(e,3,jump,previous,result) && result.tips[1].y>10.97);
+        assert(!prairie::survey(e,0,[](float,float,float* h){*h=NAN;return true;},{},result));
+        assert(!prairie::survey(e,0,[](float x,float,float*){return x!=2;},{},result));
+        assert(!prairie::survey(e,8,height,{},result));
+        e.trencher=true;
+        assert(!prairie::survey(e,0,height,{},result));
+    }
+    std::cout<<"Nine-point stick fit, tip steps and invalid surveys passed\n";
+}
+
 static void smoothTests() {
     for (double half:{1.5,1.596,2.135,2.188}) {
         for (double slope:{-.25,0.,.25}) {
@@ -147,6 +185,7 @@ int main(int argc,char** argv) {
 #else
 int main() {
 #endif
+    surveyTests();
     smoothTests();
     Buffer world(0x16000), machine(0x1e00), def(0x900), bodies(0x300), ids(0x1c0);
     Buffer joints(0x1a0), rates(16), controls(0x140), levers(128), loads(3*128), wood(2*0x2e0);
@@ -361,6 +400,38 @@ int main() {
         assert(w==-.7f);
         return v;
     };
+    // Keep the measurement inside the selected site callback. A change
+    // to the group or Level before the script reads it invalidates the pair.
+    {
+        static int queries=0;
+        Buffer marks(3*24);
+        world.rows(0x14d0+32*3,marks);
+        machine.bytes[0x5b4]=1;
+        machine.put(0x5c0,3);
+        surveyHeight=[](Address,int group,float x,float z,float* h,float* dx,float* dz) {
+            assert(group==3 && !dx && !dz);
+            ++queries;
+            *h=5.125f+.125f*(x-4)+.25f*(z-6);
+            return true;
+        };
+        callback(world.addr());
+        assert(queries==9 && request("pf_gdon")==31);
+        assert(std::abs(request("pf_gdel")-.125)<1e-6);
+        assert(std::abs(request("pf_gdbk")+.75)<1e-6);
+        machine.put(0x5d0,-.02f);
+        assert(std::abs(request("pf_gdel")-.105)<1e-6);
+        machine.put(0x5c0,4);
+        assert(request("pf_gdon")==0 && request("pf_gdel")==-999);
+        callback(world.addr());
+        assert(queries==9);
+        machine.put(0x5c0,3);
+        machine.bytes[0x5bc]=1;
+        callback(world.addr());
+        assert(queries==9 && request("pf_gdon")==0);
+        machine.bytes[0x5bc]=machine.bytes[0x5b4]=0;
+        machine.put(0x5d0,0.f);
+        surveyHeight=nullptr;
+    }
     for (bool ps : {true,false}) {
         machine.name(8,ps?"delivered_sc_ps14":"delivered_sc_line14");
         bodies.name(0,ps?"bowl":"board");
@@ -569,6 +640,7 @@ int main() {
     std::cout<<"D9 independent mixer outputs, driver priority and stale input checks passed\n";
 #ifdef PRAIRIE_LUA
     edgePose=&ids;
+    testMachine=&machine;
     ids.put(0xc0,Point{0,10,0});
     ids.put(0x80,Axis{1,0,0});
     testLink(world,seat,context,"D9",argv[4],argv[5]);

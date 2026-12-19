@@ -2,9 +2,15 @@
 -- grade_core controller. No synthetic sticks, throttle or hydraulic calls.
 local function terrainHold(name)
     local native=machine.grade(name)
-    local mode={smoothing=false}
+    local mode={smoothing=false,surveyed=false}
     local waiting=false
     local height,bank
+    local surveyHeight,surveyBank,retry=nil,nil,0
+    local function survey()
+        if machine.lever("pf_gdon")==31 then
+            return machine.lever("pf_gdel"),machine.lever("pf_gdbk")
+        end
+    end
     local function message(text)
         if type(machine.toast)=="function" then pcall(machine.toast,text) end
     end
@@ -23,10 +29,12 @@ local function terrainHold(name)
     end
     function mode:error()
         if self.smoothing then return height end
+        if self.surveyed then return surveyHeight end
         return native:error()
     end
     function mode:cross_error()
         if self.smoothing then return bank end
+        if self.surveyed then return surveyBank end
         return native:cross_error()
     end
     function mode:let_go()
@@ -42,9 +50,31 @@ local function terrainHold(name)
     end
     -- Return true when changing reference, to clear the old pass history.
     function mode:update(dt,override)
+        -- Only replace a native stick reading with a complete pair for
+        -- this tick. The game still owns engagement, tilt lock and offset.
+        local previous=self.surveyed
+        self.surveyed=false
+        if usable(dt) and dt>0 and dt<=.12 and machine.occupied and machine.occupied()
+            and machine.running and machine.running()
+            and native:engaged() and not (machine.is_copy and machine.is_copy()) then
+            retry=math.max(0,retry-dt)
+            if retry==0 then
+                local ok,h,b=pcall(survey)
+                if not ok then retry=1
+                elseif usable(h) and usable(b) then
+                    self.surveyed=true
+                    surveyHeight,surveyBank=h,b
+                end
+            end
+        end
         local press=machine.pressed and machine.pressed("smooth")
         local active=waiting or self.smoothing
-        if not active and not press then return false end
+        if not active and not press then
+            -- A sensor handoff is still the same pass. Keep load relief
+            -- and the scraper's evidence of material already aboard.
+            if previous~=self.surveyed then forgetGrade() resetRoad() end
+            return false
+        end
         if not usable(dt) or dt<=0 or dt>.12 or not machine.running() or not machine.occupied()
             or (machine.is_copy and machine.is_copy()) then return stop() end
         if active and (press or native:engaged()) then return stop("Smooth off") end

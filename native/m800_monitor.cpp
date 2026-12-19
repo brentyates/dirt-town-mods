@@ -1,5 +1,6 @@
 // Apple Silicon fleet plugin. M800 observation stays read-only.
 #include "m800_site.hpp"
+#include "blade_grade.hpp"
 #include "mac_build.hpp"
 #include <mach/mach.h>
 #include <mach/mach_vm.h>
@@ -55,11 +56,17 @@ using Lever=bool (*)(Address,const char*,size_t,double*,uint8_t*);
 using Mix=void (*)(Address,const void*);
 Lever originalLever=nullptr;
 Mix originalMix=nullptr;
+// Same read-only group query as the game's hold update. Pass null for
+// both derivatives so each call only measures one elevation.
+using SurveyHeight=bool (*)(Address,int,float,float,float*,float*,float*);
+SurveyHeight surveyHeight=nullptr;
 struct RoadFrame {
     Address site=0,machine=0;
     uint32_t tick=0;
     prairie::Profile profile{};
     prairie::Surface surface{};
+    prairie::BladeGrade design{};
+    double gradeLift=0,gradeCross=0;
     bool requested=false,ready=false,eligible=false;
     double lift=0,cross=0;
     double lip=0;
@@ -73,6 +80,17 @@ struct RoadFrame {
     int pending=0, applied=0; // left positive, right negative, 5% steps
 };
 thread_local RoadFrame road;
+
+// The selected group and the live offset may change between the early
+// site callback and the vehicle step. Never return the previous group's line.
+bool currentGrade(Address machine,float& offset) {
+    if (road.design.group<0) return false;
+    const auto* p=reinterpret_cast<const unsigned char*>(machine);
+    int group;
+    std::memcpy(&group,p+0x5c0,sizeof group);
+    std::memcpy(&offset,p+0x5d0,sizeof offset);
+    return p[0x5b4]==1 && !p[0x5bc] && group==road.design.group && std::isfinite(offset);
+}
 
 // The game's track mixer uses input magnitude for the outside track and
 // a linear ramp over the live steering angle for the inside track. Invert
@@ -143,7 +161,11 @@ bool lever(Address context,const char* key,size_t n,double* out,uint8_t* toggle)
     if (caller!=road.machine) return originalLever(context,key,n,out,toggle);
     const std::string_view name(key,n);
     double value=0;
+    float offset=0;
     if (name=="pf_live") value=road.sampled?23:0;
+    else if (name=="pf_gdon") value=currentGrade(caller,offset)?31:0;
+    else if (name=="pf_gdel" && currentGrade(caller,offset)) value=road.gradeLift+offset;
+    else if (name=="pf_gdbk" && currentGrade(caller,offset)) value=road.gradeCross;
     else if (name=="pf_smon" && road.eligible) {
         road.requested=true;
         value=road.ready ? 30 : 29;
@@ -217,6 +239,14 @@ void step(Address site) {
         const bool ready=requested && sampled &&
             reader.copy(site+0x2a28,&bounds,sizeof bounds) && reader.copy(site+0x37b4,&cell,sizeof cell) &&
             bounds.covers(edge,cell) && prairie::smooth(edge,data,ground,surface,lift,cross);
+        prairie::BladeGrade design{};
+        int group;
+        if (surveyHeight && !edge.trencher && view.stickGroup(site,machine,group)) {
+            auto target=[&](float x,float z,float* h) {
+                return surveyHeight(site,group,x,z,h,nullptr,nullptr);
+            };
+            prairie::survey(edge,group,target,same ? prior.design : prairie::BladeGrade{},design);
+        }
         if (!reader.copy(tick,&end,sizeof end) || now!=end) return;
         road.machine=machine;
         road.site=site;
@@ -224,6 +254,14 @@ void step(Address site) {
         road.sampled=sampled;
         road.profile=data;
         road.eligible=!edge.trencher;
+        if (design.group>=0) {
+            road.design=design;
+            road.gradeLift=design.centre()-edge.centre.y;
+            road.gradeCross=2*edge.half*edge.left.y-design.rise();
+            if (!same || prior.design.group!=design.group || now%60==0)
+                ml_log("Grade9 tick=%u group=%d centre=%.3f rise=%.3f rough=%d",
+                       now,design.group,design.centre(),design.rise(),design.rough);
+        }
         road.ready=ready;
         if (ready) {
             road.surface=surface;
@@ -306,12 +344,19 @@ void start(const mach_header* header) {
     void* previous=nullptr;
     if (ml_hook(ml_slide()+0x100162f70,named,reinterpret_cast<void*>(lever),&previous)==0) {
         originalLever=reinterpret_cast<Lever>(previous);
+        constexpr uint8_t query[]={0x3f,0x1c,0,0x71,0x69,0,0,0x54,0,0,0x80,0x52,0xc0,3,0x5f,0xd6};
+        const Address entry=ml_slide()+0x1008b5cc4;
+        uint8_t signature[sizeof query];
+        if (reinterpret_cast<Address>(header)==ml_slide()+0x100000000 &&
+            Reader{}.copy(entry,signature,sizeof query) && !std::memcmp(query,signature,sizeof query))
+            surveyHeight=reinterpret_cast<SurveyHeight>(entry);
         previous=nullptr;
         if (ml_hook(ml_slide()+0x10014bac8,seat,reinterpret_cast<void*>(mix),&previous)==0)
             originalMix=reinterpret_cast<Mix>(previous);
     }
     ml_on_site_step(step);
-    ml_log("Prairie fleet terrain=%d ranges=%d M800 observer active",originalLever!=nullptr,originalMix!=nullptr);
+    ml_log("Prairie fleet terrain=%d ranges=%d grade9=%d M800 observer active",
+           originalLever!=nullptr,originalMix!=nullptr,surveyHeight!=nullptr);
 }
 } // namespace
 
