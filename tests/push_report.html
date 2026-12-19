@@ -19,7 +19,8 @@ footer{justify-content:space-between;font-size:14px;line-height:1.5}p{margin:4px
 <canvas width="2600" height="1000" aria-label="Side view of the D9, soil parcels, and graphs of ground speed, belt speed and cutting edge height"></canvas>
 <div class="bar"><button id="play">Replay</button><input aria-label="Test tick" id="seek" type="range" min="0" max="299" value="299"><output></output></div>
 <footer><p id="desc"></p><p>Range 1 &nbsp; / &nbsp; Full forward &nbsp; / &nbsp; 4.376 m blade</p></footer>
-<footer><p>Test schematic drawn from recorded positions. Retail motion, material, track and grain calculations use a single compound body, synthetic dry soil and a flat blade face.</p></footer>
+<footer><p>Track sink measures the deepest shoe below the current surface. Settlement measures permanent compression of the bed.</p></footer>
+<footer><p>Offline schematic with a single compound body, synthetic dry soil and a flat blade. The run stops if a lower chassis corner reaches the ground.</p></footer>
 <script>
 const runs=/*DATA*/;
 const $=s=>document.querySelector(s),c=$('canvas').getContext('2d'),seek=$('#seek'),play=$('#play')
@@ -32,7 +33,7 @@ const desc={Normal:'AUTO follows the level target as newly cut soil gathers at t
  Raised:'The blade clears the rise. Only the tracks can compress the soil.',
  Rigid:'Firm soil with compaction disabled. Compare the edge height and cut volume with Firm soil.',
  Preloaded:'The rise starts at the same height after two seconds under 160 kPa of pressure.',
- Soft:'Lower bearing strength lets the nose sink. Late pitch and depth are sensitive to the simplified supports.',
+ Soft:'Lower bearing strength lets the nose sink. The test cannot resolve a grounded chassis.',
  Detached:'Same firm bed with loose soil reaction disconnected. Cutting resistance still acts on the edge.'}
 let name=Object.hasOwn(runs,location.hash.slice(1))?location.hash.slice(1):'Normal',clock=0
 const ink='#142e30',paper='#fff9e9',grid='#335051',gold='#ffc44e',teal='#65dfc3'
@@ -45,11 +46,12 @@ function box(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
 function circle(x,y,r,col){c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=col;c.fill()}
 function draw(){
  const run=runs[name],f=run.frames,i=+seek.value,d=f[i],z=d.edge[2]
- $('output').textContent=((i+1)/60).toFixed(2)+' / 5.00 s'
- $('#desc').textContent=desc[name]
+ $('output').textContent=((i+1)/60).toFixed(2)+' / '+(f.length/60).toFixed(2)+' s'
+ $('#desc').textContent=d.hull<=0?'Stopped at chassis contact. Motion beyond this point needs the full collision solver.':desc[name]
  const stats=[['TRAVEL',(d.pos[2]+3.2).toFixed(2)+' m'],['GROUND SPEED',d.v.toFixed(2)+' m/s'],
   ['EDGE HEIGHT',Math.round(d.edge[1]*1000)+' mm'],['TRACK FORCE',Math.round((d.pull[0]+d.pull[1])/1000)+' kN'],
-  ['VOLUME CUT',d.volume.toFixed(3)+' m³'],['PITCH',(d.angle[0]*180/Math.PI).toFixed(2)+'°'],['SOIL SETTLEMENT',(d.rut*1000).toFixed(1)+' mm']]
+  ['VOLUME CUT',d.volume.toFixed(3)+' m³'],['PITCH',(d.angle[0]*180/Math.PI).toFixed(2)+'°'],
+  ['TRACK SINK',(d.sink*1000).toFixed(1)+' mm'],['SETTLEMENT',(d.rut*1000).toFixed(1)+' mm']]
  $('section').innerHTML=stats.map(([k,v])=>'<div><b>'+k+'</b><span>'+v+'</span></div>').join('')
  box(0,0,1300,500,ink)
  const X=z=>410+z*66,Y=y=>374-y*66
@@ -87,7 +89,7 @@ function draw(){
  box(906,0,394,500,'#102627')
  function chart(y,title,lo,hi,series){
   txt(title,928,y)
-  const px=j=>973+294*j/299,py=v=>y+160-125*(v-lo)/(hi-lo)
+  const px=j=>973+294*(j+1)/f.length,py=v=>y+160-125*(v-lo)/(hi-lo)
   for(const v of [lo,(lo+hi)/2,hi]){
    txt(String(+v.toFixed(2)),923,py(v)+4,'#a4bdb6',12)
    line([[973,py(v)],[1267,py(v)]],grid)
@@ -95,24 +97,30 @@ function draw(){
   for(const [fn,col] of series)line(f.map((row,j)=>[px(j),py(fn(row))]),col,2.5)
   line([[px(i),y+25],[px(i),y+165]],paper)
   for(const [fn,col] of series)circle(px(i),py(fn(d)),4,col)
-  txt('0 s',969,y+183);txt('5.0 s',1224,y+183)
+  txt('0 s',969,y+183);txt((f.length/60).toFixed(2)+' s',1217,y+183)
  }
  chart(32,'02  /  SPEED   m/s',-.1,1.4,[[q=>q.belts[0],gold],[q=>q.belts[1],'#ff9d4c'],[q=>q.v,teal]])
  txt('Belt pair',975,240,gold);txt('Ground',1113,240,teal)
  chart(286,'03  /  EDGE ABOVE TARGET   cm',-25,45,[[q=>q.edge[1]*100,teal]])
 }
 function stop(){cancelAnimationFrame(clock);clock=0;play.textContent='Replay'}
-function choose(key){stop();name=key;for(const b of $('nav').children)b.setAttribute('aria-pressed',b.textContent===labels[key]);draw()}
+function choose(key){
+ const end=seek.value===seek.max
+ stop();name=key;seek.max=runs[key].frames.length-1
+ if(end)seek.value=seek.max
+ for(const b of $('nav').children)b.setAttribute('aria-pressed',b.textContent===labels[key])
+ draw()
+}
 for(const [key,label] of Object.entries(labels)){
  const b=document.createElement('button');b.textContent=label;b.onclick=()=>choose(key);$('nav').append(b)
 }
 seek.oninput=()=>{stop();draw()}
 play.onclick=()=>{
  if(clock)return stop()
- if(+seek.value===299)seek.value=0
+ if(seek.value===seek.max)seek.value=0
  const start=performance.now()-Number(seek.value)*1000/60
  play.textContent='Pause'
- function tick(t){seek.value=Math.min(299,Math.floor((t-start)*.06));draw();if(+seek.value<299)clock=requestAnimationFrame(tick);else stop()}
+ function tick(t){seek.value=Math.min(+seek.max,Math.floor((t-start)*.06));draw();if(+seek.value<+seek.max)clock=requestAnimationFrame(tick);else stop()}
  clock=requestAnimationFrame(tick)
 }
 choose(name)

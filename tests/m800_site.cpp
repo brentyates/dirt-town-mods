@@ -26,6 +26,14 @@ extern "C" int ml_hook(uintptr_t target,const uint8_t*,void* handler,void** out)
 static std::vector<std::string> messages;
 static int testTerrain=-1;
 extern "C" float ml_ground(uintptr_t,float x,float z) {
+#ifdef PRAIRIE_PUSH
+    if (testTerrain==8) {
+        std::cout<<"ground "<<x<<' '<<z<<std::endl;
+        float height;
+        if (!(std::cin>>height)) std::abort();
+        return height;
+    }
+#endif
     if (testTerrain==7) {
         // A 10% climb with a short hump, depression and smaller washboard.
         const auto tri=[z](float at,float half){return std::max(0.f,1-std::abs(z-at)/half);};
@@ -468,6 +476,43 @@ int main() {
         mix(machine.addr(),seat.bytes.data());
     };
     auto untouched=[&]() { return !std::memcmp(received,seat.bytes.data(),sizeof received); };
+#ifdef PRAIRIE_PUSH
+    // Use the plugin's site callback, one-tick trim and sampled lever values
+    // on the moving blade. The parent supplies each retail height query.
+    machine.put(0x13c0,.1f);
+    machine.put(0x13c4,.08f);
+    testTerrain=8;
+    std::cout.precision(17);
+    std::cout<<"ready"<<std::endl;
+    int steps;
+    Point lip;
+    Axis left,forward;
+    while (std::cin>>steps>>lip.x>>lip.y>>lip.z>>left.x>>left.y>>left.z
+                   >>forward.x>>forward.y>>forward.z) {
+        if (steps) {
+            assert(steps>=-11 && steps<=11);
+            char key[8];
+            std::snprintf(key,sizeof key,"pf_d%c%02d",steps>0?'l':'r',std::abs(steps));
+            assert(request(key)==std::abs(steps));
+        }
+        ids.put(0xc0,lip);
+        ids.put(0x80,left);
+        ids.put(0xe0+0xa0,forward);
+        drive(1);
+        assert(request("pf_live")==23 && request("pf_d9on")==4);
+        float throttle,steer;
+        std::memcpy(&throttle,received+0x50,4);
+        std::memcpy(&steer,received+0x54,4);
+        std::cout<<"seat "<<throttle<<' '<<steer<<' '<<request("pf_d9th")<<' '<<request("pf_d9tc");
+        for (char i='1';i<='9';++i) {
+            char key[]="pf_map1";
+            key[6]=i;
+            std::cout<<' '<<request(key);
+        }
+        std::cout<<std::endl;
+    }
+    return std::cin.eof()?0:1;
+#endif
     for (float dead:{0.f,.08f,.25f}) {
         machine.put(0x13c4,dead);
         machine.put(0x13c0,.1f);

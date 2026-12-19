@@ -212,47 +212,103 @@ def wheel_tests(g,machines):
     curves={}
     cases=0
     for name,label in [('sc_prairie','PS14'),('sc_g14','G14')]:
-        w=machines[name][0]['wheels']
-        radius=w['radius']
-        for load,grip,hz in product((0,10000,40000),(.15,.5,.85),(30,60,120)):
-            limit=load*grip*w['friction']
+        item=machines[name][0]
+        w=item['wheels']
+        gears={}
+        if 'road_drive' in item:
+            drive,=item['road_drive']
+            neutral=g.road_inertia(item,0)
+            for ratio in drive['gear_ratios']+drive['reverse_ratios']:
+                values=gears[ratio]=g.road_inertia(item,ratio)
+                reflected=drive['engine_inertia']*(ratio*drive['differential_ratio'])**2/len(values)
+                for base,engaged in zip(neutral,values):
+                    near(base,.5*w['mass']*w['radius']**2,.0001)
+                    near(engaged,base+reflected,engaged*1e-6)
+            print(label,'road-drive neutral and all fixed gear inertias passed')
+        else:
+            # No confirmed inertia setter for the PS14 wheel_drive yet.
+            neutral=[.5*w['mass']*(w['radius']**2+w['rim_radius']**2)]*(2*len(item['axle']))
+        for index,axle in enumerate(item['axle']):
             for sign in (-1,1):
-                v=sign*2
-                spin=v/radius
-                for speed,omega,torque,brake in [
-                    (v,spin,0,0),(0,0,sign*1000,0),(0,0,sign*100000,0),
-                    (v,spin,0,100000),(v,0,0,0),(0,spin,0,0)]:
-                    cap,force,new=g.wheel(w,load,grip,speed,omega,torque,brake,1/hz)
-                    near(cap,limit,.01)
-                    assert abs(force)<=cap+.001 and abs(new)<100
-                    if speed and omega and not brake:
-                        near(force,0,.01)
-                        near(new,omega)
-                    if brake:
-                        # The high-inertia PS14 can still be turning after
-                        # one 120 Hz brake tick. No reversal or acceleration.
-                        assert 0<=sign*new<abs(omega)
-                        near(force,-sign*limit,.02)
-                    if torque:
-                        assert sign*new>0 and (sign*force>0 if limit else force==0)
-                        if abs(torque)==100000:
-                            near(force,sign*limit,.02)
-                    if not torque and not brake and bool(speed)!=bool(omega):
-                        assert (force*(omega*radius-speed)>0 if limit else force==0)
-                    cases+=1
-        # Independent one-tick samples from rest. Both wheels get the same
-        # 10 kN imposed normal load, regardless of actual axle loading.
-        curves[label]=[]
-        for grip in (.15,.5,.85):
-            curve=[]
-            for torque in range(0,12001,250):
-                cap,force,spin=g.wheel(w,10000,grip,0,0,torque,0,1/60)
-                assert not curve or force>=curve[-1][1]-.01
-                curve.append([torque,force,spin*radius])
-            near(force,cap,.01)
-            curves[label].append(curve)
-    print(cases,'retail wheel traction and brake cases plus six torque sweeps passed')
+                wheel=2*index+int(sign<0)
+                trials,curve=wheel_contact(g,item,axle,sign,neutral[wheel],
+                                          {r:values[wheel] for r,values in gears.items()})
+                cases+=trials
+                key=label+' '+axle['name']
+                if sign<0:
+                    curves[key]=curve
+                else:
+                    assert curves[key]==curve, key
+    print(cases,'retail wheel traction and brake cases plus',3*len(curves),'axle torque sweeps passed')
     return curves
+
+
+def wheel_contact(g,item,axle,side,spin_inertia,gears):
+    from mac_dynamics import RigidBody
+    w=item['wheels']
+    radius=w['radius']
+    owner=next(b for b in item['body'] if b['name']==axle['body'])
+    mass=owner['mass']
+    x,y,z=owner['inertia_box']
+    inertia=[mass*(u*u+v*v)/3 for u,v in ((y,z),(x,z),(x,y))]
+    centre=owner['center_of_mass']
+    point=(side*axle['track']/2,axle['y']-radius,axle['z'])
+    # Isolate the upright axle owner. The effective inverse mass for a
+    # longitudinal impulse depends on height and lateral offset.
+    expected=1/mass+(point[1]-centre[1])**2/inertia[0]+(point[0]-centre[0])**2/inertia[1]
+    body=RigidBody(g,mass,inertia,1/60,gravity=(0,0,0))
+    zero=(0,0,0)
+    body.forces((0,0,0,1),zero,zero,zero,zero)
+    def solve(*inputs,rotation=spin_inertia):
+        cap,force,spin,inverse=g.wheel(w,*inputs,centre,point,rotation)
+        near(inverse,expected,1e-9)
+        return cap,force,spin
+    cases=0
+    for load,grip,hz in product((0,10000,40000),(.15,.5,.85),(30,60,120)):
+        limit=load*grip*w['friction']
+        for sign in (-1,1):
+            v=sign*2
+            spin=v/radius
+            for speed,omega,torque,brake in [
+                (v,spin,0,0),(0,0,sign*1000,0),(0,0,sign*100000,0),
+                (v,spin,0,100000),(v,0,0,0),(0,spin,0,0)]:
+                cap,force,new=solve(load,grip,speed,omega,torque,brake,1/hz)
+                near(cap,limit,.01)
+                assert abs(force)<=cap+.001 and abs(new)<100
+                if speed and omega and not brake:
+                    near(force,0,.01)
+                    near(new,omega)
+                if brake:
+                    # The high-inertia PS14 can still be turning after
+                    # one 120 Hz brake tick. No reversal or acceleration.
+                    assert 0<=sign*new<abs(omega)
+                    near(force,-sign*limit,.02)
+                if torque:
+                    assert sign*new>0 and (sign*force>0 if limit else force==0)
+                    if abs(torque)==100000:
+                        near(force,sign*limit,.02)
+                if not torque and not brake and bool(speed)!=bool(omega):
+                    assert (force*(omega*radius-speed)>0 if limit else force==0)
+                cases+=1
+    # Hold wheel torque constant to isolate reflected inertia. A larger
+    # reduction slows the first tick in either direction at this torque.
+    for sign in (-1,1):
+        prior=float('inf')
+        for ratio in sorted((r for r in gears if sign*r>0),key=abs):
+            cap,force,new=solve(10000,.5,0,0,sign*1000,0,1/60,rotation=gears[ratio])
+            assert 0<force*sign<cap and 0<new*sign<prior
+            prior=abs(new)
+    # Fresh samples at the same imposed load on each tyre.
+    curves=[]
+    for grip in (.15,.5,.85):
+        curve=[]
+        for torque in range(0,12001,250):
+            cap,force,spin=solve(10000,grip,0,0,torque,0,1/60)
+            assert not curve or force>=curve[-1][1]-.01
+            curve.append([torque,force,spin*radius])
+        near(force,cap,.01)
+        curves.append(curve)
+    return cases,curves
 
 
 def run_fleet(path,archives=None):

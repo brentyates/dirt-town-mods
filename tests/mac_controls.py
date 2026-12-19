@@ -2,7 +2,7 @@
 from math import pow, asin, atan2, cos, hypot, radians, sin
 from struct import calcsize, pack, unpack
 
-from unicorn import UC_HOOK_CODE, UC_PROT_READ, UC_PROT_EXEC
+from unicorn import UC_HOOK_CODE, UC_PROT_READ, UC_PROT_WRITE, UC_PROT_EXEC
 from unicorn import arm64_const as arm
 from mac_game import GameMath, BASE, MACHINE, CONFIG, STACK
 
@@ -19,16 +19,28 @@ RETURN=0x2000000
 class Retail(GameMath):
     extra_ranges=(
         (0x14bac8,0x14be50),  # seat, range selector and tracks
+        (0x14cd60,0x14d1d8),  # stroke histories, brake rise and transmission call
+        (0x2447c4,0x244800), (0x244810,0x2449d8),  # range history except config lookup
         (0x162f70,0x1630dc),  # named lever
         (0x16322c,0x163484),  # mod grade state and errors
         (0x149b80,0x149f50),  # mod lower edge
         (0x162374,0x162454), (0x163484,0x163550),  # input value and press id
         (0x1624a8,0x1624e0), (0x162524,0x1625ec),  # engine, brake and speed
         (0x320220,0x320250), (0xecc018,0xecc0e8),  # physics body velocity
-        (0x29add4,0x29aea8), (0x29b14c,0x29b1a8),  # wheel force limits and contact velocity
+        (0x29add4,0x29aea8), (0x29b14c,0x29b3b4), (0x29b5b0,0x29b5bc),  # wheel limits, velocity and inverse mass
         (0x243fe0,0x24433c),  # hydrostatic drive request and power sharing
-        (0x29ed1c,0x29ed60), (0x29ef04,0x29ef8c),  # two bounded track impulses
+        (0x141820,0x14188c), (0x141918,0x141948),  # track pair station placement
+        (0x28e344,0x28e404),  # effective ground length of one belt
+        (0x11cc9a0,0x11cc9b0), (0x11cbe80,0x11cbe90), (0x11ccca0,0x11cccb0),
+        (0x28e544,0x28e5d8), (0x28e8f8,0x28e950),  # track spring and damper setup
+        (0x29358c,0x29364c), (0x294094,0x294120), (0x294258,0x2942c4),  # loaded stop
+        (0x29e3e4,0x29e5bc),  # collect active station contacts by track
+        (0x29e794,0x29eba4), (0x11cbad0,0x11cbae0),  # inverse inertia and track Jacobians
+        (0x29ebc4,0x29ec0c), (0x29ed1c,0x29ed60),  # one or two bounded impulses
+        (0x29ef04,0x29f098),  # scatter impulse back to each active station
         (0x2a3844,0x2a3a28),  # belt speed and load feedback
+        (0x29f208,0x29f44c),  # apply longitudinal impulse to Jolt body
+        (0x29fa64,0x29fe00), (0x29fffc,0x2a026c),  # lateral slip on static ground
         (0x5fe504,0x5fe63c), (0x5f1a14,0x5f1b58),  # layer and column queries
         (0xb1c460,0xb1ca58), (0x11e14a0,0x11e14c0), (0x11d6520,0x11d6528),  # exposed ground
         (0xb1afdc,0xb1b5f8),  # cell cut and bearing resistance
@@ -40,6 +52,7 @@ class Retail(GameMath):
         (0xf76d58,0xf770a0), (0xf7715c,0xf7718c),  # IntegrateVelocity, discrete motion
         (0x11cf0b0,0x11cf0c0), (0x11cc730,0x11cc740),  # DOF masks
         (0x29b5bc,0x29b650), (0x29cc68,0x29d138),  # wheel solve and brake branches
+        (0x28310c,0x283128), (0x28334c,0x2833f8),  # road drive wheel inertia
         (0x162be0,0x162d20), (0x149600,0x1498a8),  # ram command, rate and limiter
         (0x1487c4,0x148bd8),  # physical position reader
         (0xf5532c,0xf55548), (0xf68674,0xf687a8),  # hinge and slider
@@ -52,6 +65,7 @@ class Retail(GameMath):
         # Model selected imported library functions in the guest. Do not
         # resolve arbitrary host symbols or call through guest pointers.
         cpu=self.cpu
+        cpu.mem_map(0x60000,0xd000,UC_PROT_READ|UC_PROT_WRITE)  # stations, contacts and drive histories
         cpu.mem_map(BASE+RETURN,4096,UC_PROT_READ|UC_PROT_EXEC)
         cpu.mem_map(BASE+0x111b000,4096,UC_PROT_READ|UC_PROT_EXEC)
         for offset in (0x111bbac,0x111b7b0,0x111bcc0,0x111b78c,0x111bf78):
@@ -303,25 +317,55 @@ class Retail(GameMath):
         self.run(0x29add4,0x29aea8)
         return self.read(row+8,'f')[0],self.number(arm.UC_ARM64_REG_S11)
 
-    def wheel(self,wheel,normal,mu,speed,spin,torque,brake,dt):
+    def road_inertia(self,item,ratio):
+        # Fixed gear and a unit hub ratio. Start after gear selection.
+        # This path belongs to road_drive only.
+        drive,=item['road_drive']
+        wheel=item['wheels']
+        n=2*len(drive['axles'])
+        stations,radii,params,drive_cfg=0x60000,0x66000,0x66100,0x66300
+        assert 0<n<=32
+        self.put(MACHINE+0xf18,'QQ',stations,stations+0x1a0*n)
+        self.put(MACHINE+0x158,'Q',radii)
+        self.put(params+0x10,'f',wheel['mass'])
+        self.put(drive_cfg+8,'f',drive['brake_torque'])
+        self.put(drive_cfg+0x10,'B3xI',drive['four_wheel_drive'],n//2)
+        self.put(drive_cfg+0x34,'f',drive['engine_inertia'])
+        for i in range(n):
+            self.put(radii+4*i,'f',wheel['radius'])
+            self.put(stations+0x1a0*i+0xa4,'f',1)
+        for reg,value in [(0,params),(22,MACHINE),(23,drive_cfg)]:
+            self.cpu.reg_write(arm.UC_ARM64_REG_X0+reg,value)
+        self.run(0x28310c,0x283128)
+        for i,v in [(0,drive['differential_ratio']),(2,abs(ratio))]:
+            self.cpu.reg_write(arm.UC_ARM64_REG_S0+i,int.from_bytes(pack('<f',v),'little'))
+        self.run(0x28334c,0x2833f8)
+        return [self.read(stations+0x1a0*i+0x88,'f')[0] for i in range(n)]
+
+    def wheel(self,wheel,normal,mu,speed,spin,torque,brake,dt,carrier,point,inertia):
+        from mac_dynamics import BODY as rigid
         row=0x5b000
         def scalar(index,v):
             self.cpu.reg_write(arm.UC_ARM64_REG_S0+index,int.from_bytes(pack('<f',v),'little'))
         cap,_=self.contact_limits(normal,mu,wheel['friction'])
         # Supply a flat forward tangent and the contact-relative velocity.
-        # Model the wheel as a uniform annulus and specify the effective
-        # inverse mass of the carrier at the contact separately.
+        # Use the axle owner's Jolt inverse mass and rotational response
+        # at this tyre contact.
         radius=wheel['radius']
-        inertia=.5*wheel['mass']*(radius**2+wheel['rim_radius']**2)
         self.put(STACK+0x20,'4f',0,0,speed,0)
         self.put(STACK+0xc0,'4f',0,0,1,0)
         self.put(STACK+0x270,'ffff',0,torque,radius,dt)
         scalar(10,inertia)
-        self.run(0x29b14c,0x29b1a8)
-        self.put(STACK+0x20c,'f',1/5000)
+        self.put(rigid,'4d',*carrier,0)
+        self.cpu.reg_write(arm.UC_ARM64_REG_X11,rigid)
+        self.cpu.reg_write(arm.UC_ARM64_REG_W9,0)
+        for i,value in [(1,pack('<4f',0,1,0,0)),(30,pack('<2d',*point[:2])),(31,pack('<2d',point[2],0))]:
+            self.cpu.reg_write(arm.UC_ARM64_REG_Q0+i,int.from_bytes(value,'little'))
+        self.run(0x29b14c,0x29b5bc)
+        inverse,=self.read(STACK+0x20c,'f')
         self.put(STACK+0xe0,'Q',row+16)
         self.put(row+16,'f',spin)
         scalar(9,brake)
         self.run(0x29b5bc,0x29b650)
         force,=self.read(STACK+0x16c,'f')
-        return cap,force,self.number(arm.UC_ARM64_REG_S0)
+        return cap,force,self.number(arm.UC_ARM64_REG_S0),inverse

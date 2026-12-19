@@ -144,7 +144,7 @@ function render(){
   $('a').textContent='Forward force';$('al').textContent='Per wheel';$('b').textContent='Tread speed';$('bl').textContent='After one tick';
   curve(c,rows,1,'Force  (kN)');curve(d,rows,2,'Speed  (m/s)');
   facts=[['Normal load','10 kN'],['Time step','1/60 s'],['Force at μ = 0.50',(rows[1].at(-1)[1]/1000).toFixed(2)+' kN max']];
-  $('note').textContent='Isolated ARM64 wheel calculation  •  Each point is a fresh test with prescribed load and ground grip, estimated inertia and the packaged wheel dimensions. No drivetrain or suspension.'
+  $('note').textContent='Isolated ARM64 wheel calculation  •  Prescribed load and grip on one axle body. '+(key.startsWith('G14')?'G14 uses the neutral road drive inertia.':'PS14 wheel inertia is estimated as a uniform annulus.')
  }else{
   $('title').textContent='How a moving shoe grips a grain';
   $('description').textContent='One 10 cm grain touches a plate moving at 0.6 m/s. The two plots show the grain response and the reaction on the plate.';
@@ -160,7 +160,7 @@ function stop(){clearInterval(timer);timer=null;$('play').textContent='Replay'}
 function change(name){
  stop();tab=name;
  for(const btn of document.querySelectorAll('[data-tab]'))btn.setAttribute('aria-pressed',btn.dataset.tab===name);
- let choices=name==='soil'?[[2,'Long berm'],[1,'Single mound'],[0,'Level ground']]:name==='plates'?Object.keys(data.passes).map(n=>[n,n==='Raised'?'D9 • raised':n+' • lowered']):name==='wheels'?[['PS14','PS14 scraper'],['G14','G14 grader']]:[[.01,'10 mm contact'],[.005,'5 mm contact']];
+ let choices=name==='soil'?[[2,'Long berm'],[1,'Single mound'],[0,'Level ground']]:name==='plates'?Object.keys(data.passes).map(n=>[n,n==='Raised'?'D9 • raised':n+' • lowered']):name==='wheels'?Object.keys(data.wheels).map(n=>[n,n+' axle']):[[.01,'10 mm contact'],[.005,'5 mm contact']];
  select.replaceChildren(...choices.map(([v,s])=>new Option(s,v)));t.max=name==='plates'?54:24;t.value=t.max;render()
 }
 for(const btn of document.querySelectorAll('[data-tab]'))btn.onclick=()=>change(btn.dataset.tab);
