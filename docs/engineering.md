@@ -26,6 +26,8 @@ The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical ref
 
 ## Fleet traction and stall recovery
 
+The [six-vehicle mechanical review](fleet-mechanical-review.md) compares the current installed controllers with Nexus and public source examples. It documents the first downward requests on PS14, G14 and PB600, the T320's excessive lift after prolonged slip and the limits of the D9 trim evidence. These are follow-up tests and recommendations. The vehicle versions below are unchanged by the review.
+
 **Track response.** The [D9 review](#d9-v8-drive-and-source-review) identified weaker defaults on all three of these machines. The new values are initial tuning choices. The wide groomer keeps the lowest lateral resistance for pivots. The mulcher favours frequent changes of direction. The trencher uses the stock dozer's forward grip and a slower response than the mulcher for lining up a cut. Power, rimpull, rolling resistance, shoe dimensions and speed ranges stay the same.
 
 | Vehicle | Keyed | Longitudinal | Lateral | Drive stroke in seconds |
