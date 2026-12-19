@@ -15,12 +15,21 @@ static uintptr_t current;
 static unsigned char received[0xe4];
 static bool fallback(Address,const char*,size_t,double*,uint8_t*) { return false; }
 static void seatInput(Address,const void* p) { std::memcpy(received,p,sizeof received); }
+static float testForce=0;
+static DriveResult driveInput(Address,Address,Address,Address,unsigned flags,float,float,float,
+                              float range,float load,float speed,float force) {
+    assert(range==.33f && load==0 && speed==1 && flags==0);
+    testForce=force;
+    return {0x1122334455667788ULL,1};
+}
 extern "C" uintptr_t ml_slide() { return 0; }
 extern "C" int ml_hook(uintptr_t target,const uint8_t*,void* handler,void** out) {
     if (target==0x100162f70 && handler==reinterpret_cast<void*>(lever))
         *out=reinterpret_cast<void*>(fallback);
     else if (target==0x10014bac8 && handler==reinterpret_cast<void*>(mix))
         *out=reinterpret_cast<void*>(seatInput);
+    else if (target==0x100243fe0 && handler==reinterpret_cast<void*>(driveTracks))
+        *out=reinterpret_cast<void*>(driveInput);
     else return -1;
     return 0;
 }
@@ -638,6 +647,53 @@ int main() {
         assert(untouched());
     }
     std::cout<<"D9 independent mixer outputs, driver priority and stale input checks passed\n";
+    {
+        Buffer belts(0xf0);
+        machine.rows(0xf30,belts);
+        belts.put(0x64,240000.f);
+        belts.put(0xdc,258000.f);
+        belts.put(0x54,-195000.f);
+        belts.put(0xcc,193000.f);
+        def.put(0xe8,540000.f);
+        auto test=[&](float left,float brake=0,bool other=false) {
+            auto rc=driveTracks(belts.addr(),def.addr()+0x7fc,def.addr()+0x80,
+                                machine.addr()+0x143c+(other?4:0),0,left,-left,brake,.33f,0,1,1);
+            assert(rc.loads==0x1122334455667788ULL && rc.flag==1 && untouched());
+            return testForce;
+        };
+        ++seq;
+        drive(0,-1);
+        assert(test(-1)==1 && request("pf_d9pv")==0);
+        assert(request("pf_d9nl")==240 && request("pf_d9nr")==258);
+        assert(request("pf_d9fl")==-195 && request("pf_d9fr")==193);
+        for (float sign:{-1.f,1.f}) {
+            drive(0,sign);
+            assert(test(sign,0,true)==1 && test(-sign)==1 && test(sign,.2f)==1);
+            assert(test(sign*.4f)==1 && test(sign)==1.2f);
+            request("pf_d9pv");
+            drive(0,sign);
+            assert(std::abs(request("pf_d9pv")-20)<.01);
+            machine.put(0x1440,.375f);
+            assert(std::abs(test(sign)-1.1f)<.0001f);
+            machine.put(0x1440,.61f);
+            assert(test(sign)==1);
+            machine.put(0x1440,0.f);
+            drive(.1f,sign);
+            assert(test(sign)==1);
+            request("pf_d9pv");
+            drive(0,sign,1);
+            assert(test(sign)==1);
+            request("pf_d9pv");
+        }
+        ++seq;
+        drive(0,1);
+        assert(test(1)==1);
+        machine.put(0xf30,Address{});
+        machine.put(0xf38,Address{});
+        drive(0);
+        assert(request("pf_d9nl")==-999);
+        std::cout<<"D9 pivot force isolation, speed taper and track loads passed\n";
+    }
 #ifdef PRAIRIE_LUA
     edgePose=&ids;
     testMachine=&machine;

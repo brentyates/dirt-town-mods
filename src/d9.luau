@@ -10,6 +10,10 @@ local abs,max,min,clamp=math.abs,math.max,math.min,math.clamp
 local slow,relief,recovery,anchor,peak,clearTime=0,0,0,nil,0,0
 local protected,releaseTime=false,0
 local reentry=0
+local pivotTime,pivotPin,pivotExit=0,nil,0
+local function clearPivot()
+    pivotTime,pivotPin,pivotExit=0,nil,0
+end
 local lastLift,lastGoal,lead=nil,nil,0
 local padWait,padPin=0,nil
 local tiltReach=4.376*math.sin(math.rad(12.4))
@@ -23,6 +27,7 @@ local function resetPush(coast)
     protected=false
 end
 local function reset()
+    clearPivot()
     lastLift,lastGoal,lead=nil,nil,0
     padWait,padPin=0,nil
     forgetGrade()
@@ -114,6 +119,8 @@ local function driver(dt,s)
     if usable(travel) and abs(travel)<=1 and usable(steer) and abs(steer)<=1 and
         usable(applied) and abs(applied)<=55 then
         s.pedal,s.steer,s.trim=travel,steer,applied
+        -- Opt this version into the Mac transmission's pivot assist.
+        machine.lever("pf_d9pv")
     end
 end
 
@@ -176,6 +183,7 @@ local function observe(dt)
     if not usable(s.v) or not usable(s.pedal) or not usable(s.steer)
         or not usable(s.load) then return end
     if s.brake then s.skip="brake"
+    elseif abs(s.pedal)<.06 and abs(s.steer)>.45 then s.skip="pivot"
     elseif s.pedal<0 or s.v<-.12 then s.skip="reverse"
     elseif abs(s.steer)>.45 then s.skip="turn"
     elseif s.pedal<.6 then s.skip="coast" end
@@ -342,6 +350,27 @@ local function followPitch(a,err,dt,s)
 end
 
 local wasFloating=false
+-- Turning in place is a change of heading. A rolling or sliding tractor
+-- can cross the previous stationary speed threshold with no travel input.
+-- Hold both blade ends and unload a sustained, resisted cut from its entry
+-- height. Never chase a moving grade or accumulate lift over repeated stalls.
+local function pivotBlade(dt,s,a,locked)
+    pivotExit=.65
+    local cut=s.cut or 0
+    local buried=s.grid and s.grid.clearance<-.02
+    local stuck=s.l and (s.l-s.r)*s.steer<.30 and abs(s.v)<.65
+    local resisted=stuck and s.load>=.86 and (cut>=5000 or (buried and cut>=500))
+    pivotTime=resisted and min(.3,pivotTime+dt) or 0
+    pivotPin=pivotPin or a
+    local rise=3.90*(math.sin(math.rad(a))-math.sin(math.rad(pivotPin)))
+    local lift=0
+    if pivotTime>=.18 then
+        lift=clamp(4*(.18-rise),0,.40)
+    end
+    s.guard=true
+    s.pivotRise=rise
+    return valve(lift,a,-11.3,16,liftRate,dt),locked and 0 or nil
+end
 local function bladeStep(dt,s)
     -- N and grade are mutually exclusive. Either lift direction takes
     -- the blade back immediately. Leave pitch and side tilt independent.
@@ -397,6 +426,17 @@ local function bladeStep(dt,s)
     local ok,ease=false,0
     if s then ok,ease=pcall(push,dt,padPin and 0 or err,a,s) end
     if not ok then resetPush() resetRoad() ease=0 end
+    if s and s.skip=="pivot" then
+        forgetGrade()
+        lastLift,lastGoal,lead=nil,nil,0
+        local lift,bank=pivotBlade(dt,s,a,locked)
+        return "pivot",lift,err,bank,cross
+    end
+    pivotPin,pivotTime=nil,0
+    if pivotExit>0 then
+        pivotExit=max(0,pivotExit-dt)
+        if ok then s.downLimit=min(s.downLimit or 1,max(0,1-2*pivotExit)) end
+    end
     if padPin then
         forgetGrade()
         lastLift,lastGoal,lead=nil,nil,0
@@ -442,6 +482,36 @@ end
 -- Keep recording even if AUTO lets go. No grade query or hydraulic demand
 -- is needed for manual diagnostics. Record a takeover immediately.
 local elapsed,lastMode,lastLoss=1,nil,0
+local previousPose
+local function motionTrace(body,seconds,s)
+    local f,p=body:forward(),body:position()
+    local n=math.sqrt(f.x*f.x+f.z*f.z)
+    if n<.5 then previousPose=nil return end
+    local x,z=f.x/n,f.z/n
+    local last=previousPose
+    previousPose={x=p.x,z=p.z,fx=x,fz=z}
+    local drift,yaw="?","?"
+    if last and seconds>0 and seconds<1.2 then
+        local dx,dz=p.x-last.x,p.z-last.z
+        local dot=last.fx*x+last.fz*z
+        if dot>0 and dx*dx+dz*dz<(12*seconds)^2 then
+            -- Average horizontal motion over the sample, positive to the left.
+            local norm=math.sqrt(2+2*dot)
+            drift=string.format("%.3f",(dx*(last.fz+z)-dz*(last.fx+x))/(norm*seconds))
+            yaw=string.format("%.2f",math.deg(math.asin(clamp(last.fz*x-last.fx*z,-1,1)))/seconds)
+        end
+    end
+    local function reading(key)
+        if s.trim~=nil then
+            local ok,v=pcall(machine.lever,key)
+            if ok and usable(v) then return string.format("%.1f",v) end
+        end
+        return "?"
+    end
+    print(string.format("D9 motion dt=%.3f side_mps=%s yaw_dps=%s support_kN=%s,%s pull_kN=%s,%s boost_pct=%s pivot_rise=%.3f brake=%d",
+        seconds,drift,yaw,reading("pf_d9nl"),reading("pf_d9nr"),reading("pf_d9fl"),
+        reading("pf_d9fr"),reading("pf_d9pv"),s.pivotRise or 0,s.brake and 1 or 0))
+end
 local lastYaw,lastTilt,lastRake,lastPin
 local fastest,axis=0,"-"
 local function motion(name,angle,old,dt)
@@ -477,7 +547,9 @@ local function report(dt,s,mode,cmd,err,cross,share,scale)
     elapsed=elapsed+dt
     local loss=(s.spin and 1 or 0)+(s.stall and 2 or 0)+(relief>0 and 4 or 0)
     if s.trim and s.trim~=0 then loss=loss+(s.trim>0 and 8 or 16) end
-    if mode~="override" and elapsed<1 and (elapsed<.25 or (mode==lastMode and loss==lastLoss)) then return end
+    if mode~="override" and elapsed<(abs(s.steer)>.45 and .25 or 1)
+        and (elapsed<.25 or (mode==lastMode and loss==lastLoss)) then return end
+    local seconds=elapsed
     elapsed,lastMode,lastLoss=0,mode,loss
     local gap=s.grid and s.grid.clearance
     if not gap and linked then
@@ -487,6 +559,7 @@ local function report(dt,s,mode,cmd,err,cross,share,scale)
         end
     end
     local tractor=machine.body("tractor")
+    pcall(motionTrace,tractor,seconds,s)
     local angle=math.acos(clamp(tractor:up().y,-1,1))*57.29578
     local pitch=math.asin(clamp(tractor:forward().y,-1,1))*57.29578
     print(string.format("D9 blade yaw=%.2f tilt=%.2f rake=%.2f hand=%.2f,%.2f,%.2f,%.2f cross=%s anchor=%.3f flow=%.2f preview=%.3f peak=%s:%.1f guard=%d primary=%.2f bite=%.3f down=%.2f stop_s=%.2f,%.2f limited_s=%.2f trim_s=%.2f,%.2f",
@@ -511,6 +584,7 @@ function step(dt)
         reset()
         clearTracks(0)
         lastPin,fastest,axis=nil,0,"-"
+        previousPose=nil
         square=0
         wasFloating=false
         elapsed,unreachable=1,0

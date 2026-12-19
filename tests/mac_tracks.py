@@ -68,7 +68,7 @@ class Tracks:
         left,right,applied=(g.number(arm.UC_ARM64_REG_S0+i) for i in (8,10,9))
         return (left,right),applied,g.number(arm.UC_ARM64_REG_S0)
 
-    def demand(self,share,request,measured,brake=0,dt=None):
+    def demand(self,share,request,measured,brake=0,dt=None,pivot=False):
         # Use the previous solve's feedback. x3 is the measured carrier
         # speed at each track. No accessory power draw or engine derate.
         g=self.g
@@ -79,8 +79,19 @@ class Tracks:
                 self.scalar(i,v)
             g.call(0x243fe0,BELTS,GRIP,PARAMS,SPEED,0)
         else:
-            self.controls(dt,share,request,brake)
-            g.run(0x14d1a4,0x14d1d8,2000)
+            (left,right),applied,_=self.controls(dt,share,request,brake)
+            if pivot:
+                # Enter the installed drive at the same call boundary as
+                # the loader, with the operator holding a full pivot.
+                g.run(0x14d1a4,0x14d1d4)
+                assert g.number(arm.UC_ARM64_REG_S6)==1 and applied==0
+                assert g.cpu.reg_read(arm.UC_ARM64_REG_X3)==SPEED
+                peak=max(map(abs,measured))
+                if min(abs(left),abs(right))>.45 and left*right<0 and peak<.6:
+                    self.scalar(6,1+.2*min(1,(.60-peak)/.45))
+                g.run(0x14d1d4,0x14d1d8,2000)
+            else:
+                g.run(0x14d1a4,0x14d1d8,2000)
         self.load,=unpack('<f',pack('<I',g.cpu.reg_read(arm.UC_ARM64_REG_W0)))
 
     def feedback(self,dt):
@@ -217,7 +228,7 @@ def check_contacts(g,item,hz):
     assert turns[0]<0<turns[1] and abs(sum(turns))<1e-6
 
 
-def pivot_sweep(g,item):
+def pivot_sweep(g,item,d9=False):
     """One second from rest, with lateral contact at every authored station."""
     zero=(0,0,0)
     dt=1/60
@@ -226,7 +237,7 @@ def pivot_sweep(g,item):
     n,x=shoe['stations'],shoe['x']
     low,_,high=g.ranges
 
-    def turn(sign,share,end_weight,lateral=None):
+    def turn(sign,share,end_weight,lateral=None,assist=False):
         config=item if lateral is None else dict(item,track_pair=[dict(shoe,lateral_friction=lateral)])
         tracks=Tracks(g,config)
         _,_,left,right=g.drive(share,dict(travel=0,steering=sign))
@@ -241,10 +252,13 @@ def pivot_sweep(g,item):
               for side in (0,1) for i in range(n)]
         v=w=zero
         angle=0
-        for _ in range(60):
+        for tick in range(60):
             body.forces((0,0,0,1),v,w,zero,zero)
             speeds=(v[2]-x*w[1],v[2]+x*w[1])
-            tracks.demand(share,(left,right),speeds,dt=dt)
+            tracks.demand(share,(left,right),speeds,dt=dt,pivot=assist and tick>0)
+            if assist:
+                assert g.read(PARAMS+0x68,'ff')==(540000,328000)
+                assert all(g.read(row+0x48,'f')[0]<=324001 for row in tracks.rows)
             points=[(side,p,speeds[side],load) for side,p,load in rows]
             tracks.stations(dt,zero,(0,0,1),points,(.85,.85))
             v,w=tracks.apply(dt,(1,0,0),range(2*n))
@@ -261,6 +275,12 @@ def pivot_sweep(g,item):
     assert even>0 and min(ends,mirror)>-.01 and abs(ends-mirror)<.05
     if shoe['lateral_friction']>.60:
         assert reduced+.01>=ends
+    if d9:
+        assisted=turn(-1,low,10,assist=True)
+        opposite=turn(1,low,10,assist=True)
+        assert assisted>ends and abs(opposite-assisted)<.05
+        print('D9 first second with end loading, unassisted and assisted (degrees)',
+              round(ends,2),round(assisted,2))
     return tuple(round(a,2) for a in (even,ends,mirror,fast,reduced))
 
 

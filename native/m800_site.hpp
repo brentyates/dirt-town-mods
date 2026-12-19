@@ -27,6 +27,9 @@ struct Rows {
     Address first=0;
     std::size_t count=0;
 };
+struct TrackLoads {
+    float normal[2]{}, pull[2]{};
+};
 
 template<class Read> class View {
     Read read;
@@ -158,6 +161,20 @@ public:
             t>=0 && s>=0 && t!=s && t==throttleChannel && s==steerChannel &&
             get(machine,0x13c0,lock) && lock>=0 && lock<=.4f &&
             get(machine,0x13c4,dead) && dead>=0 && dead<=.35f;
+    }
+
+    // Last completed solve. +0x54 is signed longitudinal impulse / dt,
+    // +0x64 is the normal load used to average the ground speed per belt.
+    bool trackLoads(Address machine,TrackLoads& loads) const {
+        Rows tracks;
+        if (!vector_at(machine,0xf30,0x78,2,tracks) || tracks.count!=2) return false;
+        for (size_t i=0;i<2;++i) {
+            if (!get(tracks.first,i*0x78+0x54,loads.pull[i]) ||
+                !get(tracks.first,i*0x78+0x64,loads.normal[i]) ||
+                !(loads.normal[i]>=0 && loads.normal[i]<1e7f && std::abs(loads.pull[i])<1e7f))
+                return false;
+        }
+        return true;
     }
 
     // The physics origin is at the authored cut face on these vehicles.

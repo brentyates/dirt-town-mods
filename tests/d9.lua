@@ -1,7 +1,8 @@
 -- Packaged controller with hydraulic delays, belt speeds and optional native sampler.
-local write,events,pose=print,{},nil
+local write,events,pose,trace=print,{},nil,nil
 print=function(line)
-    if line:find("D9 blade") then pose=line else events[#events+1]=line end
+    if line:find("D9 motion") then trace=line
+    elseif line:find("D9 blade") then pose=line else events[#events+1]=line end
 end
 math.clamp=function(x,a,b) return math.max(a,math.min(x,b)) end
 local s,cmd,dt
@@ -11,11 +12,11 @@ local hold={
     let_go=function()s.held=false end
 }
 local body={
-    position=function()return {x=0,y=9.84-s.err,z=s.z} end,
+    position=function()return {x=s.x or 0,y=9.84-s.err,z=s.z} end,
     up=function()return {x=0,y=math.cos(math.rad(s.lean or 0)),z=0}end,
     forward=function()
         local a=math.rad(s.pitch or 0)
-        return {x=0,y=math.sin(a),z=math.cos(a)}
+        return {x=math.sin(s.heading or 0)*math.cos(a),y=math.sin(a),z=math.cos(s.heading or 0)*math.cos(a)}
     end,
     height=function()return -.16 end,contacts=function()return {}end
 }
@@ -74,7 +75,7 @@ machine={
     end
 }
 local function start(hz)
-    events,pose={},nil
+    events,pose,trace={},nil,nil
     dt=1/hz
     s={power=true,seat=true,held=true,lock=true,err=0,cross=0,lift_pin=0,['ball.tilt']=0,
        ['ball.slew']=0,['ball.rake']=0,travel=1,brake=0,v=1,l=1,r=1,load=.48,cut=0,z=0}
@@ -160,6 +161,7 @@ local function valley(hz)
         tick()
         if case=='lift' then assert(not cmd.hoist and not s.held)
         elseif case=='float' then assert(cmd.hoist=='floating' and not s.held)
+        elseif case=='turn' then assert(cmd.hoist==0 and cmd.roll==0 and s.held)
         else assert(cmd.hoist==-1 and s.held) end
     end
     write('D9 Valley immediate guard and both pedal releases passed',hz,'Hz')
@@ -263,7 +265,58 @@ local function shallowCuts(hz)
     assert(math.abs(cmd.hoist-.30)<.001,'stale pass after crest')
 end
 
+local function pivot(hz)
+    for _,v in ipairs({.50,-.36,-.121,-.119,0,.119,.121}) do
+        for _,sign in ipairs({-1,1}) do
+            start(hz)
+            s.travel,s.steering,s.v,s.load=0,sign,v,1
+            s.l,s.r,s.lift_pin,s.err,s.cross,s.cut=.76,.68,-7.1,-.35,-.023,21109
+            if v<0 then s.l,s.r,s.lift_pin,s.err,s.cross,s.cut=-.39,-.31,-9.3,-.205,-.007,49055 end
+            s.grid={-.062,.01,.02,0,0,0,0,0,0}
+            assert(run(.15)==0 and cmd.roll==0,'pivot drove blade into ground')
+            assert(run(.1)>0 and cmd.hoist<=.40,'loaded pivot never lifted')
+            s.l,s.r=.42*sign,-.42*sign
+            assert(run(.05)==0,'kept lifting after breakaway')
+            s.l,s.r=0,0
+            s.lift_pin=s.lift_pin+3
+            assert(run(.4)==0,'lift exceeded pivot limit')
+            s.travel,s.steering,s.cut,s.grid,s.v,s.load=1,0,0,nil,1,.1
+            tick()
+            assert(cmd.hoist==0 and run(.8)<0,'lost smooth return to grade')
+        end
+    end
+    for _,case in ipairs({'light','brake','float','manual','unlocked','pad','override','no belts'}) do
+        start(hz)
+        s.travel,s.steering,s.v,s.l,s.r,s.load,s.cut=0,1,0,0,0,1,20000
+        if case=='light' then s.cut=0
+        elseif case=='brake' then s.brake=1
+        elseif case=='float' then s.float=1
+        elseif case=='manual' then s.held=false
+        elseif case=='unlocked' then s.lock=false
+        elseif case=='pad' then s.cross=2
+        elseif case=='override' then s.lift=-1
+        else s.fail=true end
+        local h=run(.4)
+        if case=='manual' or case=='override' then assert(not h and not s.held)
+        elseif case=='float' then assert(h=='floating')
+        elseif case=='unlocked' then assert(h>0 and cmd.roll==nil)
+        elseif case=='pad' then assert(h>0 and cmd.roll==0)
+        else assert(h==0) end
+    end
+    start(hz)
+    s.v,s.travel,s.steering=0,0,-1
+    tick()
+    assert(trace and trace:find('side_mps=?',1,true))
+    for i=1,math.ceil(hz*.3) do
+        s.x,s.heading=i*dt,math.rad(10)*i*dt
+        tick()
+    end
+    assert(trace:find('side_mps=1.000',1,true) and trace:find('yaw_dps=10.00',1,true),trace)
+    write('D9 pivot, entry limit, takeover and motion logging passed',hz,'Hz')
+end
+
 for _,hz in ipairs({30,60,120})do
+    pivot(hz)
     for _,side in ipairs({-1,1})do
         start(hz)
         s.cut,s.load,s.v=1090,.7,.93

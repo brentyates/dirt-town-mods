@@ -328,7 +328,7 @@ def run_fleet(path,archives=None):
         if 'hydrostatic_drive' in item:
             print(name,track_tests(g,item),'paired track cases passed')
             print(name,'pivot degrees in 1 s (even, ends L/R, ends high, ends lateral 0.60)',
-                  pivot_sweep(g,item))
+                  pivot_sweep(g,item,d9=name=='sc_d9'))
     trim_tests(g,machines['sc_d9'][0])
     moving_tests(g,machines)
     curves=wheel_tests(g,machines)

@@ -56,6 +56,11 @@ using Lever=bool (*)(Address,const char*,size_t,double*,uint8_t*);
 using Mix=void (*)(Address,const void*);
 Lever originalLever=nullptr;
 Mix originalMix=nullptr;
+// The paired drive returns two packed load floats in x0 and a flag in w1.
+struct DriveResult { uint64_t loads, flag; };
+using Drive=DriveResult (*)(Address,Address,Address,Address,unsigned,
+                            float,float,float,float,float,float,float);
+Drive originalDrive=nullptr;
 // Same read-only group query as the game's hold update. Pass null for
 // both derivatives so each call only measures one elevation.
 using SurveyHeight=bool (*)(Address,int,float,float,float*,float*,float*);
@@ -78,8 +83,33 @@ struct RoadFrame {
     bool tracks=false;
     float steer=0, brake=0, lock=0, dead=0, previousPedal=0;
     int pending=0, applied=0; // left positive, right negative, 5% steps
+    TrackLoads loads{};
+    bool measured=false, pivotRequested=false, pivotReady=false;
+    float boost=0, previousBoost=0;
 };
 thread_local RoadFrame road;
+
+// Low-speed pivot gearing for the controlled D9 only. The native solver
+// still sets the power limit, grip, target speed and actual contact forces.
+DriveResult driveTracks(Address belts,Address grip,Address config,Address speeds,unsigned flags,
+                        float left,float right,float brake,float range,float load,float speed,float force) {
+    if (enabled && !reset && road.tracks && road.mixed && road.pivotReady &&
+        speeds==road.machine+0x143c && config && grip==config+0x77c &&
+        road.raw==0 && road.brake==0 && brake==0 && std::abs(road.steer)>=.85f &&
+        left*road.steer>.45f && right*road.steer<-.45f && speed==1 && force==1) {
+        float measured[2],pull;
+        std::memcpy(measured,reinterpret_cast<const void*>(speeds),sizeof measured);
+        std::memcpy(&pull,reinterpret_cast<const void*>(config+0x68),4);
+        if (pull==540000 && std::abs(measured[0])<.6f && std::abs(measured[1])<.6f) {
+            const float peak=std::max(std::abs(measured[0]),std::abs(measured[1]));
+            road.boost=.20f*std::min(1.f,(.60f-peak)/.45f);
+            // s6 scales half the rated drawbar force at +0x24408c. Leave
+            // the shared configuration, speed and power budget untouched.
+            force+=road.boost;
+        }
+    }
+    return originalDrive(belts,grip,config,speeds,flags,left,right,brake,range,load,speed,force);
+}
 
 // The selected group and the live offset may change between the early
 // site callback and the vehicle step. Never return the previous group's line.
@@ -177,6 +207,13 @@ bool lever(Address context,const char* key,size_t n,double* out,uint8_t* toggle)
     else if (name=="pf_d9th" && road.tracks && road.mixed) value=road.raw;
     else if (name=="pf_d9st" && road.tracks && road.mixed) value=road.steer;
     else if (name=="pf_d9tc" && road.tracks && road.mixed) value=road.applied*5;
+    else if (name=="pf_d9pv" && road.tracks && road.mixed && originalDrive) {
+        road.pivotRequested=true;
+        value=road.previousBoost*100;
+    } else if (road.measured && (name=="pf_d9nl" || name=="pf_d9nr"))
+        value=road.loads.normal[key[6]=='r']/1000.f;
+    else if (road.measured && (name=="pf_d9fl" || name=="pf_d9fr"))
+        value=road.loads.pull[key[6]=='r']/1000.f;
     else if ((name.substr(0,5)=="pf_dl" || name.substr(0,5)=="pf_dr") &&
              road.mixed && straight(road) && !road.pending &&
              key[5]>='0' && key[5]<='1' && key[6]>='0' && key[6]<='9') {
@@ -274,6 +311,7 @@ void step(Address site) {
         road.ranges=!edge.dozer && !edge.trencher && !edge.groomer && originalMix && view.hasRanges(machine);
         road.grader=road.ranges && !edge.scraper && view.graderSeat(machine);
         road.tracks=edge.dozer && originalMix && view.trackMixer(machine,road.lock,road.dead);
+        road.measured=road.tracks && view.trackLoads(machine,road.loads);
         if (same) {
             if (road.ranges && prior.ranges) road.cap=prior.cap;
             if (road.grader && prior.grader && prior.mixed) {
@@ -281,6 +319,8 @@ void step(Address site) {
                 road.previousTurn=prior.turn;
             }
             if (road.tracks && prior.tracks && prior.mixed) {
+                road.pivotReady=prior.pivotRequested;
+                road.previousBoost=prior.boost;
                 road.pending=prior.pending;
                 road.previousPedal=prior.raw;
             }
@@ -353,10 +393,15 @@ void start(const mach_header* header) {
         previous=nullptr;
         if (ml_hook(ml_slide()+0x10014bac8,seat,reinterpret_cast<void*>(mix),&previous)==0)
             originalMix=reinterpret_cast<Mix>(previous);
+        constexpr uint8_t drive[16]={16,16,46,30,2,58,34,30,18,192,32,30,51,192,32,30};
+        previous=nullptr;
+        if (originalMix && ml_hook(ml_slide()+0x100243fe0,drive,
+                                  reinterpret_cast<void*>(driveTracks),&previous)==0)
+            originalDrive=reinterpret_cast<Drive>(previous);
     }
     ml_on_site_step(step);
-    ml_log("Prairie fleet terrain=%d ranges=%d grade9=%d M800 observer active",
-           originalLever!=nullptr,originalMix!=nullptr,surveyHeight!=nullptr);
+    ml_log("Prairie fleet terrain=%d ranges=%d grade9=%d pivot=%d M800 observer active",
+           originalLever!=nullptr,originalMix!=nullptr,surveyHeight!=nullptr,originalDrive!=nullptr);
 }
 } // namespace
 

@@ -12,6 +12,18 @@ Review every grading technique or defect for both the Prairie Cut PS14 and Prair
 - Compare previous and new ZIP contents and preserve vehicle IDs. Build one archive per vehicle on main. Run the manual controls, bail and auto-eject checks against the same PS14 ZIP. Use commits for rollback.
 - Verify on an expendable site in the game when available. Check raised and lowered targets, grade changes on actual slopes, changing load, manual takeover, cab controls and saving/reloading. Report simulator-only results as such.
 
+## D9 v19 loaded pivots
+
+The D9 treats steering over 45% with less than 6% travel and no braking as a pivot, even during rollback. AUTO holds the hoist and pauses locked bank. With a loaded blade, drive load of at least 86% and weak belt separation for 0.18 s, it can lift at up to 40% valve demand. The 18 cm allowance is measured along the arm arc from entry. Breaking free stops the lift. Automatic descent ramps back in over 0.65 s after steering release. Manual height, unlocked tilt and float retain priority. The G14 and PS14 have no counter-rotating tracks.
+
+Offline, the two v18 snapshots that requested full descent at +0.50 and −0.36 m/s now hold and unload. Tests include both steering directions, rolling through ±0.12 m/s, tilt limits, manual takeover, loss of belt readings and return to grade at 30, 60 and 120 Hz. A simulated Mac loader verifies the pivot multiplier and pass-through. The separate retail ARM64 test supplies the same multiplier at the paired drive call and checks the power and drawbar settings.
+
+In the [end-loaded test](#steering-from-rest), first-second rotation in range 1 increased from 20.83° to 24.87° in either direction. An additional sweep with 65% of the weight on one track reached 24.85° versus 20.78°. With 80% on one side it reached only 5.79° versus 5.11°. The test imposes static support and omits blade drag. An extreme imbalance can still make turning difficult.
+
+With simulated 100 ms hydraulic lag, both replay cases began lifting after 0.18–0.20 s and reached 18.0–18.2 cm of rise in three seconds. All six archives passed `python3 verify.py --retail`. With Dirt Town closed, we verified the installed D9 v19 and signed fleet plugin against the build, and the backups against the previous installation.
+
+On Flower Hill compare raised and loaded pivots on the same strip. Verify that the script holds height through rollback, the force assist tapers off and side drift stays manageable across a slope. The live loader callback and the per-track readings still need in-game confirmation.
+
 ## D9 v18 pivot adjustment
 
 The D9 now uses 0.75 lateral friction, down from 1.0. Forward friction stays at 2.25. The drive, controls, blade and Mac plugin are unchanged. In the 60 Hz offline test below, first-range rotation in the first second rose from 0.69° to 20.83° in both directions under end loading and from 27.04° to 34.18° under even loading. The packaged D9 passed all 90 paired track cases. On Flower Hill, check the raised-blade pivot on sand and watch for sideways drift while cutting across a slope.
