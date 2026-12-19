@@ -26,7 +26,15 @@ With sideways speed imposed at different points in the 100 ms sampling window, t
 
 All six archives passed `python3 verify.py --retail`. The installed D9 v21 and signed fleet plugin matched the verified files and the backup matched v20.
 
-The artificial resistance represents a range of loads. There is no moving bank or blade collision in this test, and baseline rotation exceeded the real drive. Live validation remains open. Check for steps 11–19, up to 35% boost, positive left yaw and sideways drift on the same hillside. If it stays pinned, compare a turn with the blade raised manually.
+The artificial resistance represents a range of loads. There is no moving bank or blade collision in this test, and baseline rotation exceeded the real drive.
+
+### Flower Hill v21 drive and alternating pivot assist
+
+The manual steering-only samples with at least 50 kN of cutting force showed a median absolute turn rate of 0.02°/s (84 samples). Below 10 kN it was 2.07°/s (22 samples). These are different operating conditions, including steering transitions. During one 7.5 s stall, 30 consecutive motion samples alternated between 35% boost and 5.5–6.1% boost. Net rotation was about 0.01°. All 23 matching input records showed full left, zero travel, a buried edge and a −8.9° lift pin. The left belt stayed within 0.02 m/s of zero. The right belt read 0.47–0.48 m/s on the eight matched high samples and at most 0.01 m/s on the 15 low samples. Quarter-second logs cannot resolve individual physics ticks.
+
+The [pinned feedback test](../tests/mac_tracks.py) reproduces that pattern at 60 Hz in all three ranges. It supplies zero contact speed, asymmetric support, fixed pull caps and a sustained step 19 request. Feeding the previous belt speeds into the v21 taper produces a repeating 364.5/285.9 kN per-track allowance. At full boost the lighter track falls below the game's [98% threshold](#flower-hill-v19-drive-and-the-belt-speed-cutoff) and reports 0.468 m/s. That speed removes the extra stage and reduces the first stage on both sides. Both belts then reach the lower force limit and report zero, restoring full boost. Using stationary carrier speed for the taper instead holds the allowance steady in this fixture.
+
+This isolates a possible feedback loop. It cannot establish how much a buried blade would let the tractor turn. For the next drive comparison, distinguish actual chassis rotation from single-belt slip when tapering assist. Retain the drift, brake and release guards and leave manual blade height under operator control. The wheeled G14 and PS14 have no paired belt feedback path.
 
 ## D9 v20 turning under load
 

@@ -262,6 +262,36 @@ def check_pivot_feedback(g,item):
     print('D9 loaded belt speed at the 98% force threshold passed in all ranges at 30/60/120 Hz')
 
 
+def check_pinned_feedback(g,item):
+    """Reproduce the v21 Flower Hill feedback cycle at stationary contact."""
+    dt=1/60
+    for share in g.ranges:
+        tracks=Tracks(g,item)
+        request=g.drive(share,dict(travel=0,steering=-1))[-2:]
+        for _ in range(60):
+            tracks.demand(share,request,(0,0),dt=dt,pivot=True,scrub=19)
+
+        def sample(measured):
+            tracks.demand(share,request,measured,dt=dt,pivot=True,scrub=19)
+            # Imposed support and available pull. Only the lighter track
+            # can slip at full assist. No moving soil or blade simulation.
+            for row,sign,normal,cap in zip(tracks.rows,(-1,1),(302100,152400),(400000,350700)):
+                limit,=g.read(row+0x48,'f')
+                g.put(row+0x5c,'fff',sign*min(cap,limit)*dt,0.,normal)
+            tracks.feedback(dt)
+            assert abs(tracks.belts[0])<.001
+            return limit/1000,tracks.belts[1]
+
+        # Keep the v21 baseline separate from a stationary carrier input.
+        history=[sample(tracks.belts) for _ in range(10)]
+        for high,low in zip(history[2::2],history[3::2]):
+            assert abs(high[0]-364.5)<.1 and .46<high[1]<.48
+            assert abs(low[0]-285.9)<.2 and abs(low[1])<.001
+        for _ in range(6):
+            assert abs(sample((0,0))[0]-364.5)<.1
+    print('D9 v21 pinned feedback cycle reproduced in all ranges at 60 Hz')
+
+
 def pivot_sweep(g,item,d9=False):
     """One second from rest, with lateral contact at every authored station."""
     zero=(0,0,0)
@@ -333,6 +363,7 @@ def pivot_sweep(g,item,d9=False):
         assert reduced+.01>=ends
     if d9:
         check_pivot_feedback(g,item)
+        check_pinned_feedback(g,item)
         for sign in (-1,1):
             before=turn(sign,low,10,assist=True,loaded=130000)
             after=turn(sign,low,10,assist=True,loaded=130000,ease=True)
