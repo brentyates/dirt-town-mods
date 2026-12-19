@@ -1,4 +1,5 @@
-"""Rebuild, inspect the actual ZIPs, and simulate the vehicles with Lua."""
+"""Rebuild and test the ZIPs. Add --retail for isolated Apple Silicon calculations."""
+import argparse
 import json
 import math
 import os
@@ -144,6 +145,17 @@ local math=setmetatable({},{__index=math})
 
 
 def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--retail', action='store_true', help='also test the installed Mac build without launching it')
+    if parser.parse_args().retail:
+        support=Path.home()/'Library/Application Support'
+        cache=Path.home()/'Library/Caches/PrairieFleetTests/bin'
+        os.environ.setdefault('DIRT_TOWN_GAME',str(support/'Steam/steamapps/common/Dirt Town/Dirt Town'))
+        for key,name in [('DIRT_TOWN_EMU_PYTHON','python'),('LUAU','luau')]:
+            if (cache/name).is_file():
+                os.environ.setdefault(key,str(cache/name))
+        if not Path(os.environ['DIRT_TOWN_GAME']).is_file():
+            raise SystemExit('Set DIRT_TOWN_GAME to the local Mac executable to run --retail.')
     if not __debug__:
         raise SystemExit('Run without Python -O so validation assertions are enabled.')
     lua = os.environ.get('LUA') or next((p for exe in ('lua5.4','lua5.3','texlua','lua')
@@ -274,6 +286,13 @@ def main():
                                 base/'PB600',TESTS/'smooth.lua')
         else:
             print('Skipping optional native bridge link test (requires pkg-config and Lua headers).')
+    game=os.environ.get('DIRT_TOWN_GAME')
+    if game:
+        python=os.environ.get('DIRT_TOWN_EMU_PYTHON') or sys.executable
+        subprocess.run([python,'-u',TESTS/'mac_fleet.py',game,*vehicles],check=True,
+                       env=dict(os.environ,LUA=lua),timeout=600)
+    else:
+        print('Skipping optional retail ARM64 checks (set DIRT_TOWN_GAME).')
     print(f'All {len(vehicles)} vehicle archives passed offline checks.')
 
 

@@ -485,6 +485,10 @@ int main() {
                 float p,q;
                 std::memcpy(&p,received+0x50,4);
                 std::memcpy(&q,received+0x54,4);
+#ifdef PRAIRIE_RETAIL
+                std::printf("trim %.9g %.9g %.9g %.9g %.9g\n",dead,p,q,
+                            gas*(side>0?1-.05f*level:1),gas*(side<0?1-.05f*level:1));
+#endif
                 float outside=std::copysign(std::min(1.f,std::hypot(p,q)),p);
                 float angle=std::atan2(std::abs(q),std::abs(p))*.636619772f;
                 float inside=outside*(1-2*std::clamp((angle-dead)/(1-2*dead),0.f,1.f));

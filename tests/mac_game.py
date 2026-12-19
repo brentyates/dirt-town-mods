@@ -1,4 +1,4 @@
-"""Run two bounded calculations from the user's local Apple Silicon build.
+"""Run bounded calculations from the user's local Apple Silicon build.
 
 No game startup, process attachment, profile access or game assets.
 The instruction ranges and fixture layout apply only to build D2C66119.
@@ -11,7 +11,7 @@ import sys
 import tempfile
 
 from unicorn import Uc, UC_ARCH_ARM64, UC_MODE_ARM, UC_PROT_READ, UC_PROT_EXEC, UC_PROT_WRITE
-from unicorn.arm64_const import (UC_ARM64_REG_X0, UC_ARM64_REG_X20, UC_ARM64_REG_X22,
+from unicorn.arm64_const import (UC_CPU_ARM64_MAX, UC_ARM64_REG_X0, UC_ARM64_REG_X20, UC_ARM64_REG_X22,
     UC_ARM64_REG_SP, UC_ARM64_REG_PC, UC_ARM64_REG_LR, UC_ARM64_REG_S0, UC_ARM64_REG_S1,
     UC_ARM64_REG_S7)
 
@@ -22,16 +22,23 @@ MACHINE, CONFIG, STACK = 0x50000, 0x52000, 0x54000
 
 
 class GameMath:
+    extra_ranges=()
+
     def __init__(self, path):
         image=path.read_bytes()
         if hashlib.sha256(image).hexdigest()!=BUILD:
             raise ValueError('Unknown Dirt Town executable. Revalidate the routines before testing.')
         cpu=self.cpu=Uc(UC_ARCH_ARM64,UC_MODE_ARM)
+        cpu.ctl_set_cpu_model(UC_CPU_ARM64_MAX)  # Includes the SIMD EOR3 used by linked blade axes.
         # Map only the terrain query and its cell reader, blade minimum
         # and the lift portion of the stock dozer grade controller.
+        pages=set()
         for start,end in [(0x88e278,0x88e3e8),(0x5ff198,0x5ff3ac),
-                          (0x1d8520,0x1d88b4),(0x1d95d8,0x1d9634)]:
-            cpu.mem_map(BASE+(start & ~4095),4096,UC_PROT_READ|UC_PROT_EXEC)
+                          (0x1d8520,0x1d88b4),(0x1d95d8,0x1d9634),*self.extra_ranges]:
+            for page in range(start & ~4095,end,4096):
+                if page not in pages:
+                    cpu.mem_map(BASE+page,4096,UC_PROT_READ|UC_PROT_EXEC)
+                    pages.add(page)
             cpu.mem_write(BASE+start,image[start:end])
         cpu.mem_map(SITE,0x40000,UC_PROT_READ|UC_PROT_WRITE)
         # One 32x32 tile, quarter-metre cells and an optional layer.
@@ -47,9 +54,11 @@ class GameMath:
     def put(self,address,fmt,*values):
         self.cpu.mem_write(address,struct.pack('<'+fmt,*values))
 
-    def run(self,start,end):
-        self.cpu.emu_start(BASE+start,BASE+end,timeout=100000,count=1000)
-        assert self.cpu.reg_read(UC_ARM64_REG_PC)==BASE+end
+    def run(self,start,end,limit=1000):
+        self.cpu.emu_start(BASE+start,BASE+end,timeout=100000,count=limit)
+        pc=self.cpu.reg_read(UC_ARM64_REG_PC)
+        if pc!=BASE+end:
+            raise RuntimeError(f'Calculation {start:x} stopped at {pc:x}, expected {BASE+end:x}')
 
     def ground(self,x,z):
         self.cpu.reg_write(UC_ARM64_REG_X0,SITE)

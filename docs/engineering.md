@@ -28,6 +28,29 @@ The native sampler measures the left, centre and right stations. It takes the me
 
 **Still to test in game.** Confirm the shortcut registers separately from slash, the toast appears and smoothing releases on manual override. Compare repeat passes over the same short hill at range 1. Measure actual before/after heights, cut load, hydraulic delay and retained material separately. Check an angled G14 against a shoulder, PS14 discharge after loading, D9 stall recovery and the PB600 wings. The Mac installation has references to scripted drives and headless captures. No retail headless invocation was verified.
 
+### Retail ARM64 regression suite
+
+Run `python3 verify.py --retail` on the Mac. This rebuilds the same releases as the normal checks and runs the optional retail calculations on those exact archives. The Mac defaults to the Steam executable and looks for Python and Luau under `~/Library/Caches/PrairieFleetTests/bin`. Override with `DIRT_TOWN_GAME`, `DIRT_TOWN_EMU_PYTHON` (Python 3.11+ with Unicorn 2.1.4) and `LUAU` (tested with 0.751). Lua and a C++17 compiler are required. Without Luau the live fixture still uses Lua but the independent replay is skipped. Keep tools and game files outside the repo. A different executable digest stops the retail checks. Recheck the routines and data layout before accepting any new build.
+
+The runner reads selected instructions from the local D2C66119 executable. It runs them under instruction limits with separate synthetic memory, four library callbacks and a single-threaded lock stub. It never starts Steam or the game. Python builds the input structures from the released TOML. This bypasses the retail parser, real key bindings, save loading and game scheduler. The cutting face and ground-enabled boxes stand in for the final collision geometry. Curved plate tessellation and the classification of decorative shapes remain unverified.
+
+The six-archive run covered 630 input and range combinations, 240 motion readings including invalid body handles, 2,580 powered ram commands plus engine-off checks, 219 gimbal poses and 6,075 grade poses on the five grade-equipped machines. Another 264 D9 traction corrections from the plugin passed through the retail track mixer. This checks the left and right requests. Actual belt slip still requires ground contact.
+
+**Hydraulics.** The tested command path keeps the next target within 5 mm or 0.005 radians of the measured position, subject to the stops. The velocity request can remain at full rate. Never infer actual travel from either output alone. Check physical motion under load on the T320 rakes, PS14 elevator and M800 drum before adjusting their rates.
+
+**Moving checks.** The runner feeds retail terrain readings into the fleet C++ sampler, supplies either Smooth or surveyed AUTO readings to each packaged controller, and passes lift and roll requests through the retail ram code. Its next synthetic joint pose follows the position target. Upstream Luau replay matched both requests over 24 passes and 9,280 ticks. Each 12 m pass includes a 10 cm bump, a 13 cm dip, independent heave and roll, an 8% grade and 2% crossfall. The 30 Hz run climbs at 1.03 m/s. The two 60 Hz runs descend at 1.78 m/s with identical inputs except for joint response.
+
+Centre height RMS error in millimetres relative to the underlying road line, excluding the first second at 60 Hz
+
+| Vehicle | Smooth, fast | Smooth, slow | AUTO, fast | AUTO, slow |
+| --- | ---: | ---: | ---: | ---: |
+| D9 | 11.1 | 12.3 | 3.7 | 5.7 |
+| G14 | 10.0 | 12.2 | 1.8 | 5.2 |
+| PS14 | 15.7 | 19.6 | 14.4 | 18.8 |
+| PB600 | 13.9 | 18.2 | 10.2 | 16.7 |
+
+Fast moves 70% toward the commanded position per tick. Slow assumes a 150 ms first-order time constant. Both are sensitivity tests. The runner requires corrections both ways on both axes, RMS below 25 mm for centre and end-to-end height difference, and peak below 60 mm after settling. The road stays fixed. The fixture supplies chassis motion, linkage geometry, load and target plane. It cannot predict finished road quality, hydraulic force, traction, collisions, tree fracture, soil transport or FPS. A useful next comparison is simultaneous joint position, command, speed and edge height from a loaded pass in the game.
+
 ## Keyboard conventions for the fleet
 
 Keep grade adjustments together by the arrow keys. Preserve the native comma and period offset controls and slash for grade hold. For finer steps, prefer Left Shift with comma and period if the game can distinguish them from the normal steps. Keep the normal adjustment direction. Check for simultaneous activation and conflicts with the active machine, camera and player controls before assigning anything. Leave 1, 2 and 3 available for speed ranges.
