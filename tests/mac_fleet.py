@@ -195,6 +195,53 @@ def trim_tests(g,item):
     print(n,'D9 plugin adjustments through retail track mixer passed')
 
 
+def wheel_tests(g,machines):
+    curves={}
+    cases=0
+    for name,label in [('sc_prairie','PS14'),('sc_g14','G14')]:
+        w=machines[name][0]['wheels']
+        radius=w['radius']
+        for load,grip,hz in product((0,10000,40000),(.15,.5,.85),(30,60,120)):
+            limit=load*grip*w['friction']
+            for sign in (-1,1):
+                v=sign*2
+                spin=v/radius
+                for speed,omega,torque,brake in [
+                    (v,spin,0,0),(0,0,sign*1000,0),(0,0,sign*100000,0),
+                    (v,spin,0,100000),(v,0,0,0),(0,spin,0,0)]:
+                    cap,force,new=g.wheel(w,load,grip,speed,omega,torque,brake,1/hz)
+                    near(cap,limit,.01)
+                    assert abs(force)<=cap+.001 and abs(new)<100
+                    if speed and omega and not brake:
+                        near(force,0,.01)
+                        near(new,omega)
+                    if brake:
+                        # The high-inertia PS14 can still be turning after
+                        # one 120 Hz brake tick. No reversal or acceleration.
+                        assert 0<=sign*new<abs(omega)
+                        near(force,-sign*limit,.02)
+                    if torque:
+                        assert sign*new>0 and (sign*force>0 if limit else force==0)
+                        if abs(torque)==100000:
+                            near(force,sign*limit,.02)
+                    if not torque and not brake and bool(speed)!=bool(omega):
+                        assert (force*(omega*radius-speed)>0 if limit else force==0)
+                    cases+=1
+        # Independent one-tick samples from rest. Both wheels get the same
+        # 10 kN imposed normal load, regardless of actual axle loading.
+        curves[label]=[]
+        for grip in (.15,.5,.85):
+            curve=[]
+            for torque in range(0,12001,250):
+                cap,force,spin=g.wheel(w,10000,grip,0,0,torque,0,1/60)
+                assert not curve or force>=curve[-1][1]-.01
+                curve.append([torque,force,spin*radius])
+            near(force,cap,.01)
+            curves[label].append(curve)
+    print(cases,'retail wheel traction and brake cases plus six torque sweeps passed')
+    return curves
+
+
 def run_fleet(path,archives=None):
     g=Retail(path)
     machines=fleet(archives)
@@ -206,6 +253,10 @@ def run_fleet(path,archives=None):
               gimbals(g,item),'gimbal poses passed')
     trim_tests(g,machines['sc_d9'][0])
     moving_tests(g,machines)
+    curves=wheel_tests(g,machines)
+    if sys.platform=="darwin":
+        from mac_soil import run_metal
+        run_metal(path,machines,curves)
 
 
 def compose(axes,angles):

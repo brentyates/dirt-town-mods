@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prairie fleet • Soil tests</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f2ec;color:#202e30;font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif}
+main{max-width:1440px;margin:auto;padding:32px 3.5%}
+header,nav,.toolbar,.line,.controls{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding-bottom:18px;border-bottom:1px solid #cbc9c0}
+strong,small{font:600 13px ui-monospace,Menlo,monospace;letter-spacing:1.2px;text-transform:uppercase}
+strong:before{content:"";display:inline-block;width:13px;height:13px;background:#cf6926;transform:skew(-17deg);box-shadow:17px 0 #cf6926;margin-right:28px;vertical-align:-1px}
+h1{font-weight:620;font-size:clamp(27px,3.4vw,46px);letter-spacing:-1.6px;margin:24px 0 6px}
+p{color:#536061;font-size:17px;margin:0 0 20px;line-height:1.45}
+button,select{font-family:inherit;font-weight:600;font-size:15px;color:inherit;padding:10px 17px;border:1px solid #c3c8bf;border-radius:7px;background:transparent;cursor:pointer}
+button[aria-pressed=true],#play{background:#184944;border-color:#184944;color:white}
+select{background:white;max-width:48vw}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+figure{margin:0;overflow:hidden;border-radius:12px;background:#fffcf6;border:1px solid #dddcd2}
+.line{padding:19px 22px 0}
+b{font-size:21px;letter-spacing:-.45px}
+small{color:#657473}
+canvas{display:block;width:100%;height:auto}
+.controls{margin:17px 0;background:#e5e8df;padding:12px 18px;border-radius:9px}
+input{flex:1;accent-color:#184944;min-width:65px}
+output{font:600 14px Menlo,monospace;min-width:95px;text-align:right}
+footer{display:grid;grid-template-columns:1fr 1fr 1fr;gap:24px;margin:22px 0}
+section{border-left:3px solid #d46b2e;padding-left:16px}
+section b{display:block;font-size:28px;padding-top:3px}
+#note{font-size:15px;margin-bottom:0}
+@media(max-width:850px){.grid{grid-template-columns:1fr}header,.toolbar{flex-wrap:wrap}footer{gap:8px}section b{font-size:19px}small{font-size:11px}.line{padding:14px}p{font-size:15px}}
+</style>
+<main>
+<header><strong>Prairie fleet &nbsp; / &nbsp; Offscreen physics tests</strong><nav>
+<button data-tab="soil">Soil flow</button><button data-tab="plates">Cutting plates</button><button data-tab="grip">Friction</button><button data-tab="wheels">Wheel traction</button>
+</nav></header>
+<div class="toolbar"><h1 id="title"></h1><select aria-label="Test case" id="test"></select></div>
+<p id="description"></p>
+<div class="grid">
+<figure><div class="line"><b id="a"></b><small id="al"></small></div><canvas width="1280" height="732" id="start"></canvas></figure>
+<figure><div class="line"><b id="b"></b><small id="bl"></small></div><canvas width="1280" height="732" id="end"></canvas></figure>
+</div>
+<div class="controls" id="controls"><button id="play">Replay</button><input type="range" id="time" min="0" aria-label="Sample number"><output id="counter"></output></div>
+<footer id="facts"></footer>
+<p id="note"></p>
+</main>
+<script>
+const data=/*DATA*/;
+const $=id=>document.getElementById(id);
+const t=$('time'),select=$('test'),font='-apple-system,BlinkMacSystemFont,Arial,sans-serif';
+let tab,timer;
+function canvas(id){
+ const ctx=$(id).getContext('2d');ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,640,366);
+ return ctx
+}
+function poly(c,points,fill,line){
+ c.beginPath();for(const p of points)c.lineTo(...p);if(fill){c.closePath();c.fillStyle=fill;c.fill()}
+ if(line){c.strokeStyle=line;c.stroke()}
+}
+function label(c,text,x,y,align='left',size=14,color='#505d5b'){
+ c.fillStyle=color;c.font='550 '+size+'px '+font;c.textAlign=align;c.fillText(text,x,y)
+}
+function plot(c,depths){
+ // Equal horizontal scale for both axes. A vertical ruler shows the depth.
+ const P=(x,z,y)=>[320+17*(x-z),92+7.2*(x+z)-111*y];
+ for(let k=0;k<=30;k++)for(let x=0;x<16;x++){
+  const z=k-x;if(z<0||z>=16)continue;
+  const h=depths[x+16*z],v=Math.min(1,Math.max(0,(h-.1)/.7));
+  const A=P(x,z,h),B=P(x+1,z,h),C=P(x+1,z+1,h),D=P(x,z+1,h);
+  const E=P(x+1,z,0),F=P(x+1,z+1,0),G=P(x,z+1,0);
+  poly(c,[B,C,F,E],v>.01?'#874626':'#9c825d');
+  poly(c,[C,D,G,F],v>.01?'#aa582e':'#b99c72');
+  poly(c,[A,B,C,D],'rgb('+[230-15*v,212-107*v,171-135*v].join(',')+')','#785b383b');
+ }
+ c.lineWidth=1.4;poly(c,[[55,74],[55,163]],null,'#526663');
+ for(let i=0;i<3;i++){let y=163-44.4*i;poly(c,[[50,y],[60,y]],null,'#526663');label(c,(40*i)+' cm',68,y+4)}
+ label(c,'16 × 16 cells   /   4 m × 4 m',320,352,'center')
+}
+function dots(c,row,first,raised){
+ const [width,z,impulse,...xyz]=row;
+ const X=v=>320+(v-4)*108,Y=v=>282-(v-3)*108;
+ for(let i=-5;i<6;i++){let x=320+54*i;poly(c,[[x,67],[x,301]],null,'#dedcd0')}
+ for(let y=66;y<=282;y+=54)poly(c,[[42,y],[598,y]],null,'#dedcd0');
+ for(let i=0;i<xyz.length;i+=3){
+  const moved=xyz[i+2]-first[i+5]>.1;
+  c.fillStyle=moved?'#ce6328':'#94754e';c.beginPath();c.arc(X(xyz[i]),Y(xyz[i+2]),5.2,0,Math.PI*2);c.fill()
+ }
+ let y=Y(z),x=320-54*width;
+ c.fillStyle=raised?'#507d7777':'#165c55';c.fillRect(x,y,108*width,8);
+ label(c,(raised?'Raised  •  ':'')+width.toFixed(3)+' m plate',320,y+30,'center',16,'#165c55');
+ c.fillRect(43,338,108,2);label(c,'1 m',97,332,'center');
+ label(c,'Travel ↑',588,44,'right',16,'#165c55');
+ label(c,'●  Moved >10 cm',593,342,'right',15,'#bd5422')
+}
+function grip(c,rows,idx,title,unit){
+ const scale=245/.2;
+ for(let i=0;i<=4;i++){const y=294-245*i/4;poly(c,[[85,y],[583,y]],null,'#dad9cf');label(c,(.05*i).toFixed(2),75,y+5,'right')}
+ label(c,title+'  ('+unit+')',85,26);
+ rows.forEach((v,i)=>{const x=170+i*161,h=Math.abs(v[idx])*scale;
+ c.fillStyle=['#baa67e','#d17433','#195c54'][i];c.fillRect(x-38,294-h,76,Math.max(2,h));
+ label(c,Math.abs(v[idx]).toFixed(3),x,282-h,'center',17);label(c,'μ = '+v[1].toFixed(1),x,322,'center',16)})
+}
+function curve(c,rows,idx,unit){
+ const x=v=>88+480*v/12000,top=idx===1?10000:2.5,y=v=>294-240*v/top;
+ label(c,unit,48,28);
+ for(let i=0;i<6;i++){
+  const h=y(top*i/5);poly(c,[[88,h],[568,h]],null,'#dad9cf');label(c,(top*i/5/(idx===1?1000:1)).toFixed(idx===1?0:1),75,h+5,'right')
+ }
+ for(let i=0;i<=12;i+=2) label(c,String(i),x(i*1000),318,'center');
+ label(c,'Wheel torque  (kN·m)',328,346,'center');
+ rows.forEach((r,i)=>{
+  const col=['#9a723f','#cf6225','#175c55'][i];
+  label(c,['μ = 0.15','μ = 0.50','μ = 0.85'][i],245+120*i,28,'left',15,col);
+  c.lineWidth=3;poly(c,r.map(q=>[x(q[0]),y(q[idx])]),null,col)
+ })
+}
+function render(){
+ const i=+t.value,key=select.value,c=canvas('start'),d=canvas('end');
+ let facts;
+ $('counter').value=i+' / '+t.max;
+ $('controls').style.display=(tab==='grip'||tab==='wheels')?'none':'flex';
+ $('a').textContent='Before';$('al').textContent='Step 0';$('b').textContent='After';$('bl').textContent='Step '+i;
+ if(tab==='soil'){
+  const rows=data.soil[+key],first=rows[0],last=rows[i];
+  $('title').textContent='How loose soil settles';
+  $('description').textContent='Dirt Town’s soil flow kernels redistribute a loose layer over a fixed base. Both views use the same scale.';
+  plot(c,first);plot(d,last);
+  const moved=last.reduce((a,b,j)=>a+Math.max(0,b-first[j]),0)*62.5;
+  facts=[['Peak depth',(100*Math.max(...first)).toFixed(1)+' → '+(100*Math.max(...last)).toFixed(1)+' cm'],['Net volume redistributed',moved.toFixed(1)+' L'],['Total soil volume',(last.reduce((a,b)=>a+b)*.0625).toFixed(4)+' m³']];
+  $('note').textContent='Offscreen solver output  •  Synthetic dry material, 25 cm cells. Each step runs flow_out and flow_apply once. The blocks show the measured depth of each cell.'
+ }else if(tab==='plates'){
+  const rows=data.passes[key],first=rows[0],last=rows[i];
+  $('title').textContent='What a cutting plate pushes';
+  $('description').textContent='Top view of 196 loose grains. The plate moves at 1 m/s over a flat bed. Orange marks grains that advanced more than 10 cm.';
+  dots(c,first,first,key==='Raised');dots(d,last,first,key==='Raised');
+  const ds=last.filter((_,j)=>j>=5&&j%3===2).map((v,j)=>v-first[5+3*j]);
+  facts=[['Plate travel',(last[1]-3).toFixed(2)+' m'],['Grains advanced',ds.filter(x=>x>.1).length+' / 196'],['Largest advance',(100*Math.max(...ds)).toFixed(1)+' cm']];
+  $('note').textContent='Offscreen solver output  •  The plate uses the packaged cutting face dimensions. Travel is prescribed. Blade curvature, vehicle weight, hydraulics and excavation are excluded.'
+ }else if(tab==='wheels'){
+  const rows=data.wheels[key];
+  $('title').textContent=key+' wheel traction';
+  $('description').textContent='Single wheel from rest at three grip levels. Once the contact force reaches its limit, extra torque spins the wheel faster.';
+  $('a').textContent='Forward force';$('al').textContent='Per wheel';$('b').textContent='Tread speed';$('bl').textContent='After one tick';
+  curve(c,rows,1,'Force  (kN)');curve(d,rows,2,'Speed  (m/s)');
+  facts=[['Normal load','10 kN'],['Time step','1/60 s'],['Force at μ = 0.50',(rows[1].at(-1)[1]/1000).toFixed(2)+' kN max']];
+  $('note').textContent='Isolated ARM64 wheel calculation  •  Each point is a fresh test with prescribed load and ground grip, estimated inertia and the packaged wheel dimensions. No drivetrain or suspension.'
+ }else{
+  $('title').textContent='How a moving shoe grips a grain';
+  $('description').textContent='One 10 cm grain touches a plate moving at 0.6 m/s. The two plots show the grain response and the reaction on the plate.';
+  const rows=data.slides.filter(r=>r[0]&&r[2]>.5&&r[3]===+key);
+  $('a').textContent='Grain speed';$('al').textContent='Along the shoe';$('b').textContent='Reaction impulse';$('bl').textContent='Opposes travel';
+  grip(c,rows,4,'Speed','m/s');grip(d,rows,7,'Impulse magnitude','N·s');
+  facts=[['Normal impulse',rows[0][6].toFixed(3)+' N·s'],['Shoe width',data.shoe.toFixed(2)+' m'],['Grain mass','1 kg']];
+  $('note').textContent='Offscreen solver output  •  Synthetic contact at three friction coefficients. The D9 supplies the shoe width only. This test isolates sliding friction and omits the drivetrain.'
+ }
+ $('facts').innerHTML=facts.map(([k,v])=>'<section><small>'+k+'</small><b>'+v+'</b></section>').join('')
+}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Replay'}
+function change(name){
+ stop();tab=name;
+ for(const btn of document.querySelectorAll('[data-tab]'))btn.setAttribute('aria-pressed',btn.dataset.tab===name);
+ let choices=name==='soil'?[[2,'Long berm'],[1,'Single mound'],[0,'Level ground']]:name==='plates'?Object.keys(data.passes).map(n=>[n,n==='Raised'?'D9 • raised':n+' • lowered']):name==='wheels'?[['PS14','PS14 scraper'],['G14','G14 grader']]:[[.01,'10 mm contact'],[.005,'5 mm contact']];
+ select.replaceChildren(...choices.map(([v,s])=>new Option(s,v)));t.max=name==='plates'?54:24;t.value=t.max;render()
+}
+for(const btn of document.querySelectorAll('[data-tab]'))btn.onclick=()=>change(btn.dataset.tab);
+select.onchange=()=>{stop();render()};t.oninput=()=>{stop();render()};
+$('play').onclick=()=>{if(timer){stop();return}t.value=0;render();$('play').textContent='Stop';timer=setInterval(()=>{t.stepUp();render();if(t.value===t.max)stop()},tab==='soil'?125:70)};
+change(['plates','grip','wheels'].includes(location.hash.slice(1))?location.hash.slice(1):'soil');
+</script>
+</html>

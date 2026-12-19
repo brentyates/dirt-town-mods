@@ -25,6 +25,8 @@ class Retail(GameMath):
         (0x162374,0x162454), (0x163484,0x163550),  # input value and press id
         (0x1624a8,0x1624e0), (0x162524,0x1625ec),  # engine, brake and speed
         (0x320220,0x320250), (0xecc018,0xecc0e8),  # physics body velocity
+        (0x29add4,0x29aea8), (0x29b14c,0x29b1a8),  # wheel force limits and contact velocity
+        (0x29b5bc,0x29b650), (0x29cc68,0x29d138),  # wheel solve and brake branches
         (0x162be0,0x162d20), (0x149600,0x1498a8),  # ram command, rate and limiter
         (0x1487c4,0x148bd8),  # physical position reader
         (0xf5532c,0xf55548), (0xf68674,0xf687a8),  # hinge and slider
@@ -260,3 +262,42 @@ class Retail(GameMath):
         self.call(0x16322c,CONTEXT)
         on,bank=self.read(RESULT,'BB')
         return on,bank,*self.read(RESULT+8,'dd')
+
+    def wheel(self,wheel,normal,mu,speed,spin,torque,brake,dt):
+        # Enter after the material lookup with a prescribed contact patch.
+        # All state belongs to one wheel. No gearbox, suspension or steering.
+        row=0x5b000
+        def scalar(index,v):
+            self.cpu.reg_write(arm.UC_ARM64_REG_S0+index,int.from_bytes(pack('<f',v),'little'))
+        self.cpu.reg_write(arm.UC_ARM64_REG_SP,STACK)
+        for i,v in [(20,MACHINE),(23,0),(24,0),(25,0)]:
+            self.cpu.reg_write(arm.UC_ARM64_REG_X0+i,v)
+        self.put(MACHINE+0x438,'Q',row)
+        self.put(MACHINE+0x140,'Q',row+4)
+        self.put(MACHINE+0x480,'Q',row+8)
+        self.put(MACHINE+0x128,'Q',row+12)
+        self.put(row,'4f',0,normal,0,0)
+        self.put(STACK+0xf0,'Q',row+32)
+        self.put(row+32+0x48,'ff',wheel['friction'],1)
+        self.put(STACK+0x90,'4f',0,1,0,0)
+        self.cpu.reg_write(arm.UC_ARM64_REG_Q5,0)
+        scalar(0,mu)
+        self.run(0x29add4,0x29aea8)
+        cap,=self.read(row+8,'f')
+        # Supply a flat forward tangent and the contact-relative velocity.
+        # Model the wheel as a uniform annulus and specify the effective
+        # inverse mass of the carrier at the contact separately.
+        radius=wheel['radius']
+        inertia=.5*wheel['mass']*(radius**2+wheel['rim_radius']**2)
+        self.put(STACK+0x20,'4f',0,0,speed,0)
+        self.put(STACK+0xc0,'4f',0,0,1,0)
+        self.put(STACK+0x270,'ffff',0,torque,radius,dt)
+        scalar(10,inertia)
+        self.run(0x29b14c,0x29b1a8)
+        self.put(STACK+0x20c,'f',1/5000)
+        self.put(STACK+0xe0,'Q',row+16)
+        self.put(row+16,'f',spin)
+        scalar(9,brake)
+        self.run(0x29b5bc,0x29b650)
+        force,=self.read(STACK+0x16c,'f')
+        return cap,force,self.number(arm.UC_ARM64_REG_S0)

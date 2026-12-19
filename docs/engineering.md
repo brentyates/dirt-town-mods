@@ -51,6 +51,26 @@ Centre height RMS error in millimetres relative to the underlying road line, exc
 
 Fast moves 70% toward the commanded position per tick. Slow assumes a 150 ms first-order time constant. Both are sensitivity tests. The runner requires corrections both ways on both axes, RMS below 25 mm for centre and end-to-end height difference, and peak below 60 mm after settling. The road stays fixed. The fixture supplies chassis motion, linkage geometry, load and target plane. It cannot predict finished road quality, hydraulic force, traction, collisions, tree fracture, soil transport or FPS. A useful next comparison is simultaneous joint position, command, speed and edge height from a loaded pass in the game.
 
+### Offscreen soil, contacts and wheel traction
+
+On this Mac, `python3 verify.py --retail` also runs seven installed Metal compute kernels with API and shader validation and writes `build/soil-report.html`. Open the local HTML file to replay individual steps, compare cutting face dimensions and inspect traction curves. The screenshots are views of measured test data drawn by the report. No game renderer, game window or player profile is involved. The Metal checks require a Metal device and the Apple command line tools. The runner rejects changed shader digests before dispatch. Keep all game binaries, generated traces and reports local.
+
+* **Surface movement.** Three dry 16 × 16 grids at 25 cm resolution ran for 24 pairs of `flow_out` and `flow_apply` each. The flat control stayed level. The single-cell mound spread to neighbours. On the 3 × 7 cell berm, peak layer thickness fell from 80.0 to 65.9 cm. Cells that gained soil gained 373.5 L in total. Each step conserved volume within 0.01 L. Material parameters and timestep settings are fixture inputs.
+* **Loose grains.** The test runs `g_predict`, a CPU prefix sum of the game’s bin counts, `g_scatter`, `g_build`, five `g_solve` projections and `g_velocity` per tick. Each plate travels 0.90 m at 1 m/s through the same 196 grains at 60 Hz. The fixture uses the packaged width, height and thickness as a vertical box at 1 cm clearance. The raised D9 control at 25 cm clearance left every grain horizontally stationary. The counts below are sensitive to solver iteration count, grain spacing and contact at the very ends. One projection with full relaxation gave 168 on the D9. Five with 0.65 relaxation gave 172. These values are observations, not targets for tuning.
+* **Sliding contact.** Thirty cases cover contact, separation, reversal, friction and normal load. A box as wide as one D9 shoe slides against a single grain. Check that the reaction opposes motion, matches momentum transfer and stays within the friction limit. This isolates a single contact. Track sinkage, grouser engagement and actual belt slip remain unverified.
+* **Wheel traction.** The retail ARM64 wheel calculation uses the PS14 and G14 radius, rim radius, mass and friction. The harness estimates wheel inertia as a uniform annulus and supplies a 5,000 kg effective carrier mass, grip, load and torque. The 648 checks cover free rolling, wheel spin, braking, reversal and zero load at 30, 60 and 120 Hz. A loaded wheel can still turn after one brake tick. Six additional sweeps use 49 independent torque samples each. At 10 kN normal load and grip 0.50 the longitudinal force saturated at 5.20 kN for the PS14 and 4.75 kN for the G14. Do not extrapolate these single-wheel numbers to total drawbar pull.
+
+| Face dimensions from | Grains moving forward over 10 cm |
+| --- | ---: |
+| D9 | 172 |
+| G14 | 164 |
+| PS14 | 116 |
+| PB600 | 124 |
+| T320 | 44 |
+| D9 raised | 0 |
+
+The surface, loose-grain and wheel fixtures run independently. They do not turn a cut into loose grains, redeposit them, or feed the measured reaction back into vehicle dynamics. The T320 plate omits its chain and the PS14 plate omits its bowl. The M800 has no comparable grade face. Full chassis collisions, working on a bank, material-dependent tyre grip, tracked traction and actual cut and fill still need validation.
+
 ## Keyboard conventions for the fleet
 
 Keep grade adjustments together by the arrow keys. Preserve the native comma and period offset controls and slash for grade hold. For finer steps, prefer Left Shift with comma and period if the game can distinguish them from the normal steps. Keep the normal adjustment direction. Check for simultaneous activation and conflicts with the active machine, camera and player controls before assigning anything. Leave 1, 2 and 3 available for speed ranges.
