@@ -323,7 +323,7 @@ local function followPitch(a,err,dt,s)
     local goal=err+3.90*math.sin(rad)+.19*math.cos(rad)
     if lastGoal and s and s.v>.12 and not s.skip and not anchor
         and abs(a-lastLift)<(liftRate+1)*dt and abs(goal-lastGoal)<.5*dt then
-        lead=lead+dt/(.11+dt)*((goal-lastGoal)/dt-lead)
+        lead=lead+dt/(.04+dt)*((goal-lastGoal)/dt-lead)
     else
         lead=0
     end
@@ -377,7 +377,7 @@ local function bladeStep(dt,s)
         -- Protect the low corner while rolling or at the tilt stop. Keep
         -- the same crossfall through relief by lifting the whole blade.
         cmd=max(cmd,clamp((max(left,right)-.025)*6,-1,1))
-        local request=abs(cross)>.006 and clamp(-5*cross,-1,1) or 0
+        local request=abs(cross)>.006 and clamp(-9*cross,-1,1) or 0
         bank=valve(request,b,-12.4,12.4,bankRate,dt)
     end
     if ok then

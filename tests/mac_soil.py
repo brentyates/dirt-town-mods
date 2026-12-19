@@ -96,7 +96,42 @@ def evaluate(output,labels):
     return dict(soil=soil,passes=passes,slides=slides)
 
 
-def run_metal(path,fleet,curves,g):
+def settle(exe,directory,env,heights):
+    assert len(heights)==256
+    output=subprocess.check_output([exe,directory,'--settle'],input=' '.join(map(str,heights)),
+                                   text=True,env=env,timeout=30)
+    frames=[list(map(float,line.split()[3:])) for line in output.splitlines()]
+    assert len(frames)==25 and all(len(row)==256 for row in frames)
+    assert max(abs(a-b) for a,b in zip(frames[0],heights))<1e-6
+    assert all(min(row)>=0 and abs(sum(row)-sum(heights))*.25**2<1e-5 for row in frames)
+    return frames[-1]
+
+
+def drain(exe,directory,env,profile):
+    # Bin the swept rake envelope into a two-metre trough. Stockpile
+    # the removed volume separately, then let the banks slump between
+    # passes. This does not model rake transport or lateral discharge.
+    bed=[1.5]*256
+    spoil=0
+    for depth in (.35,.7,1.05):
+        floor=1.5-depth
+        cut=0
+        for j in range(8):
+            for i in range(6,10):
+                k=(4+j)*16+i
+                target=floor+profile[j]
+                cut+=max(0,bed[k]-target)*.25**2
+                bed[k]=min(target,bed[k])
+        spoil+=cut
+        before=bed
+        bed=settle(exe,directory,env,bed)
+        assert cut>0 and abs(sum(bed)*.25**2+spoil-24)<.00005
+        refill=sum(bed[j*16+i]-before[j*16+i] for j in range(4,12) for i in range(6,10))*.25**2
+        assert refill>0
+        print('T320 depth, removed and returned to channel (m, L, L)',depth,round(cut*1000),round(refill*1000))
+
+
+def run_metal(path,fleet,curves,g,profile):
     directory=path.parent/'shaders'
     for name,digest in SHADERS.items():
         if hashlib.sha256((directory/(name+'.metallib')).read_bytes()).hexdigest()!=digest:
@@ -109,6 +144,7 @@ def run_metal(path,fleet,curves,g):
         subprocess.run(['clang++','-std=c++17','-fobjc-arc','-Wall','-Wextra','-Werror',
                         '-framework','Metal','-framework','Foundation',HERE/'mac_soil.mm','-o',exe],check=True)
         output=subprocess.check_output([exe,directory,*args],text=True,env=env,timeout=120)
+        drain(exe,directory,env,profile)
         from mac_push import run_push
         run_push(g,*fleet['sc_d9'],exe,directory,env)
     results=evaluate(output,args[1::5])

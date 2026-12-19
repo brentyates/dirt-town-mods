@@ -103,7 +103,7 @@ local function crossValve(cross, dt)
     if not usable(angle) or math.abs(angle)>10 then return nil end
     if not usable(dt) or dt<=0 or dt>.12 or math.abs(cross)<=.005 then return 0,angle end
     local span = 5*math.max(.10,dt)
-    local demand = math.clamp(-8*cross,-1,1)
+    local demand = math.clamp(-16*cross,-1,1)
     return math.clamp(demand, math.min(0,(-9-angle)/span), math.max(0,(9-angle)/span)),angle
 end
 

@@ -212,8 +212,10 @@ local function followEnds(h,b,c,p,x,err,cross,limit,dt)
     local goalLeft,goalRight=height+halfRise+left,height-halfRise+right
     if lastLeft and usable(dt) and dt>0 and dt<=.12
         and abs(goalLeft-lastLeft)<.55*dt and abs(goalRight-lastRight)<.55*dt then
-        leadLeft=gradeVelocity(leadLeft,goalLeft-lastLeft,dt,.55,.085)
-        leadRight=gradeVelocity(leadRight,goalRight-lastRight,dt,.55,.085)
+        -- Keep the longer filter for changes between terrain samples.
+        local lag=grade.smoothing and .085 or .04
+        leadLeft=gradeVelocity(leadLeft,goalLeft-lastLeft,dt,.55,lag)
+        leadRight=gradeVelocity(leadRight,goalRight-lastRight,dt,.55,lag)
     else
         leadLeft,leadRight=0,0
     end

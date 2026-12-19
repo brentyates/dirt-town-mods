@@ -1,5 +1,5 @@
 """Closed-loop D9 bench. Units are metres, radians, seconds and newtons."""
-from math import sin, cos, radians, isfinite, copysign, asin, atan2
+from math import ceil, sin, cos, radians, isfinite, copysign, asin, atan2
 from pathlib import Path
 import json
 import os
@@ -9,6 +9,7 @@ import tempfile
 
 from mac_fleet import HERE, actuator, orientation, road
 from mac_game import CELLS
+from mac_hydraulics import HydraulicLoad
 from mac_tracks import Tracks
 from mac_support import Suspension
 from mac_dynamics import RigidBody, check_dynamics
@@ -211,6 +212,7 @@ class Tractor:
         self.face=next(b['cut']['face'] for b in bodies if b['name']=='blade')
         self.stations,self.belt_length=self.spring.geometry(self.shoe)
         self.corners=[]
+        self.faces=[]
         for shape in bodies[0]['shape']:
             if not shape.get('ground',True):
                 continue
@@ -221,6 +223,47 @@ class Tractor:
             for dx in (-x,x):
                 for dz in (-z,z):
                     self.corners.append(plus(shape['at'],rotate(axes,(dx,-y,dz))))
+
+            # Sample the underside and both bevels, including interior
+            # points across the ground-enabled boxes at <= one cell spacing.
+            nx,nz=ceil(2*x/CELL),ceil(2*z/CELL)
+            self.faces.append([plus(shape['at'],rotate(axes,(x*(2*i/nx-1),-y,z*(2*j/nz-1))))
+                               for i in range(nx+1) for j in range(nz+1)])
+
+    def belly_contact(self,lane):
+        # Discrete vertical constraints on a fixed bed. The fixture picks
+        # the manifold. Guest Jolt applies each impulse to linear and angular
+        # velocity before advancing the pose. Keep hull and belt loads apart.
+        rows=[]
+        for face in self.faces:
+            if self.origin[1]+min(p[1] for p in face)>.25+abs(self.angle[0])*4+abs(self.angle[2])*2:
+                continue
+            for p in face:
+                r=rotate(self.axes,plus(p,self.com,-1))
+                x,y,z=point=plus(self.pos,r)
+                vx,_,vz=plus(self.speed,cross(self.spin,r))
+                gap=y-ground(lane.cells,x+vx*DT,z+vz*DT)
+                if gap>.04:
+                    continue
+                arm=(-r[2],0,r[0])
+                inverse=1/self.mass+sum(dot(a,arm)**2/j for a,j in zip(self.axes,self.inertia))
+                rows.append((point,r,min(.3,-gap/DT),inverse))
+        impulses=[0.]*len(rows)
+        initial=self.speed[1]
+        for _ in range(40):
+            delta=0
+            for i,(point,r,target,inverse) in enumerate(rows):
+                speed=self.speed[1]+cross(self.spin,r)[1]
+                change=max(-impulses[i],(target-speed)/inverse)
+                if abs(change)<.01:
+                    continue
+                impulses[i]+=change
+                delta=max(delta,abs(change))
+                self.speed,self.spin=self.body.impulse(self.pos,point,(0,1,0),change)
+            if delta<.1:
+                break
+        assert abs((self.speed[1]-initial)*self.mass-sum(impulses))<1
+        return sum(impulses)
 
     def clearance(self,lane,points):
         world=(plus(self.origin,rotate(self.axes,p)) for p in points)
@@ -286,7 +329,7 @@ class Tractor:
             assert abs(n-pred)<max(1,pred*1e-4),(gap,vy,n,pred)
             yield side,r,v,n
 
-    def advance(self,lane,edge,tracks,share,demand,mu):
+    def advance(self,lane,edge,tracks,share,demand,mu,support_hull):
         forward=(sin(self.angle[1]),0,cos(self.angle[1]))
         across=(forward[2],0,-forward[0])
         normal=[0.,0.]
@@ -325,6 +368,7 @@ class Tractor:
         thrust=[sum(f for f,p in zip(forces,points) if p[0]==i) for i in (0,1)]
         active=[i for i,p in enumerate(points) if p[3]>0]
         self.speed,self.spin=tracks.apply(DT,across,active)
+        self.hull_impulse=self.belly_contact(lane) if support_hull else 0
         self.pos,self.rotation=self.body.integrate(self.pos)
         return thrust,resistance
 
@@ -343,11 +387,14 @@ def plugin_step(g,plugin,trim,edge,left,forward):
 
 
 def push(g,item,script,metal,plugin,grip=.55,strength=370000,raised=False,freeze=False,feedback=True,
-         packing=True,preload=False,bearing=1000000):
+         packing=True,preload=False,bearing=1000000,support_hull=False,shared=False):
     g.seat(item)
     g.tool(item)
     tracks=Tracks(g,item)
     vehicle=Tractor(g,item)
+    hydraulics=HydraulicLoad(g,item)
+    hoist=next(ram for ram in item['ram'] if ram['name']=='hoist')
+    pump=resistance=0
     road(g,0,0)
     lane=Lane(vehicle.face,metal,Material(g,strength,bearing),packing,preload)
     g.put(CELLS,'4096f',*([0.]*512+lane.cells+[.15]*2560))
@@ -377,7 +424,7 @@ def push(g,item,script,metal,plugin,grip=.55,strength=370000,raised=False,freeze
         origin=vehicle.origin
         row=[DT,pedal,share,speed,0,*grade,*pins,*body,*axes[1],body[1]-ground(lane.cells,body[0],body[2]),
              command[0],0,0,0,*samples,bl,br,braking,state,cut,tracks.load,applied,*axes[2],*origin,
-             *vehicle.axes[1],*vehicle.axes[2],origin[1]-ground(lane.cells,origin[0],origin[2])]
+             *vehicle.axes[1],*vehicle.axes[2],origin[1]-ground(lane.cells,origin[0],origin[2]),pump]
         print(*row,file=script.stdin,flush=True)
         asks=list(map(float,script.stdout.readline().split()))
         assert len(asks)==3 and asks[2].is_integer() and abs(asks[2])<=11,(tick,asks)
@@ -387,10 +434,20 @@ def push(g,item,script,metal,plugin,grip=.55,strength=370000,raised=False,freeze
             cmd=0 if freeze and tick>=60 else asks[i]
             command[i],_=g.valve(axis,rate,command[i],pins[i],cmd,DT,group=group)
             pins[i]+=.7*(command[i]-pins[i])
+        # Estimated lift torque about the push frame. Include the
+        # neutral gravity moment and previous edge reaction. This input
+        # substitutes for the missing hydraulic constraint solve.
+        pivot=plus(origin,rotate(vehicle.axes,vehicle.pivot))
+        reaction=plus(lane.reaction,vehicle.axes[2],-resistance)
+        torque=254000+dot(cross(plus(edge,pivot,-1),reaction),vehicle.axes[0])
+        pump,_,_,_=hydraulics.read(DT,tracks.load,{'hoist':(asks[0],torque*DT,radians(pins[0]))})
+        watts=pump*hoist['relief']*radians(rams[0][1])
+        if shared:
+            tracks.power_budget(watts)
         old=edge,axes[0]
         if not feedback:
             lane.reaction=ZERO
-        thrust,resistance=vehicle.advance(lane,edge,tracks,share,(l,r),(grip,grip))
+        thrust,resistance=vehicle.advance(lane,edge,tracks,share,(l,r),(grip,grip),support_hull)
         edge,axes=vehicle.pose(pins)
         lane.sweep(old,edge,axes)
         # Compare the current shoe bottoms and current surface, independently
@@ -401,8 +458,8 @@ def push(g,item,script,metal,plugin,grip=.55,strength=370000,raised=False,freeze
         cut=max(0,resistance-(lane.reaction[2] if feedback else 0))*DT
         frames.append(dict(edge=edge,pos=vehicle.origin,angle=vehicle.angle,v=dot(vehicle.axes[2],vehicle.speed),
                belts=tracks.belts,pull=thrust,load=tracks.load,lift=asks[0],force=resistance,soil=-lane.reaction[2],
-               hull=hull,sink=sink,rut=max(lane.rut),volume=lane.cut,grains=lane.grains,bed=lane.cells[16::32]))
-        if hull<=0:
+               hull=hull,impulse=vehicle.hull_impulse,pump=pump,watts=watts,sink=sink,rut=max(lane.rut),volume=lane.cut,grains=lane.grains,bed=lane.cells[16::32]))
+        if hull<=0 and not support_hull:
             # Further motion requires chassis contact against the soil.
             print('D9 hull contact at %.3f s, stopping before the next solve'%(len(frames)*DT))
             break
@@ -430,7 +487,9 @@ def run_push(g,item,source,exe,directory,env):
         for name,options in [('Normal',{}),('Raised',dict(raised=True)),('Loose',dict(grip=.15)),
                              ('Hard',dict(strength=1200000)),('Fixed',dict(grip=.15,freeze=True)),
                              ('Detached',dict(feedback=False)),('Rigid',dict(packing=False)),
-                             ('Preloaded',dict(preload=True)),('Soft',dict(grip=.15,bearing=380000))]:
+                             ('Preloaded',dict(preload=True)),('Soft',dict(grip=.15,bearing=380000)),
+                             ('Belly',dict(grip=.15,bearing=380000,support_hull=True)),
+                             ('Shared',dict(strength=1200000,shared=True))]:
             print(name,flush=True)
             with subprocess.Popen([os.environ.get('LUA','lua'),fixture,'sc_d9',step,'push'],**pipes) as script, \
                  subprocess.Popen([driver],**pipes) as plugin, \
@@ -447,7 +506,10 @@ def run_push(g,item,source,exe,directory,env):
     for key,run in results.items():
         frames=run['frames']
         assert len(frames)==300 or (key=='Soft' and frames[-1]['hull']<=0 and len(frames)>=210)
-        assert all(f['hull']>0 for f in frames[:-1])
+        if key=='Belly':
+            assert min(f['hull'] for f in frames)>-.005
+        else:
+            assert all(f['hull']>0 for f in frames[:-1])
         print(key,'end speed, peak pitch (rad), max rut (mm), mean resistance (kN), peak sink (mm)',
               *(round(v,4) for v in [frames[-1]['v'],max(abs(f['angle'][0]) for f in frames),
                 frames[-1]['rut']*1000,sum(f['force'] for f in frames)/len(frames)/1000,
@@ -494,9 +556,26 @@ def run_push(g,item,source,exe,directory,env):
     preloaded=results['Preloaded']['frames']
     assert sum(f['force'] for f in preloaded[:210])>sum(f['force'] for f in normal)*1.01
     soft=results['Soft']['frames']
+    supported=results['Belly']['frames']
+    assert supported[:210]==soft[:210] and sum(f['impulse'] for f in supported)>1000
+    assert all(f['impulse']>=0 for f in supported) and supported[-1]['v']>.1
+    shared=results['Shared']['frames']
+    assert max(f['watts'] for f in shared)>1000
+    assert any(abs(a['pull'][0]-b['pull'][0])>1 for a,b in zip(shared,results['Hard']['frames']))
+    print('D9 hull support (N s), peak estimated hoist kW',
+          round(sum(f['impulse'] for f in supported)),round(max(f['watts'] for f in shared)/1000,2))
     assert max(abs(f['angle'][0]) for f in soft)>2*max(abs(f['angle'][0]) for f in loose)
     assert all(a['rut']<=b['rut'] for a,b in zip(packed,packed[1:]))
     print('D9 deepest track settlement (mm)',round(packed[-1]['rut']*1000,2))
+    # Feed a central 4 m square of the deposited pile to the installed
+    # flow kernels. Keep the outer lane and spilled grains out of the tray.
+    from mac_soil import settle
+    bed=results['Normal']['final']
+    tray=[.5+bed[32*j+i] for j in range(12,28) for i in range(8,24)]
+    settled=settle(exe,directory,env,tray)
+    moved=sum(max(0,a-b) for a,b in zip(tray,settled))*CELL**2
+    assert moved>.01 and max(settled)<max(tray)
+    print('D9 central pile redistribution (L)',round(1000*moved,1))
     build=HERE.parent/'build'
     build.mkdir(exist_ok=True)
     report=(HERE/'push_report.html').read_text().replace('/*DATA*/',json.dumps(results,separators=(',',':')))

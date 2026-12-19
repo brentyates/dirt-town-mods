@@ -312,10 +312,13 @@ def wheel_contact(g,item,axle,side,spin_inertia,gears):
 
 
 def run_fleet(path,archives=None):
+    from mac_hydraulics import check_load
+    from mac_drawbar import compare
     g=Retail(path)
     machines=fleet(archives)
     for name,(item,source) in machines.items():
         samples=controls(g,item)
+        print(name,check_load(g,item),"retail hydraulic load checks passed")
         moves=valves(g,item)
         holds=grades(g,item) if 'grade_hold' in item else 0
         print(name,samples,'drives,',motion_tests(g),'motion readings,',moves,'valve commands,',holds,'grade poses,',
@@ -327,9 +330,12 @@ def run_fleet(path,archives=None):
     trim_tests(g,machines['sc_d9'][0])
     moving_tests(g,machines)
     curves=wheel_tests(g,machines)
+    from mac_courses import run as run_courses
+    courses=run_courses(g,machines)
+    compare(g,machines)
     if sys.platform=="darwin":
         from mac_soil import run_metal
-        run_metal(path,machines,curves,g)
+        run_metal(path,machines,curves,g,courses["sc_t320"]["shoulder"]["residual"])
 
 
 def compose(axes,angles):
@@ -403,10 +409,12 @@ def actuator(item,name):
     return axis,ram['rate_deg'],group
 
 
-def drive_pass(g,driver,script,item,name,arm,smoothing,hz,speed,lag):
+def drive_pass(g,driver,script,item,name,arm,smoothing,hz,speed,lag,course=None):
     # Model the unsolved parts explicitly. The carrier heaves and rolls
     # over a fixed road. Each joint follows part of its new position demand.
     slope,side=(.08,.02) if hz==30 else (-.08,-.02)
+    if course:
+        slope,side=course.slope,course.side
     road(g,slope,side)
     span,offset=arm
     keys={'sc_prairie':('height','cross_level'),'sc_g14':('raise','roll')}
@@ -417,13 +425,15 @@ def drive_pass(g,driver,script,item,name,arm,smoothing,hz,speed,lag):
     trace=[]
     dt=1/hz
     fraction=1-exp(-dt/lag) if lag else .7
-    for tick in range(int(12*hz/speed)+1):
+    length=course.length if course else 12
+    for tick in range(int(length*hz/speed)+1):
         z=tick*dt*speed
         design=10+slope*z
         pin,roll=map(radians,measured)
-        y=design+.025*sin(z*1.6)+span*sin(pin)+offset*(cos(pin)-1)
+        heave,bank=course.motion(z) if course else (.025*sin(z*1.6),.01*sin(z*.9))
+        y=design+heave+span*sin(pin)+offset*(cos(pin)-1)
         lip=(4,y,z)
-        axes=orientation(0,roll+.01*sin(z*.9),0)
+        axes=orientation(0,roll+bank,0)
         body=[p-sum(o*v[k] for o,v in zip(g.origin,axes)) for k,p in enumerate(lip)]
         g.drive(g.ranges[0],{'travel':1,'smooth':int(smoothing and tick==0)})
         v,left,right,braking,state=g.motion(axes[2],(0,slope*speed,speed),(speed,speed))
@@ -443,6 +453,8 @@ def drive_pass(g,driver,script,item,name,arm,smoothing,hz,speed,lag):
             measured[i]+=fraction*(command[i]-measured[i])
         if tick>=hz:
             errors.append((y-design,g.width*(axes[0][1]-side/hypot(1,side))))
+    if course:
+        return trace,errors
     rms=[sqrt(sum(v*v for v in axis)/len(errors)) for axis in zip(*errors)]
     peak=max(abs(v) for pair in errors for v in pair)
     print(name,'Smooth' if smoothing else 'AUTO',hz,'Hz',lag or 'fast',len(trace),'ticks, RMS centre/bank and peak (mm)',
@@ -455,8 +467,10 @@ def drive_pass(g,driver,script,item,name,arm,smoothing,hz,speed,lag):
     return trace
 
 
+ARMS={'sc_d9':(3.9,.19),'sc_g14':(2.675,-.9),'sc_prairie':(-1.996,-.645),'sc_pb600':(1.379,0)}
+
+
 def moving_tests(g,machines):
-    arms={'sc_d9':(3.9,.19),'sc_g14':(2.675,-.9),'sc_prairie':(-1.996,-.645),'sc_pb600':(1.379,0)}
     lua=os.environ.get('LUA','lua')
     luau=os.environ.get('LUAU') or shutil.which('luau')
     fixture=HERE/'retail_pass.lua'
@@ -467,7 +481,7 @@ def moving_tests(g,machines):
         replay=Path(temp)/'replay.luau'
         subprocess.run(['c++','-std=c++17',HERE/'game_ground.cpp','-o',exe],check=True)
         with subprocess.Popen([exe,'--passes'],**pipes) as driver:
-            for name,arm in arms.items():
+            for name,arm in ARMS.items():
                 if name not in machines:
                     continue
                 item,source=machines[name]

@@ -43,6 +43,12 @@ class Tracks:
         self.belts=(0,0)
         self.load=0
 
+    def power_budget(self,watts):
+        # Explicit sensitivity input. The mod caller supplies full rated
+        # power to the guest by default, even while the pump is loaded.
+        assert 0<=watts<self.power
+        self.g.put(PARAMS+0x6c,'f',self.power-watts)
+
     def scalar(self,index,value):
         self.g.cpu.reg_write(arm.UC_ARM64_REG_S0+index,int.from_bytes(pack('<f',value),'little'))
 

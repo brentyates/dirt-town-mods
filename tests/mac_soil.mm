@@ -91,7 +91,12 @@ static void soil(GPU& g,int scene) {
         // Bedrock, metadata and four layer thicknesses. One loose material.
         int x=i%N-8,z=i/N-8;
         bool mound=scene==1 ? i==mid : scene==2 && abs(x)<=1 && abs(z)<=3;
-        f(cells)[8*i+4]=mound?.8f:.1f;
+        if(scene==3) {
+            float layer=0;
+            std::cin>>layer;
+            check(bool(std::cin)&&std::isfinite(layer)&&layer>=0&&layer<10,"invalid settlement input");
+            f(cells)[8*i+4]=layer;
+        } else f(cells)[8*i+4]=mound?.8f:.1f;
         f(ceiling)[i]=1.e35f;
     }
     auto size=MTLSizeMake(N,N,1);
@@ -120,7 +125,7 @@ static void soil(GPU& g,int scene) {
         if(!tick) initial=volume;
         check(std::abs(volume-initial)<.00001,"soil volume drift");
     }
-    if(scene)check(f(cells)[mid*8+4]<.79f,"mound did not settle");
+    if(scene==1||scene==2)check(f(cells)[mid*8+4]<.79f,"mound did not settle");
 }
 
 // One spatial bin for tool geometry, separate hash bins for the grains.
@@ -319,6 +324,7 @@ int main(int argc,char** argv) {
     @autoreleasepool {
         check(argc>=3,"expected shader directory and shoe width");
         GPU g(argv[1]);
+        if(std::string(argv[2])=="--settle") { soil(g,3); return 0; }
         if(std::string(argv[2])=="--push") return push(g);
         for(int scene=0;scene<3;scene++)soil(g,scene);
         float width=std::stof(argv[2]);

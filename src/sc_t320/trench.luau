@@ -449,7 +449,7 @@ function step(dt)
     -- Never let a falling chassis-rate estimate override a low cutting edge.
     if err>.012 then correction=math.max(0,correction) end
     local rate=pass.surface and height+floor<pass.surface+.12 and .22 or .58
-    local demand=clamp((abs(err)>.003 and 9*err or 0)+correction,-rate,1)
+    local demand=clamp((abs(err)>.003 and 10*err or 0)+correction,-rate,1)
     if pass.guard then demand=math.max(demand,clamp((pass.guard-angle)*1.8,-.2,.65)) end
     -- Keep the chain clearing while the operator brakes. Never deepen
     -- the bite during a braked stop or the first hint of rollback.

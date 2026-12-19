@@ -25,7 +25,8 @@ class Retail(GameMath):
         (0x16322c,0x163484),  # mod grade state and errors
         (0x149b80,0x149f50),  # mod lower edge
         (0x162374,0x162454), (0x163484,0x163550),  # input value and press id
-        (0x1624a8,0x1624e0), (0x162524,0x1625ec),  # engine, brake and speed
+        (0x14ec44,0x14edfc),  # pump and combined load
+        (0x1624a8,0x1625ec),  # engine, brake and speed
         (0x320220,0x320250), (0xecc018,0xecc0e8),  # physics body velocity
         (0x29add4,0x29aea8), (0x29b14c,0x29b3b4), (0x29b5b0,0x29b5bc),  # wheel limits, velocity and inverse mass
         (0x243fe0,0x24433c),  # hydrostatic drive request and power sharing
@@ -66,6 +67,7 @@ class Retail(GameMath):
         # resolve arbitrary host symbols or call through guest pointers.
         cpu=self.cpu
         cpu.mem_map(0x60000,0xd000,UC_PROT_READ|UC_PROT_WRITE)  # stations, contacts and drive histories
+        cpu.mem_map(0x70000,0x8000,UC_PROT_READ|UC_PROT_WRITE)  # private hydraulic test rows
         cpu.mem_map(BASE+RETURN,4096,UC_PROT_READ|UC_PROT_EXEC)
         cpu.mem_map(BASE+0x111b000,4096,UC_PROT_READ|UC_PROT_EXEC)
         for offset in (0x111bbac,0x111b7b0,0x111bcc0,0x111b78c,0x111bf78):

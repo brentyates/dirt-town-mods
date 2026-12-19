@@ -20,12 +20,12 @@ footer{justify-content:space-between;font-size:14px;line-height:1.5}p{margin:4px
 <div class="bar"><button id="play">Replay</button><input aria-label="Test tick" id="seek" type="range" min="0" max="299" value="299"><output></output></div>
 <footer><p id="desc"></p><p>Range 1 &nbsp; / &nbsp; Full forward &nbsp; / &nbsp; 4.376 m blade</p></footer>
 <footer><p>Track sink measures the deepest shoe below the current surface. Settlement measures permanent compression of the bed.</p></footer>
-<footer><p>Offline schematic with a single compound body, synthetic dry soil and a flat blade. The run stops if a lower chassis corner reaches the ground.</p></footer>
+<footer><p>Offline schematic with a single compound body, synthetic dry soil and a flat blade. Belly support uses sampled vertical contacts. Power split assumes a shared engine budget.</p></footer>
 <script>
 const runs=/*DATA*/;
 const $=s=>document.querySelector(s),c=$('canvas').getContext('2d'),seek=$('#seek'),play=$('#play')
 c.scale(2,2)
-const labels={Normal:'Firm soil',Loose:'Low grip',Fixed:'Fixed lift',Hard:'Hard cut',Raised:'Blade up',Detached:'No grain drag',Rigid:'No packing',Preloaded:'Prepacked rise',Soft:'Soft ground'}
+const labels={Normal:'Firm soil',Loose:'Low grip',Fixed:'Fixed lift',Hard:'Hard cut',Raised:'Blade up',Detached:'No grain drag',Rigid:'No packing',Preloaded:'Prepacked rise',Soft:'Soft ground',Belly:'Belly support',Shared:'Power split'}
 const desc={Normal:'AUTO follows the level target as newly cut soil gathers at the blade.',
  Loose:'Both tracks slip. AUTO lifts the edge and forward speed recovers.',
  Fixed:'Same low grip with the lift held from 1.00 s. The belts keep moving after the tractor stops.',
@@ -33,7 +33,9 @@ const desc={Normal:'AUTO follows the level target as newly cut soil gathers at t
  Raised:'The blade clears the rise. Only the tracks can compress the soil.',
  Rigid:'Firm soil with compaction disabled. Compare the edge height and cut volume with Firm soil.',
  Preloaded:'The rise starts at the same height after two seconds under 160 kPa of pressure.',
- Soft:'Lower bearing strength lets the nose sink. The test cannot resolve a grounded chassis.',
+ Soft:'Control run. The tractor sinks until a chassis corner touches the soil.',
+ Belly:'Sampled chassis contacts support the nose. Compare the last half second with Soft ground.',
+ Shared:'The fixture deducts estimated hoist power from the hydrostatic drive. Compare with Hard cut.',
  Detached:'Same firm bed with loose soil reaction disconnected. Cutting resistance still acts on the edge.'}
 let name=Object.hasOwn(runs,location.hash.slice(1))?location.hash.slice(1):'Normal',clock=0
 const ink='#142e30',paper='#fff9e9',grid='#335051',gold='#ffc44e',teal='#65dfc3'
@@ -47,7 +49,7 @@ function circle(x,y,r,col){c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=col;c.fill
 function draw(){
  const run=runs[name],f=run.frames,i=+seek.value,d=f[i],z=d.edge[2]
  $('output').textContent=((i+1)/60).toFixed(2)+' / '+(f.length/60).toFixed(2)+' s'
- $('#desc').textContent=d.hull<=0?'Stopped at chassis contact. Motion beyond this point needs the full collision solver.':desc[name]
+ $('#desc').textContent=name==='Soft'&&d.hull<=0?'Stopped at chassis contact. Select Belly support to compare the response.':desc[name]
  const stats=[['TRAVEL',(d.pos[2]+3.2).toFixed(2)+' m'],['GROUND SPEED',d.v.toFixed(2)+' m/s'],
   ['EDGE HEIGHT',Math.round(d.edge[1]*1000)+' mm'],['TRACK FORCE',Math.round((d.pull[0]+d.pull[1])/1000)+' kN'],
   ['VOLUME CUT',d.volume.toFixed(3)+' m³'],['PITCH',(d.angle[0]*180/Math.PI).toFixed(2)+'°'],

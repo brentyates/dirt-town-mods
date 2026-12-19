@@ -37,6 +37,19 @@ class RigidBody:
         assert all(map(isfinite,(*v,*w)))
         return v,w
 
+    def impulse(self,pos,point,direction,magnitude):
+        # The same retail point-impulse path used by loaded track rows.
+        # No change to station lists or the track speed histories.
+        g=self.g
+        scratch=0x77000
+        g.put(BODY,'4d',*pos,0)
+        g.put(scratch,'4d4f',*point,0,*direction,0)
+        g.put(scratch+0x70,'f',magnitude)
+        g.cpu.reg_write(arm.UC_ARM64_REG_X21,BODY)
+        g.cpu.reg_write(arm.UC_ARM64_REG_X23,scratch)
+        g.run(0x29f208,0x29f44c)
+        return g.read(MOTION,'3f'),g.read(MOTION+16,'3f')
+
     def integrate(self,pos):
         # Supply a single job slice after the dispatcher. Stop before
         # shape bounds, notifications and continuous collision scheduling.

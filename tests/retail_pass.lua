@@ -45,7 +45,7 @@ machine={
     occupied=function()return true end,running=function()return values[35]==2 end,
     braking=function()return values[34]==1 end,grade=function()return grade end,
     forward_speed=function()return values[4] end,track_speed=function()return values[32],values[33] end,
-    drive_load=function()return pushing and values[37] or .4 end,pump_load=function()return .15 end,
+    drive_load=function()return pushing and values[37] or .4 end,pump_load=function()return pushing and values[52] or .15 end,
     cut_force=function()return pushing and values[36] or 0 end,
     lever=lever,pressed=function(k)return k=="smooth" and values[5]==1 end,
     joint=function(k)
@@ -80,7 +80,7 @@ if replay then
     run()
     for i,row in ipairs(replay) do
         local v,w,t=tick(row)
-        local j=pushing and 52 or 36
+        local j=pushing and 53 or 36
         assert(math.abs(v-row[j])<.00001 and math.abs(w-row[j+1])<.00001 and
             (not pushing or t==row[j+2]),id.." Luau mismatch "..i)
     end
@@ -89,7 +89,7 @@ else
     for line in io.lines() do
         local row={}
         for n in line:gmatch("%S+")do row[#row+1]=tonumber(n)end
-        assert(#row==(pushing and 51 or 35))
+        assert(#row==(pushing and 52 or 35))
         io.write(string.format(pushing and "%.16g %.16g %d\n" or "%.16g %.16g\n",tick(row)))
         io.flush()
     end

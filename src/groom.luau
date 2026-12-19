@@ -130,7 +130,7 @@ local function blade(dt,travel)
         -- Avoid dropping the centre while the low end catches up.
         local l,r=gradeEnds(err,cross)
         request=math.max(request,clamp((math.max(l,r)-.04)*7,-1,1))
-        local bank=abs(cross)>.006 and clamp(-6*cross,-1,1) or 0
+        local bank=abs(cross)>.006 and clamp(-10*cross,-1,1) or 0
         roll:ask(limit(bank,machine.joint("ball.tilt"),-7.5,7.5,8,dt),1)
     end
     local demand=limit(request,pin,minPin,maxPin,14,dt)

@@ -119,7 +119,7 @@ function step(dt)
     local rad=math.rad(angle)
     local nominal=1.20-.56*math.cos(rad)+1.84*math.sin(rad)-.45
     local error=clearance-(gap or nominal)
-    local request=abs(error)>.012 and clamp(7*error,-.57,1) or 0
+    local request=abs(error)>.012 and clamp(11*error,-.57,1) or 0
     local v=machine.forward_speed()
     local pulling=valid(v) and v>-.12 and v<.20 and machine.lever("travel")>.65
         and not machine.braking()
