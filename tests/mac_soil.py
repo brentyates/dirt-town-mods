@@ -131,6 +131,31 @@ def drain(exe,directory,env,profile):
         print('T320 depth, removed and returned to channel (m, L, L)',depth,round(cut*1000),round(refill*1000))
 
 
+def sieve(exe,directory,env,item):
+    hopper=next(b for b in item['body'] if b['name']=='box')
+    parts=hopper['shape']
+    selected=[s for s in parts if s.get('grains') or hopper.get('grains')]
+    solid=[dict(at=[0,.17,4],box=[1.5,.03,1.25])]
+    cases=[]
+    for radius in (.05,.112):
+        for shapes in (solid,parts,selected):
+            cases.append(f'{radius} {len(shapes)}')
+            for s in shapes:
+                angle=math.radians(s.get('rot_deg',[0])[0])
+                cases.append(' '.join(map(str,[*s['at'],*s['box'],angle])))
+    output=subprocess.check_output([exe,directory,'--sieve'],input='\n'.join(cases),
+                                   text=True,env=env,timeout=30)
+    runs=[list(map(int,line.split())) for line in output.splitlines()]
+    assert len(runs)==6 and all(n==66 for _,n in runs)
+    for i,diameter in enumerate((10,22.4)):
+        blocked,slats,passed=[m for m,_ in runs[3*i:3*i+3]]
+        print('R30 loose soil',diameter,'cm, through solid, full slats and selected surfaces of 66',
+              blocked,slats,passed)
+        assert blocked==0 and passed==66
+        if i==0: assert slats>0
+        else: assert slats==0
+
+
 def run_metal(path,fleet,curves,g,profile):
     directory=path.parent/'shaders'
     for name,digest in SHADERS.items():
@@ -144,6 +169,8 @@ def run_metal(path,fleet,curves,g,profile):
         subprocess.run(['clang++','-std=c++17','-fobjc-arc','-Wall','-Wextra','-Werror',
                         '-framework','Metal','-framework','Foundation',HERE/'mac_soil.mm','-o',exe],check=True)
         output=subprocess.check_output([exe,directory,*args],text=True,env=env,timeout=120)
+        if 'sc_r30' in fleet:
+            sieve(exe,directory,env,fleet['sc_r30'][0])
         drain(exe,directory,env,profile)
         from mac_push import run_push
         run_push(g,*fleet['sc_d9'],exe,directory,env)

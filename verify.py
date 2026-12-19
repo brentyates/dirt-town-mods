@@ -216,14 +216,14 @@ def main():
                     item.write_text(json.dumps(tomllib.loads((folder/'r30.toml').read_text())))
                     runs=[(soil,seed,subprocess.Popen([node,TESTS/'picker_sim.cjs',rapier,item,folder/'picker.luau',lua,
                            json.dumps(dict(seed=seed,soil=soil,speed=.34,seconds=110,max=1.6,rocks=8,lane=28))],
-                           stdout=subprocess.PIPE,text=True)) for soil in ('drag','pop') for seed in (1,2,3)]
+                           stdout=subprocess.PIPE,text=True)) for soil in ('drag','pop') for seed in (1,2,3,6)]
                     reached=delivered=0
                     for soil,seed,run in runs:
                         result=json.loads(run.communicate()[0].splitlines()[-1])
                         assert run.returncode==0 and result['left']==0 and result['tilt']<10, result
                         reached+=result['fitReached']
                         delivered+=result['fitUp']
-                    assert delivered>=.65*reached,(delivered,reached)
+                    assert reached>0 and delivered>=.65*reached,(delivered,reached)
                     print(f'R30 rock bed delivered {delivered} of {reached} rocks in {len(runs)} runs')
                 else:
                     print('Skipping optional R30 rock bed (set RAPIER3D to a local rapier3d-compat and install node).')

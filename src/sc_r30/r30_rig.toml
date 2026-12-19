@@ -1,5 +1,5 @@
 [path]
-points = [[-1.650001,0.052000], [-1.788441,0.073927], [-1.913329,0.137560], [-2.012441,0.236672], [-2.076075,0.361560], [-2.098002,0.500000], [-2.076075,0.638440], [-2.012441,0.763328], [-1.913329,0.862440], [-1.788441,0.926073], [-1.650001,0.948000], [1.650001,0.948000], [1.788441,0.926073], [1.913329,0.862440], [2.012441,0.763328], [2.076075,0.638440], [2.098002,0.500000], [2.076075,0.361560], [2.012441,0.236672], [1.913329,0.137560], [1.788441,0.073927], [1.650001,0.052000]]
+points = [[-1.650001,0.052000], [1.650001,0.052000], [1.788441,0.073927], [1.913329,0.137560], [2.012441,0.236672], [2.076075,0.361560], [2.098002,0.500000], [2.076075,0.638440], [2.012441,0.763328], [1.913329,0.862440], [1.788441,0.926073], [1.650001,0.948000], [-1.650001,0.948000], [-1.788441,0.926073], [-1.913329,0.862440], [-2.012441,0.763328], [-2.076075,0.638440], [-2.098002,0.500000], [-2.076075,0.361560], [-2.012441,0.236672], [-1.913329,0.137560], [-1.788441,0.073927]]
 
 [[pinned_ram]]
 frame = 0
@@ -28,232 +28,232 @@ rod = "r_tip_rod"
 [[track]]
 node = "l_pad0"
 side = 1
-phase_m = 0.102210
+phase_m = 9.301102
 
 [[track]]
 node = "l_pad1"
 side = 1
-phase_m = 0.306630
+phase_m = 9.096682
 
 [[track]]
 node = "l_pad2"
 side = 1
-phase_m = 0.511050
+phase_m = 8.892262
 
 [[track]]
 node = "l_pad3"
 side = 1
-phase_m = 0.715469
+phase_m = 8.687842
 
 [[track]]
 node = "l_pad4"
 side = 1
-phase_m = 0.919889
+phase_m = 8.483422
 
 [[track]]
 node = "l_pad5"
 side = 1
-phase_m = 1.124309
+phase_m = 8.279003
 
 [[track]]
 node = "l_pad6"
 side = 1
-phase_m = 1.328729
+phase_m = 8.074583
 
 [[track]]
 node = "l_pad7"
 side = 1
-phase_m = 1.533149
+phase_m = 7.870163
 
 [[track]]
 node = "l_pad8"
 side = 1
-phase_m = 1.737568
+phase_m = 7.665743
 
 [[track]]
 node = "l_pad9"
 side = 1
-phase_m = 1.941988
+phase_m = 7.461323
 
 [[track]]
 node = "l_pad10"
 side = 1
-phase_m = 2.146408
+phase_m = 7.256904
 
 [[track]]
 node = "l_pad11"
 side = 1
-phase_m = 2.350828
+phase_m = 7.052484
 
 [[track]]
 node = "l_pad12"
 side = 1
-phase_m = 2.555248
+phase_m = 6.848064
 
 [[track]]
 node = "l_pad13"
 side = 1
-phase_m = 2.759668
+phase_m = 6.643644
 
 [[track]]
 node = "l_pad14"
 side = 1
-phase_m = 2.964087
+phase_m = 6.439224
 
 [[track]]
 node = "l_pad15"
 side = 1
-phase_m = 3.168507
+phase_m = 6.234804
 
 [[track]]
 node = "l_pad16"
 side = 1
-phase_m = 3.372927
+phase_m = 6.030385
 
 [[track]]
 node = "l_pad17"
 side = 1
-phase_m = 3.577347
+phase_m = 5.825965
 
 [[track]]
 node = "l_pad18"
 side = 1
-phase_m = 3.781767
+phase_m = 5.621545
 
 [[track]]
 node = "l_pad19"
 side = 1
-phase_m = 3.986186
+phase_m = 5.417125
 
 [[track]]
 node = "l_pad20"
 side = 1
-phase_m = 4.190606
+phase_m = 5.212705
 
 [[track]]
 node = "l_pad21"
 side = 1
-phase_m = 4.395026
+phase_m = 5.008286
 
 [[track]]
 node = "l_pad22"
 side = 1
-phase_m = 4.599446
+phase_m = 4.803866
 
 [[track]]
 node = "l_pad23"
 side = 1
-phase_m = 4.803866
+phase_m = 4.599446
 
 [[track]]
 node = "l_pad24"
 side = 1
-phase_m = 5.008286
+phase_m = 4.395026
 
 [[track]]
 node = "l_pad25"
 side = 1
-phase_m = 5.212705
+phase_m = 4.190606
 
 [[track]]
 node = "l_pad26"
 side = 1
-phase_m = 5.417125
+phase_m = 3.986186
 
 [[track]]
 node = "l_pad27"
 side = 1
-phase_m = 5.621545
+phase_m = 3.781767
 
 [[track]]
 node = "l_pad28"
 side = 1
-phase_m = 5.825965
+phase_m = 3.577347
 
 [[track]]
 node = "l_pad29"
 side = 1
-phase_m = 6.030385
+phase_m = 3.372927
 
 [[track]]
 node = "l_pad30"
 side = 1
-phase_m = 6.234804
+phase_m = 3.168507
 
 [[track]]
 node = "l_pad31"
 side = 1
-phase_m = 6.439224
+phase_m = 2.964087
 
 [[track]]
 node = "l_pad32"
 side = 1
-phase_m = 6.643644
+phase_m = 2.759668
 
 [[track]]
 node = "l_pad33"
 side = 1
-phase_m = 6.848064
+phase_m = 2.555248
 
 [[track]]
 node = "l_pad34"
 side = 1
-phase_m = 7.052484
+phase_m = 2.350828
 
 [[track]]
 node = "l_pad35"
 side = 1
-phase_m = 7.256904
+phase_m = 2.146408
 
 [[track]]
 node = "l_pad36"
 side = 1
-phase_m = 7.461323
+phase_m = 1.941988
 
 [[track]]
 node = "l_pad37"
 side = 1
-phase_m = 7.665743
+phase_m = 1.737568
 
 [[track]]
 node = "l_pad38"
 side = 1
-phase_m = 7.870163
+phase_m = 1.533149
 
 [[track]]
 node = "l_pad39"
 side = 1
-phase_m = 8.074583
+phase_m = 1.328729
 
 [[track]]
 node = "l_pad40"
 side = 1
-phase_m = 8.279003
+phase_m = 1.124309
 
 [[track]]
 node = "l_pad41"
 side = 1
-phase_m = 8.483422
+phase_m = 0.919889
 
 [[track]]
 node = "l_pad42"
 side = 1
-phase_m = 8.687842
+phase_m = 0.715469
 
 [[track]]
 node = "l_pad43"
 side = 1
-phase_m = 8.892262
+phase_m = 0.511050
 
 [[track]]
 node = "l_pad44"
 side = 1
-phase_m = 9.096682
+phase_m = 0.306630
 
 [[track]]
 node = "l_pad45"
 side = 1
-phase_m = 9.301102
+phase_m = 0.102210
 
 [[wheel]]
 node = "l_roller0"
@@ -303,232 +303,232 @@ radius_m = 0.155
 [[track]]
 node = "r_pad0"
 side = -1
-phase_m = 0.102210
+phase_m = 9.301102
 
 [[track]]
 node = "r_pad1"
 side = -1
-phase_m = 0.306630
+phase_m = 9.096682
 
 [[track]]
 node = "r_pad2"
 side = -1
-phase_m = 0.511050
+phase_m = 8.892262
 
 [[track]]
 node = "r_pad3"
 side = -1
-phase_m = 0.715469
+phase_m = 8.687842
 
 [[track]]
 node = "r_pad4"
 side = -1
-phase_m = 0.919889
+phase_m = 8.483422
 
 [[track]]
 node = "r_pad5"
 side = -1
-phase_m = 1.124309
+phase_m = 8.279003
 
 [[track]]
 node = "r_pad6"
 side = -1
-phase_m = 1.328729
+phase_m = 8.074583
 
 [[track]]
 node = "r_pad7"
 side = -1
-phase_m = 1.533149
+phase_m = 7.870163
 
 [[track]]
 node = "r_pad8"
 side = -1
-phase_m = 1.737568
+phase_m = 7.665743
 
 [[track]]
 node = "r_pad9"
 side = -1
-phase_m = 1.941988
+phase_m = 7.461323
 
 [[track]]
 node = "r_pad10"
 side = -1
-phase_m = 2.146408
+phase_m = 7.256904
 
 [[track]]
 node = "r_pad11"
 side = -1
-phase_m = 2.350828
+phase_m = 7.052484
 
 [[track]]
 node = "r_pad12"
 side = -1
-phase_m = 2.555248
+phase_m = 6.848064
 
 [[track]]
 node = "r_pad13"
 side = -1
-phase_m = 2.759668
+phase_m = 6.643644
 
 [[track]]
 node = "r_pad14"
 side = -1
-phase_m = 2.964087
+phase_m = 6.439224
 
 [[track]]
 node = "r_pad15"
 side = -1
-phase_m = 3.168507
+phase_m = 6.234804
 
 [[track]]
 node = "r_pad16"
 side = -1
-phase_m = 3.372927
+phase_m = 6.030385
 
 [[track]]
 node = "r_pad17"
 side = -1
-phase_m = 3.577347
+phase_m = 5.825965
 
 [[track]]
 node = "r_pad18"
 side = -1
-phase_m = 3.781767
+phase_m = 5.621545
 
 [[track]]
 node = "r_pad19"
 side = -1
-phase_m = 3.986186
+phase_m = 5.417125
 
 [[track]]
 node = "r_pad20"
 side = -1
-phase_m = 4.190606
+phase_m = 5.212705
 
 [[track]]
 node = "r_pad21"
 side = -1
-phase_m = 4.395026
+phase_m = 5.008286
 
 [[track]]
 node = "r_pad22"
 side = -1
-phase_m = 4.599446
+phase_m = 4.803866
 
 [[track]]
 node = "r_pad23"
 side = -1
-phase_m = 4.803866
+phase_m = 4.599446
 
 [[track]]
 node = "r_pad24"
 side = -1
-phase_m = 5.008286
+phase_m = 4.395026
 
 [[track]]
 node = "r_pad25"
 side = -1
-phase_m = 5.212705
+phase_m = 4.190606
 
 [[track]]
 node = "r_pad26"
 side = -1
-phase_m = 5.417125
+phase_m = 3.986186
 
 [[track]]
 node = "r_pad27"
 side = -1
-phase_m = 5.621545
+phase_m = 3.781767
 
 [[track]]
 node = "r_pad28"
 side = -1
-phase_m = 5.825965
+phase_m = 3.577347
 
 [[track]]
 node = "r_pad29"
 side = -1
-phase_m = 6.030385
+phase_m = 3.372927
 
 [[track]]
 node = "r_pad30"
 side = -1
-phase_m = 6.234804
+phase_m = 3.168507
 
 [[track]]
 node = "r_pad31"
 side = -1
-phase_m = 6.439224
+phase_m = 2.964087
 
 [[track]]
 node = "r_pad32"
 side = -1
-phase_m = 6.643644
+phase_m = 2.759668
 
 [[track]]
 node = "r_pad33"
 side = -1
-phase_m = 6.848064
+phase_m = 2.555248
 
 [[track]]
 node = "r_pad34"
 side = -1
-phase_m = 7.052484
+phase_m = 2.350828
 
 [[track]]
 node = "r_pad35"
 side = -1
-phase_m = 7.256904
+phase_m = 2.146408
 
 [[track]]
 node = "r_pad36"
 side = -1
-phase_m = 7.461323
+phase_m = 1.941988
 
 [[track]]
 node = "r_pad37"
 side = -1
-phase_m = 7.665743
+phase_m = 1.737568
 
 [[track]]
 node = "r_pad38"
 side = -1
-phase_m = 7.870163
+phase_m = 1.533149
 
 [[track]]
 node = "r_pad39"
 side = -1
-phase_m = 8.074583
+phase_m = 1.328729
 
 [[track]]
 node = "r_pad40"
 side = -1
-phase_m = 8.279003
+phase_m = 1.124309
 
 [[track]]
 node = "r_pad41"
 side = -1
-phase_m = 8.483422
+phase_m = 0.919889
 
 [[track]]
 node = "r_pad42"
 side = -1
-phase_m = 8.687842
+phase_m = 0.715469
 
 [[track]]
 node = "r_pad43"
 side = -1
-phase_m = 8.892262
+phase_m = 0.511050
 
 [[track]]
 node = "r_pad44"
 side = -1
-phase_m = 9.096682
+phase_m = 0.306630
 
 [[track]]
 node = "r_pad45"
 side = -1
-phase_m = 9.301102
+phase_m = 0.102210
 
 [[wheel]]
 node = "r_roller0"

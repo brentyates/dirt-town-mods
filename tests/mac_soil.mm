@@ -320,11 +320,65 @@ static int push(GPU& g) {
     return 0;
 }
 
+// Drop a layer through the lifted picker. One spatial bin indexes the
+// actual boxes, with the same packed offsets as Bed::plate above.
+static int sieve(GPU& g) {
+    float radius;
+    int n;
+    while(std::cin>>radius>>n){
+        check(radius>=.04f && radius<=.14f && n>0 && n<=32,"invalid screen");
+        Bed b(g,.45f);
+        f(b.p)[5]=radius;
+        f(b.p)[6]=.65f;
+        u(b.p)[2]=n;
+        auto bin=u(b.tools)+1376*4;
+        f(b.tools)[1376*4]=.125f;
+        bin[1]=65537; bin[2]=7000; bin[3]=7001;
+        u(b.tools)[7000]=n;
+        for(int i=0;i<n;i++){
+            u(b.tools)[7001+i]=i;
+            auto box=f(b.tools)+1377*4+28*i;
+            for(int j=0;j<3;j++) std::cin>>box[j];
+            for(int j=0;j<3;j++) std::cin>>box[16+j];
+            float a=0;
+            check(bool(std::cin>>a),"missing picker geometry");
+            box[4]=1;
+            box[9]=box[14]=std::cos(a);
+            box[10]=std::sin(a);
+            box[13]=-box[10];
+            box[0]+=4;
+            box[1]+=1;
+        }
+        // Centre one row on the slots, the other between slot and bar.
+        constexpr int count=11*6;
+        u(b.p)[0]=u(b.p)[10]=count;
+        for(int i=0;i<count;i++){
+            auto a=f(b.grains)+12*i;
+            a[0]=4+(i%11-5)*.26f+((i/11)%2)*.085f;
+            a[1]=1.52f;
+            a[2]=3.22f+(i/11)*.31f;
+            u(b.grains)[12*i+7]=1;
+            u(b.grains)[12*i+11]=10<<8;
+        }
+        for(int tick=0;tick<60;tick++) b.step(count);
+        int through=0;
+        for(int i=0;i<count;i++){
+            auto a=f(b.grains)+12*i;
+            check(u(b.grains)[12*i+7] && a[1]>0 && a[1]<3 &&
+                  std::abs(a[0]-4)<1.51f && a[2]>2.8f && a[2]<5.25f,"grain left sieve");
+            if(a[1]<.8f) through++;
+        }
+        printf("%d %d\n",through,count);
+    }
+    return 0;
+}
+
 int main(int argc,char** argv) {
     @autoreleasepool {
         check(argc>=3,"expected shader directory and shoe width");
         GPU g(argv[1]);
         if(std::string(argv[2])=="--settle") { soil(g,3); return 0; }
+        if(std::string(argv[2])=="--sieve") return sieve(g);
         if(std::string(argv[2])=="--push") return push(g);
         for(int scene=0;scene<3;scene++)soil(g,scene);
         float width=std::stof(argv[2]);

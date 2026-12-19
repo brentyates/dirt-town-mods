@@ -9,7 +9,7 @@ local ARM,REACH=1.65,1.55
 local ARM_REST,REACH_REST=.2260044270568563,-1.6859147505655399
 local PATH={{5.10,1.80},{5.25,.24},{4.55,.38},{3.50,.50},{3.65,1.85}}
 local LOOP=#PATH
-local TRAVEL_HEIGHT,CAGE=.75,2.1
+local CAGE=2.1
 
 local depth=.20
 local picking,ready=false,false
@@ -17,7 +17,8 @@ local u,over=0,0
 local cycling,tries,still,lastU=false,0,0,0
 local seen,moved,slow=false,0,0
 local sweep=0
-local attitude,stalled,warned=0,0,false
+local attitude,stalled,warned=nil,0,false
+local parked=true
 local relief,trace=0,0
 local picked,jammed,full=0,0,false
 local closing=0
@@ -49,9 +50,15 @@ local function along(s)
     local i=math.floor(s)
     local a,b,k=PATH[i+1],PATH[(i+1)%LOOP+1],s-i
     local z,y=a[1]+k*(b[1]-a[1]),a[2]+k*(b[2]-a[2])
-    if s>.999 and s<3.001 then y=y+over end
     local dz,dy=b[1]-a[1],b[2]-a[2]
-    return z,y,math.sqrt(dz*dz+dy*dy)
+    if s>=1 and s<3 then
+        y=y+over
+    elseif s>=3 and s<4 then
+        -- Climb out from the actual bypass height. Removing the offset at
+        -- the rear corner used to send the teeth back down into the load.
+        y,dy=y+(1-k)*over,dy-over
+    end
+    return z,y,math.max(.1,math.sqrt(dz*dz+dy*dy))
 end
 
 local function drive(ram,request,angle,lo,hi,rate,dt)
@@ -88,24 +95,27 @@ local function rockContact()
     return rock,inside
 end
 
-local function lipHeight(lift,curl)
+local function lipHeight()
     local p,base=box:position(),carrier:position()
     local ok,h=pcall(function() return box:height() end)
     if ok and valid(h) and valid(p.y) and h~=p.y and h>-1 and h<5 then
         local dx,dy,dz=p.x-base.x,p.y-base.y,p.z-base.z
         if dx*dx+dy*dy+dz*dz>=4 then return h end
     end
+end
+
+local function armHeight(lift,curl)
     local a,b=rad(lift),rad(lift+curl)
     return 2.05+3.97*sin(a)-1.43*cos(a)+1.73*sin(b)-.48*cos(b)
 end
 
 local function resetCycle()
-    cycling,tries,still,over=false,0,0,0
+    cycling,tries,still,over,lastU=false,0,0,0,0
     seen,moved,slow,sweep=false,0,0,0
 end
 
 local function startCycle()
-    cycling,still,over,sweep=true,0,0,0
+    cycling,still,over,sweep,lastU=true,0,0,0,0
     u=0
 end
 
@@ -145,12 +155,12 @@ local function rakeCycle(dt,v,z,y,contact,inside)
     elseif u>=1 and u<3 and still>.55 then
         over=over+.18
         still,lastU=0,u
-        if over>1.25 then u,lastU=3,3 end
+        if over>1.25 then over,u,lastU=1.25,3,3 end
     elseif u>=3 and still>.9 then
         u=math.min(LOOP,u+.25)
         still,lastU=0,u
     end
-    if u>=3 and over>0 then over=0 end
+    if u>=4 then over=0 end
     if u>=LOOP-.001 then
         picked=picked+1
         jammed=inside and jammed+1 or 0
@@ -176,6 +186,7 @@ function step(dt)
     if not (valid(lift) and valid(curl) and valid(a) and valid(b)) or not live then
         if on then machine.release("pick") end
         picking,ready=false,false
+        parked,attitude,closing=true,nil,0
         resetCycle()
         hoist:ask(0,1) tip:ask(0,1) shoulder:ask(0,1) elbow:ask(0,1)
         return
@@ -191,26 +202,34 @@ function step(dt)
     end
     local z,y=tipAt(a,b)
     local pose=lift+curl
+    if not attitude then attitude=pose end
     local v=machine.forward_speed()
     if not valid(v) then v=0 end
     local travel=machine.lever("travel")
 
     if on and not picking then
         resetCycle()
+        parked=false
         u,relief,stalled,warned,ready,picked=0,0,0,false,false,0
         jammed,full,closing=0,false,0
     elseif picking and not on then
         resetCycle()
         attitude=math.max(pose,14)
-        closing=4
+        -- A pull already behind the lip retains the load. Do not reopen
+        -- the rake and make another circuit while the operator lifts.
+        if u>=CAGE and u<4 and y<.70 then
+            u,closing=math.min(u,3),0
+        else
+            closing=4
+        end
     end
     picking=on
 
     if picking then
         local ok,contact,inside=pcall(rockContact)
         if not ok then contact,inside=nil,false end
-        local read,height=pcall(lipHeight,lift,curl)
-        if not read then height=0 end
+        local read,height=pcall(lipHeight)
+        if not read or not valid(height) then height=armHeight(lift,curl) end
         local pushing=travel>.65 and not machine.braking()
         if pushing and ready and v<.12 then stalled=stalled+dt
         elseif v>.25 or not pushing then stalled,warned=0,false end
@@ -250,12 +269,14 @@ function step(dt)
             drive(tip,abs(attitude-pose)>.25 and .14*(attitude-pose) or 0,curl,-100,28,26,dt)
         end
         if abs(handRake)>.06 then
+            if parked then u=CAGE end
+            parked=false
             over=0
             advance(dt,1.7*handRake,z,y)
             u=u%LOOP
             closing=0
-        elseif pose<-14 then
-            u,closing=0,0
+        elseif handCurl<-.06 then
+            u,closing,parked=0,0,false
         elseif closing>0 then
             closing=closing-dt
             if u<CAGE or u>CAGE+.15 then
@@ -265,6 +286,11 @@ function step(dt)
                 closing=0
             end
         end
+    end
+    if parked then
+        shoulder:ask(0,1)
+        elbow:ask(0,1)
+        return
     end
     local tz,ty=along(u)
     local ta,tb=anglesFor(tz,ty)

@@ -40,7 +40,7 @@ Use **Left Shift + /** for terrain smoothing on the D9, G14, PS14 or PB600 with 
 
 | ZIP in `dist/` | Contents |
 | --- | --- |
-| Prairie-Rockhound-R30-v1-Mac | Tracked rock picker with a 3 m comb, automatic rake and a high-dump hopper |
+| Prairie-Rockhound-R30-v2-Mac | Tracked rock picker with a 3 m comb, automatic rake and a high-dump hopper |
 | Prairie-Channel-T320-v12-Mac | 1 m chain trencher with progressive digging, stall relief, cross-levelling and left discharge |
 | Prairie-D9-v22-Mac | High-drive crawler with semi-U blade, automatic bite reduction and compact rear counterweight |
 | PistenBully-600-Select-v10-Mac | [Local build](models/README.md#pistenbully-600-select) from the private simulator model with folding blade wings, grade hold and a passive rear finisher |
@@ -50,16 +50,16 @@ Use **Left Shift + /** for terrain smoothing on the D9, G14, PS14 or PB600 with 
 
 Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
 
-### Prairie Rockhound R30 v1
+### Prairie Rockhound R30 v2
 
 ![R30 rock picker](docs/R30.jpg)
 
-The R30 combs rocks out of the top of the ground, rakes them back into a slatted hopper and lifts them to dump. Dirt falls through the 19 cm gaps. It suits rocks up to about 1.5 m long. This version has been tested offline only.
+The R30 combs rocks out of the top of the ground, rakes them back into a slatted hopper and lifts them to dump. The front tines have 19 cm gaps. Loose soil can pass through the comb and hopper floor while rocks ride on the bars. It suits rocks up to about 1.5 m long. This version has been tested offline only.
 
 1. Select **1**, line up on the rocks and press **/**. The comb drops 20 cm into the ground and the rake opens.
 2. Hold forward. When the comb meets a rock the rake reaches over it and pulls it in. Keep moving while it works.
-3. When **Hopper is full** appears, or at the end of the pass, press **/** again. The rake closes over the load and the hopper rolls back.
-4. Hold **W** to lift. The hopper stays level. Drive to the pile and hold **Q** to dump. The rake opens as the hopper tips.
+3. When **Hopper is full** appears, or at the end of the pass, press **/** again. The hopper rolls back. If the rake has already pulled the rocks inside, it stays down over them.
+4. Hold **W** to lift. The hopper stays level. Drive to the pile and hold **Q** to dump. The rake starts opening as soon as you press **Q**. Hold **E** to roll back.
 
 | Key | Action |
 | --- | --- |
@@ -69,7 +69,7 @@ The R30 combs rocks out of the top of the ground, rakes them back into a slatted
 | Comma / period | Comb 5 cm deeper / shallower (5–35 cm) |
 | W / S | Raise / lower the arms, releasing AUTO |
 | Q / E | Dump / roll back the hopper, releasing AUTO |
-| A / D | Reach the rake out / pull it in. AUTO keeps the comb depth |
+| A / D | Move the rake forward / backward through its cycle. AUTO keeps the comb depth |
 
 If the machine stops, AUTO eases the comb up to 45 cm until it moves again. **Rock is too big, go around it** means that was not enough. Back up before steering around. Go over the ground twice in heavy rock and slow down over humps, where the comb lifts out of hollows. The R30 does not follow grade sticks and does not need the Mac plugin. [Test results and limits](docs/engineering.md#r30-rock-picker).
 

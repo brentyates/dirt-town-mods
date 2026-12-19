@@ -17,10 +17,18 @@ for i in range(n):
 first=24+64*n
 v0=first+20*groups
 i0=v0+28*nv
+# Measure the actual local Z extent of the telescoping parts in the ZIP.
+names=list(parts)
+lengths={}
 for i in range(groups):
     part,slot,start,size,base=unpack_from('<5I',raw,first+i*20)
     assert part<n and slot in (5,10) and start+size<=ni and size%3==0
-    assert base+max(unpack_from(f'<{size}I',raw,i0+start*4))<nv
+    indices=unpack_from(f'<{size}I',raw,i0+start*4)
+    assert base+max(indices)<nv
+    key=names[part]
+    if key.endswith(('_case','_rod')):
+        end=max(unpack_from('<f',raw,v0+(base+j)*28+8)[0] for j in set(indices))
+        lengths[key]=max(lengths.get(key,0),end)
 
 bodies={b['name']:b for b in item['body']}
 joints={j['name']:j for j in item['joint']}
@@ -42,8 +50,13 @@ assert 27000<mass<28500
 box=bodies['box']
 assert 'cut' in box and 'friction' not in box and 'solver' not in box and 'grains' not in box
 tines=sorted((s for s in box['shape'] if s['at'][2]>4.7 and s['box'][0]<.04),key=lambda s:s['at'][0])
-bars=sorted((s for s in box['shape'] if 3.5<s['at'][2]<3.65 and s['box'][0]<.04),key=lambda s:s['at'][0])
+bars=sorted((s for s in box['shape'] if 3.5<s['at'][2]<3.65 and s['box'][1]<.06),key=lambda s:s['at'][0])
 assert len(tines)==len(bars)==12
+for tine,bar in zip(tines,bars):
+    assert tine['at'][0]==bar['at'][0] and bar['box'][0]==.0475
+    assert not tine.get('grains') and not bar.get('grains')
+walls=[s for s in box['shape'] if s not in bars+tines]
+assert len(walls)==6 and all(s.get('grains') for s in walls)
 gaps=[b['at'][0]-a['at'][0]-a['box'][0]-b['box'][0] for a,b in zip(tines,tines[1:])]
 assert max(gaps)<.20 and min(gaps)>.15
 track,=item['track_pair']
@@ -162,6 +175,16 @@ for ram in rig['pinned_ram']:
     pin=(joint['at'][2],joint['at'][1])
     spans=[dist((p[2],p[1]),turn((q[2],q[1]),pin,k)) for k in range(joint['min_deg'],joint['max_deg']+1)]
     assert max(spans)/min(spans)<1.85
+    case,rod=lengths[ram['barrel']],lengths[ram['rod']]
+    assert case+rod>max(spans)+.015 and max(case,rod)<min(spans)-.08
+    if joint['name']=='curl_pin':
+        # The cross tube used to pass through the tilt rods when dumping.
+        brace,=[b for b in bodies['boom']['shape'] if b['box'][0]>1]
+        z0,y0=brace['at'][2],brace['at'][1]
+        for k in range(joint['min_deg'],joint['max_deg']+1):
+            z,y=turn((q[2],q[1]),pin,k)
+            t=max(0,min(1,(z0-p[2])/(z-p[2])))
+            assert abs(y0-(p[1]+t*(y-p[1])))>brace['box'][1]+.075
     stroke[ram['barrel'][2:-5]]=(min(spans),max(spans))
 assert len(rig['pinned_ram'])==4 and set(stroke)=={'hoist','tip'}
 
@@ -176,10 +199,27 @@ assert sum(radians(r['rate_deg'])*r['relief'] for r in item['ram'])<1.75*engine[
 keys=[k.strip() for c in item['control'] for k in (c.get('key','').split(' / ') if c.get('key')!='/' else ['/']) if k.strip()]
 assert len(keys)==len(set(keys)) and not set(keys)&{'1','2','3'}
 pick,=(c for c in item['control'] if c['name']=='pick')
+# First key drives the positive direction. Dump requests negative curl.
+assert next(c['key'] for c in item['control'] if c['name']=='curl')=='E / Q'
 assert (pick['kind'],pick['key'])==('toggle','/')
 
 path=rig['path']['points']
 length=sum(dist(a,b) for a,b in zip(path,path[1:]+path[:1]))
+# Dirt Town subtracts signed belt travel from the starting phase.
+segments=list(zip(path,path[1:]+path[:1]))
+bottom=min(y for z,y in path)
+assert any(a[1]==b[1]==bottom and b[0]>a[0] for a,b in segments)
+for shoe in rig['track']:
+    phase=shoe['phase_m']
+    for start,end in segments:
+        span=dist(start,end)
+        if phase<=span:
+            z,y=(u+(v-u)*phase/span for u,v in zip(start,end))
+            assert dist(parts[shoe['node']][1][1:],(y,z))<1e-5
+            break
+        phase-=span
+    else:
+        raise AssertionError(shoe)
 nodes=[row['node'] for row in rig['track']+rig['wheel']]
 assert len(set(nodes))==len(nodes)
 for side in (-1,1):

@@ -20,6 +20,36 @@ The R30 is a 27.8 t tracked carrier with lift arms, a combing hopper and a two-l
 
 **Controller.** [picker.luau](../src/picker.luau) holds the tines 20 cm deep from the ground reading at the hopper. It falls back to the arm angles if that reading fails. A rake cycle starts when something other than ground, soil, trees or another machine touches the front of the comb. If contact readings are unavailable the rake cycles every 1.2 m. A blocked rake raises its path and passes over the rock.
 
+### R30 v2 review
+
+**Soil separation.** Only the back and side plates opt into loose-grain contact. The comb and floor still collide with rigid rocks. This lets loose soil pass even where an individual simulated clod is wider than a gap. The 12 front tines keep their 19 cm openings. The hopper floor uses 95 mm bars with 16.5 cm gaps after a small rock wedged between the original bars during a dump.
+
+The Mac test drops a layer of 66 grains over the level, raised comb and hopper for one second using the installed Metal kernels. The fixture builds the contact list from the packaged shape flags. It compares that list with a solid floor and with every bar enabled. Both diameters are test inputs. The test does not exercise the game's vehicle loader, conversion of intact ground to loose soil or a moving load mixed with rocks.
+
+| Test grain diameter | Through solid floor | Through fully colliding bars | Through v2 |
+| --- | ---: | ---: | ---: |
+| 10 cm | 0 | 33 | 66 |
+| 22.4 cm | 0 | 0 | 66 |
+
+**Controls.** The rake stays over a load when leaving AUTO late in a pull. It clears a blockage without dropping abruptly back into it and opens as soon as the driver requests a dump. The default positive curl key is E for rollback and Q dumps. A and D step through the rake cycle in opposite directions. A seat change clears old lift and rake targets. Missing pose readings fall back to arm geometry. The packaged controller runs in Lua and Luau at 30, 60 and 120 Hz.
+
+**Model.** The boom brace and front deck clear the hydraulic rods in the tested lift and dump poses. The mesh check measures actual rod overlap and verifies the starting position of all 92 track shoes after correcting belt travel. The cab has an open interior, seat, levers, mirrors and wiper. Lamp positions follow the housings. The loaded image uses a simulated pass. Power, mass, hydraulic rates and speed ranges are unchanged.
+
+**Rock pickup.** With Rapier 0.21, each version drove the same 24 range 1 beds of eight rocks. The first 12 guided the choice of floor slats. The second 12 used fresh seeds. Counts include every rock inside at dump height, including oversized rocks. Slow time counts picking below 0.1 m/s after the first six seconds, including reversing. The simulator estimates soil forces and tests the rock bodies separately from the Metal grain test.
+
+| Bed seeds, both soil types | v1 raised | v2 raised | v1 left after tipping | v2 left after tipping |
+| --- | ---: | ---: | ---: | ---: |
+| 1–6 | 78 of 96 | 86 of 96 | 1 | 0 |
+| 7–12 | 69 of 96 | 77 of 96 | 0 | 0 |
+
+Total slow time fell from 522 s to 402 s. Some individual beds still performed worse. On loose seed 1, v2 lifted three rocks and v1 lifted six. Large buried rocks can still stop the machine. The shorter verification run uses seeds 1, 2, 3 and 6 and counts only in-size rocks reached. V2 raised 52 of 58.
+
+**Verification and installation.** All seven packages passed `python3 verify.py --retail` with the Rapier bed and Mac switch SDK enabled. The R30 passed 105 drive, 90 paired track, 75 hydraulic load and 240 valve checks against the installed code. On December 19, 2026, R30 v1 was backed up outside the mods folder and all six installed v2 files matched the archive. Dirt Town stayed closed.
+
+**Still to confirm in Dirt Town.** Check that the picker appears at the trailer and rolls its tracks in the direction of travel. In range 1, try a strip of loose soil, then a half-buried rock. Lift and check for retained dirt. Confirm the rake starts on contact, holds when AUTO is cancelled and opens immediately on dump. The game log's `R30` line records speed, depth, contact and rake position.
+
+### R30 v1 baseline
+
 **Rock bed.** [picker_sim.cjs](../tests/picker_sim.cjs) drives the shipped controller against loose and buried convex rocks in the Rapier physics engine. Each row is nine 28 m passes with eight rocks in a 2.3 m strip, up to 1.6 m long. “Delivered” means still in the hopper at dump height, as a share of the rocks the comb reached. Firm soil keeps dragging on a freed rock. Loose soil lets it rise.
 
 | Run | Firm soil | Loose soil |
@@ -35,7 +65,7 @@ Everything raised left the hopper when dumped. The machine did not tip over. Roc
 
 **Checks.** All seven archives passed `python3 verify.py --retail` with the optional rock bed enabled through `RAPIER3D`. That bed uses made-up rock sizes and delivered 42 of 46. The drive, track and hydraulic checks run the game's own code. The optional Mac switch SDK checks were skipped.
 
-**Outstanding.** R30 v1 and T320 v12 were installed on December 19, 2026. The installed files matched the verified packages and T320 v11 was backed up. The R30 has not been driven in the game. Check that it appears at the trailer, that a half-buried rock comes loose in range 1, that the rake starts on contact and that the hopper empties. The trace line starting with `R30` in the game log records speed, depth, contact and rake position.
+**Installation history.** R30 v1 and T320 v12 were installed on December 19, 2026. The installed files matched the verified packages and T320 v11 was backed up.
 
 **T320 v12.** The game log showed `[[body]] 'bar' cuts and has a box of half extents [0.47, 0.017, 0.8]` on every load and refused T320 v11. Four guide plates are now 0.02 m, the game's minimum. [verify.py](../verify.py) checks this for every cutting body. The trencher has not been driven since the fix.
 

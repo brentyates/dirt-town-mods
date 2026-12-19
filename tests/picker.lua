@@ -19,7 +19,10 @@ print=function(text)
     s.cycles=assert(tonumber(text:match('cycles=(%d+)')))
     s.relief=assert(tonumber(text:match('relief=([%d.]+)')))
 end
-local box={position=origin,
+local box={position=function()
+        if s.nopose then error('missing pose') end
+        return origin()
+    end,
     forward=function()
         local b=math.rad(s.lift_pin+s.curl_pin)
         return {x=0,y=math.sin(b),z=math.cos(b)}
@@ -186,6 +189,41 @@ for _,hz in ipairs{30,60,120} do
     assert(s.lift_pin+s.curl_pin<=-45)
     z,y=rake()
     assert(y>1.5,y)
+
+    -- Stopping late in a pull must not open the rake for a second pass.
+    for _,time in ipairs({1.8,2.1,2.3}) do
+        reset(hz)
+        auto()
+        run(2)
+        rock(.2)
+        run(time)
+        local z,y=rake()
+        assert(z<4.35 and y<.65)
+        s.rows,s.pick,s.lift={},0,1
+        run(2,function()
+            local reach,height=rake()
+            assert(reach<4.4 and height<.75,'lost the load while lifting')
+        end)
+        s.lift,s.curl=0,-1
+        tick()
+        assert(ask.tip<0 and (ask.shoulder>0 or ask.elbow>0),'dump did not open rake')
+        run(2)
+        assert(select(2,rake())>1.5)
+    end
+
+    -- On seat changes keep the actual curl and rake rather than resuming
+    -- an old closing timer or levelling a tipped load without input.
+    reset(hz)
+    auto()
+    s.pick=0
+    run(.2)
+    s.seat=false
+    tick()
+    s.seat,s.lift_pin,s.curl_pin,s.shoulder,s.elbow=true,22,-38,19,-12
+    run(1,still)
+    s.pick,s.nopose=1,true
+    run(5)
+    assert(math.abs(origin().y-.03)<.025,'lost the arm-angle fallback')
 
     reset(hz)
     local before={rake()}
