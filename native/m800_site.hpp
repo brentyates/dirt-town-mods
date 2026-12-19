@@ -22,6 +22,7 @@ struct Observation {
     double speed=0;
     float torn=0;
     Load hit{};
+    float additional=0;
     bool powered() const { return running && engaged && std::abs(speed)>90; }
 };
 
@@ -34,7 +35,7 @@ inline float cuttingImpulse(const Observation& o) {
         o.drum==invalid || o.hit.source!=o.drum || o.hit.target!=o.target ||
         !(o.hit.impulse>0 && std::isfinite(o.hit.impulse))) return 0;
     const double duty=std::min(1.,std::abs(o.speed)/330.);
-    const double chip=std::min(48000./.45*duty/60.,double(o.hit.impulse));
+    const double chip=std::min(48000./.45*duty/60.,double(o.hit.impulse)+o.additional);
     return float(chip);
 }
 
@@ -256,6 +257,17 @@ public:
         return true;
     }
 
+    bool mulcherSeat(Address machine) const {
+        Address def;
+        Rows keys;
+        float lock,dead;
+        bool match=false;
+        return trackMixer(machine,lock,dead) && get(machine,0x12e8,def) &&
+            vector_at(def,0x7c0,0xa0,32,keys) && keys.count==7 &&
+            matches(keys.first,3*0xa0,"mulch",match) && match &&
+            matches(keys.first,4*0xa0,"lift",match) && match;
+    }
+
     // The boom frame shares the drum centre but does not spin with it.
     bool headPose(Address machine, Point& centre, Axis& left, Axis& forward, Axis& travel) const {
         Address def;
@@ -315,8 +327,13 @@ public:
             !vector_at(world,0xfac0,0x2e0,500000,wood)) return o;
 
         // Collect just the drum's targets before scanning the tree list.
-        // Multiple teeth on one target count once. Keep the strongest load.
+        // Several teeth can bite one log. Keep the strongest point for
+        // cutting, and at most one impulse per distinct patch. Never add
+        // a bearing-table row to the same solve's script contacts.
         Load hits[16]{};
+        struct Patch { Point at; float impulse; };
+        Patch patches[16][8]{};
+        unsigned used[16]{};
         bool script[16]{};
         std::size_t count=0;
         for (std::size_t i=0; i<loads.count+contacts.count; ++i) {
@@ -348,6 +365,17 @@ public:
                 script[k]=scripted;
                 hits[k]=r;
             }
+            if (scripted) {
+                unsigned j=0;
+                for (;j<used[k];++j) {
+                    const auto p=patches[k][j].at;
+                    if (std::hypot(p.x-r.at.x,p.y-r.at.y,p.z-r.at.z)<.12) break;
+                }
+                if (j<8) {
+                    if (j==used[k]) ++used[k];
+                    if (r.impulse>patches[k][j].impulse) patches[k][j]={r.at,r.impulse};
+                }
+            }
         }
         Stage result=Stage::clear;
         for (std::size_t j=0; count && j<wood.count; ++j) {
@@ -371,6 +399,13 @@ public:
                 o.target=id;
                 o.hit=hits[k];
                 o.scriptHit=script[k];
+                for (unsigned i=0;i<used[k];++i) {
+                    const auto p=patches[k][i].at;
+                    const auto q=o.hit.at;
+                    // Only combine teeth in the same 1.5 m cutting interval.
+                    const double d=std::hypot(p.x-q.x,p.y-q.y,p.z-q.z);
+                    if (d>=.12 && d<.75) o.additional+=patches[k][i].impulse;
+                }
             }
         }
         std::uint32_t end;

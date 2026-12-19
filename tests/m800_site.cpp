@@ -199,8 +199,10 @@ int main() {
             ++samples;
             return z>.6 ? .4 : x< -1.2 && z<0 ? .18 : 0.;
         }));
-        assert(samples==12 && std::abs(gaps.teeth-.05)<1e-6 &&
+        assert(samples==20 && std::abs(gaps.teeth-.05)<1e-6 &&
                std::abs(gaps.shoes+.141)<1e-6 && std::abs(gaps.ahead+.35)<1e-6);
+        assert(sample([](double x,double z){return x>1.39 && std::abs(z)<.1 ? .16 : 0.;}));
+        assert(std::abs(gaps.shoes+.121)<1e-6);
         assert(!sample([](double,double){return NAN;}));
         assert(!sample([](double,double){return 0.;},{9,.5,0}));
         fwd={0,.28f,.96f};
@@ -445,6 +447,40 @@ int main() {
     queue->clear();
     callback(world.addr()); // repeat of the same tick
     assert(queue->empty());
+    contacts.put(sizeof(Contact),hit);
+    next();
+    assert(queue->size()==1 && queue->front().force==300);
+    queue->clear();
+    hit.at.x+=.18;
+    contacts.put(sizeof(Contact),hit);
+    next();
+    assert(queue->size()==1 && queue->front().force==600);
+    queue->clear();
+    hit.at.x+=1;
+    contacts.put(sizeof(Contact),hit);
+    next();
+    assert(queue->size()==1 && queue->front().force==300);
+    queue->clear();
+    {
+        Buffer input(0xe4);
+        auto chew=[&](float travel,float steer,float brake,float lift) {
+            road={};
+            road.machine=machine.addr();
+            road.feeding=12;
+            input.put(0x50,travel);
+            input.put(0x54,steer);
+            input.put(0x58,brake);
+            input.put(0x60,lift);
+            mix(machine.addr(),input.bytes.data());
+            float sent;
+            std::memcpy(&sent,received+0x50,4);
+            assert(!std::memcmp(received+0x54,input.bytes.data()+0x54,0x90));
+            return sent;
+        };
+        assert(chew(1,0,0,0)==.28f && chew(.15f,0,0,0)==.15f);
+        assert(chew(-1,0,0,0)==-1 && chew(1,1,0,0)==1 && chew(1,0,1,0)==1 && chew(1,0,0,1)==1);
+        road={};
+    }
     hit.target=trunk+1;
     contacts.put(sizeof(Contact),hit);
     next();

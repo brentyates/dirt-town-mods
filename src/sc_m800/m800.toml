@@ -7,6 +7,8 @@ step = "mulcher.luau"
 name = "carrier"
 part = "carrier"
 mass = 20750
+# Steel frame contact only. Soil thrust and lateral scrub use the track pair.
+friction = 0.40
 center_of_mass = [0, 1.21, -0.60]
 inertia_box = [1.20, 1.05, 2.28]
 solver = { velocity_steps = 40, position_steps = 8 }
@@ -15,8 +17,14 @@ shape = [
  { box = [0.665,0.355,1.923], at = [0,0.895,-0.53] },
  { box = [0.946,0.54,1.27], at = [0,1.77,-1.40] },
  { box = [0.796,0.86,0.78], at = [0,2.19,0.67] },
- { box = [0.282,0.32,1.82], at = [1,0.58,0] },
- { box = [0.282,0.32,1.82], at = [-1,0.58,0] }
+ # The straight run ends at the last roller. Ramp up around each idler
+ # so the old square corners cannot hook a rock when backing out.
+ { box = [0.282,0.32,1.56], at = [1,0.58,0] },
+ { box = [0.282,0.128,0.213], at = [1,0.487,1.648], rot_deg = [-35,0,0] },
+ { box = [0.282,0.128,0.213], at = [1,0.487,-1.648], rot_deg = [35,0,0] },
+ { box = [0.282,0.32,1.56], at = [-1,0.58,0] },
+ { box = [0.282,0.128,0.213], at = [-1,0.487,1.648], rot_deg = [-35,0,0] },
+ { box = [0.282,0.128,0.213], at = [-1,0.487,-1.648], rot_deg = [35,0,0] }
 ]
 
 # The complete head weighs 5250 kg. The frame carries the high push rail,
@@ -26,6 +34,8 @@ name = "head"
 part = "head"
 origin = [0,0.64,3.32]
 mass = 3360
+# Steel skids slide independently of the aggressive rotating teeth.
+friction = 0.35
 center_of_mass = [0,1.03,3.045]
 inertia_box = [1.34,0.74,0.84]
 solver = { velocity_steps = 40, position_steps = 8 }
@@ -34,8 +44,12 @@ shape = [
  { box = [1.168,0.346,0.083], at = [0,0.781,2.717] },
  { box = [0.091,0.43,0.485], at = [1.269,0.711,3.28] },
  { box = [0.091,0.43,0.485], at = [-1.269,0.711,3.28] },
- { box = [0.117,0.062,0.507], at = [1.285,0.241,3.27] },
- { box = [0.117,0.062,0.507], at = [-1.285,0.241,3.27] },
+ { box = [0.117,0.062,0.414], at = [1.285,0.241,3.27] },
+ { box = [0.117,0.055,0.120], at = [1.285,0.293,3.753], rot_deg = [-32,0,0] },
+ { box = [0.117,0.055,0.105], at = [1.285,0.273,2.792], rot_deg = [24,0,0] },
+ { box = [0.117,0.062,0.414], at = [-1.285,0.241,3.27] },
+ { box = [0.117,0.055,0.120], at = [-1.285,0.293,3.753], rot_deg = [-32,0,0] },
+ { box = [0.117,0.055,0.105], at = [-1.285,0.273,2.792], rot_deg = [24,0,0] },
  { box = [1.135,0.088,0.091], at = [0,2.019,3.42] },
  { box = [0.069,0.41,0.074], at = [1.044,1.646,3.28], rot_deg = [20,0,0] },
  { box = [0.069,0.41,0.074], at = [-1.044,1.646,3.28], rot_deg = [20,0,0] }
@@ -236,6 +250,7 @@ keyed = 0.90
 longitudinal_friction = 2.15
 lateral_friction = 0.60
 rolling_resistance = 0.04
+compact_depth = 0.36
 
 [[hydrostatic_drive]]
 name = "transmission"

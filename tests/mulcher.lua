@@ -146,7 +146,12 @@ for _,hz in ipairs({30,60,120}) do
     run(dt);assert(ask==1 and s.trace:find("skid="))
     s.pf_mski,s.pf_mfwd=.034,-.2
     run(dt);assert(ask==1)
+    s.pf_mfwd,s.pf_mrol,s.angle=.045,-.34,-5
+    run(dt);assert(ask==1,'cross slope used the bottom of the stroke')
+    s.pf_mrol=.34;run(dt);assert(ask==1)
+    s.pf_mrol,s.angle=0,0
     s.travel=-1;run(dt);assert(ask==0)
+    s.travel,s.steering=0,.29;run(dt);assert(ask==1)
     s.travel,s.steering=0,1;run(dt);assert(ask==1)
     s.pf_mtip,s.pf_mski,s.pf_mfwd=.62,.54,.65
     s.steering=0;run(2);assert(centre()>.43)
@@ -154,6 +159,11 @@ for _,hz in ipairs({30,60,120}) do
     run(.15);assert(ask==0 and s.angle==14)
     run(3);assert(math.abs(centre()-.495)<.013)
     s.lift=-1;run(dt);assert(ask==-1 and drive==0 and s.mulch==0)
+    reset(hz)
+    s.mulch,s.pf_m800,s.travel,s.v=1,13,-.94,0
+    s.pf_mtip,s.pf_mski,s.pf_mfwd=.045,.04,.05
+    run(.95);assert(s.angle>3 and s.angle<5.2)
+    run(2);assert(s.angle>9 and s.angle<10.2)
     reset(hz)
     s.angle,s.mulch,s.pinned=30,1,0
     run(.38);assert(s.jams>0 and ask>=0 and s.angle>26)

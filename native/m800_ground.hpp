@@ -35,8 +35,9 @@ bool measureHead(Point p,Axis left,Axis forward,Axis travel,
         // should not lift the drum, only a rise relative to that grade.
         if (i%2==0 && !test(x+.7*travel.x,y+.7*travel.y,z+.7*travel.z,g.ahead)) return false;
     }
-    // Skid soles from m800.toml, relative to the hinge-driven head frame.
-    for (double side:{-1.285,1.285}) for (double end:{-.557,.457}) {
+    // Both edges of each sole, including the middle over a narrow ridge.
+    // The bevels rise beyond the flat part and can slide over a step.
+    for (double side:{-1.402,-1.168,1.168,1.402}) for (double end:{-.464,-.05,.364}) {
         if (!test(p.x+left.x*side-.461*up.x+end*forward.x,
                   p.y+left.y*side-.461*up.y+end*forward.y,
                   p.z+left.z*side-.461*up.z+end*forward.z,g.shoes)) return false;

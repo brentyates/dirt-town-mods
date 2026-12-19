@@ -77,11 +77,19 @@ def courses():
     rejected(lambda: plan([{'turn':10}],controls,False))
     jam=Driver([{'turn':60}],frame())
     for i in range(1,30): assert jam.next(frame(i*100))['steering']>0
+    slow=Driver([{'turn':8}],frame())
+    for i in range(1,18): pivot_cmd=slow.next(frame(i*100))
+    assert pivot_cmd['steering']==.75
     rejected(lambda: jam.next(frame(3100)))
     def cutter(t,z=0,yaw=0):
         return dict(frame(t,z=z,yaw=yaw,vehicle='sc_breaker800'),
                     range=.75,controls=['travel','steering','brake','mulch','lift'])
     on={'mulch':1}
+    pivot=Driver([{'turn':9}],cutter(0))
+    assert pivot.next(cutter(100))['steering']==.29
+    for i in range(2,18): cmd=pivot.next(cutter(i*100))
+    assert cmd['steering']==.75
+    assert pivot.next(cutter(1800,yaw=-.05))['steering']==.29
     retreat=dict(go=-1.3,speed=.35,retreat=True)
     slope=dict(cutter(0),ground=[0]*6+[1.72,1.2,.1]+[1]*9,
                bodies={'carrier':[0,1,0,0,.37,.9,-.19,-.45]})
@@ -95,6 +103,13 @@ def courses():
                    dict(ground=[0]*6+[2.1,1,.1]+[1]*9)]:
         rejected(lambda: back(retreat,dict(slope,**change)))
     rejected(lambda: back(dict(go=-1,speed=.35),slope))
+    climb=dict(frame(),ground=[8]*3+[8.74,8.40,8.76,9.93,10.65,10.25]+[10]*9,
+               bodies={'carrier':[19,10,157,-.05,.395,.92,.074,-.54]})
+    assert back(retreat,climb)['travel']<0
+    rejected(lambda: back(dict(go=-1,speed=.35),climb))
+    rejected(lambda: back(retreat,dict(climb,vehicle='sc_breaker800')))
+    rejected(lambda: back(retreat,dict(slope,vehicle='sc_r30')))
+    rejected(lambda: back(retreat,dict(climb,bodies={'carrier':[0,0,0,0,.05,1,0,0]})))
     cut=Driver([dict(go=.7,axes=on)],cutter(0))
     for i in range(1,10):
         cmd=cut.next(dict(cutter(i*100),position=[.03*i,0,.05*i]))

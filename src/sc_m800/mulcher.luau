@@ -64,6 +64,23 @@ local function drumContact()
     return tree,wood,peak
 end
 
+-- Sample only on a slow, loaded approach. Record which non-cutting
+-- body takes the reaction even when the tooth contact list is empty.
+local function strongest(body)
+    local kind,peak="none",0
+    for _,hit in ipairs(body:contacts()) do
+        local f=hit.force
+        if type(f)=="table" then f=math.sqrt(f.x*f.x+f.y*f.y+f.z*f.z) end
+        if valid(f) and f>peak then kind,peak=hit.against or "unknown",f end
+    end
+    return string.format("%s:%.0f",kind,peak)
+end
+
+local function reportWedge(roll)
+    print(string.format("M800 contact roll=%.3f head=%s carrier=%s drum=%s",
+        roll,strongest(head),strongest(carrier),strongest(drum)))
+end
+
 -- A body height is only useful at the head. Some builds return the
 -- machine datum instead. Reject that sample and the missing terrain
 -- fallback. Use the nominal pin geometry on level tracks in that case.
@@ -72,7 +89,7 @@ local function measure()
     if live and version==13 then
         local teeth,skids,ahead=machine.lever("pf_mtip"),machine.lever("pf_mski"),machine.lever("pf_mfwd")
         if valid(teeth) and valid(skids) and valid(ahead) then
-            return teeth,skids,ahead
+            return teeth,skids,ahead,hydraulicReading(machine.lever,"pf_mrol")
         end
     end
     local p, base = head:position(), carrier:position()
@@ -123,14 +140,20 @@ function step(dt)
 
     local jam,reversed,advancing=driveDrum(dt,actual)
     if reversed then pressing=0 end
-    local ok,gap,skids,ahead=pcall(measure)
+    local ok,gap,skids,ahead,bank=pcall(measure)
     if not ok or not valid(gap) then gap,skids,ahead=nil,nil,nil end
+    local roll=skids and valid(bank) and abs(bank)<=1 and abs(bank) or 0
     local rad=math.rad(angle)
     local nominal=1.20-.56*math.cos(rad)+1.84*math.sin(rad)-.45
     local v=machine.forward_speed()
     local travel,steer=machine.lever("travel"),abs(machine.lever("steering"))
-    local pulling=valid(v) and v>-.25 and v<.20 and travel>.65
+    -- Keep the driver's intent for stall detection while the native
+    -- feed control temporarily trims the travel lever on a log.
+    local pedal=skids and travel>0 and hydraulicReading(machine.lever,"pf_mped")
+    local effort=valid(pedal) and pedal<=1 and math.max(pedal,travel) or travel
+    local pulling=valid(v) and v>-.25 and v<.20 and effort>.65
         and not machine.braking()
+    local backing=valid(v) and abs(v)<.08 and travel<-.65 and not machine.braking()
     local read,tree,wood,force=pcall(drumContact)
     local availableRows=read and tree~=nil
     if not availableRows then tree,wood,force=false,false,0 end
@@ -148,10 +171,18 @@ function step(dt)
             working=math.min(working,math.max(working-.30,ahead+.07))
         end
     end
-    local pivot=steer>.45 and abs(travel)<.15 and not machine.braking()
-    local target=pivot and math.max(.21,clearance) or clearance
+    local pivot=steer>.18 and abs(travel)<.15 and not machine.braking()
+    local rough=clamp((roll-.09)/.21,0,1)
+    local target=pivot and math.max(.21+.10*rough,clearance) or clearance
+    -- When one track is riding high, retain boom travel to climb the
+    -- next shoulder. Let the drum settle onto a confirmed log.
+    local crossing=rough>0 and not timber and (travel>.1 or pivot)
+    if crossing then target=math.max(target,.045+.055*rough) end
     local error=target-working
-    if skids then error=math.max(error,clearance-.045-nominal) end
+    if skids then
+        local reserve=crossing and .15*rough or 0
+        error=math.max(error,clearance-.045+reserve-nominal)
+    end
     local request=abs(error)>.012 and clamp(11*error,-.57,1) or 0
     -- If the native scan drops out for a few ticks on a slope, do not
     -- immediately dive toward the flat-ground setting.
@@ -171,12 +202,12 @@ function step(dt)
     if blockedTravel then stopped=math.min(.45,stopped+dt)
     elseif straight and v<.07 then stopped=math.max(0,stopped-dt)
     else stopped=0 end
-    local near=timber or working<clearance+.12
+    local near=timber or working<clearance+.12 or (crossing and angle<0)
     bog=straight and near and valid(drive) and drive>.84 and bog+dt or 0
     -- At low speed the hydrostatic drive can reach full pull without
     -- demanding full power. Allow a steering correction while climbing.
     -- Lift in two steps, bounded from the original bite, then ease back in.
-    bankStall=pulling and steer<.55 and not timber and (near or bankStall>.4)
+    bankStall=(pulling or (backing and skids~=nil)) and steer<.55 and not timber and (near or bankStall>.4)
         and v<.08 and bankStall+dt or 0
     retry=math.max(0,retry-dt)
     if jam then
@@ -202,7 +233,7 @@ function step(dt)
     if not blockedTravel and retry==0 and not floorAngle and advancing and pressing<.18
         and valid(v) and v>=-.05 and machine.lever("travel")>=0 and abs(machine.lever("steering"))<.2
         and request==0 and clearance<=.046
-        and (gap or nominal)>.025 and not machine.braking() and timber then
+        and working>.025 and not machine.braking() and timber then
         pressing=pressing+dt
         request=-.12
         press=true
@@ -217,6 +248,7 @@ function step(dt)
     lift:ask(request,1)
     trace=trace-dt
     if trace<=0 or reversed or (press and pressing==dt) or (firstHit and timber) then
+        if pulling or backing or pivot then pcall(reportWedge,roll) end
         trace=1
         if timber then firstHit=false end
         print(string.format("M800 shaft=%.1f direction=%d measured_rpm=%.1f kmh=%.2f boom=%.2f gap=%s%s lift=%.2f jam=%s relief=%s press=%s sensor=%s tree_steps=%d wood_steps=%d peak_force=%.0f blocked=%.2f slip=%s",

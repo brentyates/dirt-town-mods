@@ -83,6 +83,8 @@ struct RoadFrame {
     bool measured=false;
     bool mulcher=false;
     m800::GroundGap head{};
+    double bank=0;
+    unsigned feeding=0;
 };
 thread_local RoadFrame road;
 
@@ -123,7 +125,7 @@ void trimTracks(unsigned char* local) {
 }
 
 void mix(Address machine,const void* input) {
-    if (!enabled || reset || !machine || machine!=road.machine || (!road.ranges && !road.tracks) ||
+    if (!enabled || reset || !machine || machine!=road.machine || (!road.ranges && !road.tracks && !road.feeding) ||
         !input || road.mixed) {
         originalMix(machine,input);
         return;
@@ -133,7 +135,24 @@ void mix(Address machine,const void* input) {
     alignas(16) unsigned char local[0xe4];
     std::memcpy(local,input,sizeof local);
     std::memcpy(&road.raw,local+pedal,sizeof(float));
-    if (road.tracks) {
+    if (road.feeding) {
+        // Slow straight travel briefly while chewing loose wood. Never
+        // start motion or change a turn, brake, manual lift or reverse.
+        float steer,brake,lift;
+        std::memcpy(&steer,local+0x54,4);
+        std::memcpy(&brake,local+0x58,4);
+        std::memcpy(&lift,local+0x60,4);
+        const float cap=.28f;
+        if (road.raw>cap && road.raw<=1 && std::abs(steer)<.1f && brake==0 && lift==0) {
+            std::memcpy(local+pedal,&cap,4);
+            static thread_local uint32_t reported=0;
+            if (!reported || road.tick-reported>=60) {
+                ml_log("M800 feed tick=%u travel=%.2f capped=%.2f",road.tick,road.raw,cap);
+                reported=road.tick;
+            }
+        }
+        originalMix(machine,local);
+    } else if (road.tracks) {
         trimTracks(local);
         originalMix(machine,road.applied ? local : input);
     } else {
@@ -172,6 +191,8 @@ bool lever(Address context,const char* key,size_t n,double* out,uint8_t* toggle)
     else if (name=="pf_mtip" && road.mulcher) value=road.head.teeth;
     else if (name=="pf_mski" && road.mulcher) value=road.head.shoes;
     else if (name=="pf_mfwd" && road.mulcher) value=road.head.ahead;
+    else if (name=="pf_mrol" && road.mulcher) value=road.bank;
+    else if (name=="pf_mped" && road.mulcher && road.feeding && road.mixed) value=road.raw;
     else if (name=="pf_gdon") value=currentGrade(caller,offset)?31:0;
     else if (name=="pf_gdel" && currentGrade(caller,offset)) value=road.gradeLift+offset;
     else if (name=="pf_gdbk" && currentGrade(caller,offset)) value=road.gradeCross;
@@ -236,15 +257,19 @@ void step(Address site) {
     const auto o=view.observe(site,machine);
     static thread_local uint32_t priorTick=0;
     static thread_local m800::Body priorDrum=m800::invalid;
-    const bool continuous=!changed && o.tick-priorTick==1 && o.drum==priorDrum;
+    static thread_local Address priorSite=0,priorMachine=0;
+    const bool continuous=!changed && o.tick-priorTick==1 && o.drum==priorDrum &&
+                          site==priorSite && machine==priorMachine;
+    priorSite=site;
+    priorMachine=machine;
     priorTick=o.tick;
     priorDrum=o.drum;
     if (continuous && o.scriptHit) {
         if (const auto force=view.feed(site,machine,o)) {
             static thread_local uint32_t reported=0;
             if (!reported || o.tick-reported>=30 || last.target!=o.target) {
-                ml_log("M800 wood tick=%u body=%08x tooth_Ns=%.2f cutting_N=%.2f",
-                       o.tick,o.target,o.hit.impulse,force);
+                ml_log("M800 wood tick=%u body=%08x tooth_Ns=%.2f cutting_N=%.2f other_Ns=%.2f",
+                       o.tick,o.target,o.hit.impulse,force,o.additional);
                 reported=o.tick;
             }
         }
@@ -358,6 +383,14 @@ void step(Address site) {
             reader.copy(tick,&end,sizeof end) && o.tick==end) {
             road.machine=machine;
             road.mulcher=true;
+            road.bank=side.y;
+            road.site=site;
+            road.tick=o.tick;
+            const bool bite=continuous && o.stage==Stage::log && o.scriptHit && o.powered() &&
+                            o.hit.impulse>=20;
+            if ((bite || (continuous && prior.feeding>1 && o.stage==Stage::clear)) &&
+                view.mulcherSeat(machine) && view.soleDriver(site,machine))
+                road.feeding=bite ? 12 : prior.feeding-1;
         }
     }
     if (o.stage==last.stage && o.target==last.target && o.drum==last.drum &&

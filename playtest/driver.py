@@ -73,17 +73,28 @@ def clear(frame,direction,retreat=False):
     here=grid[6:9]
     nextrow=grid[9:12] if direction>0 else grid[3:6]
     limit=1.6
+    stepLimit=1.9
     if retreat:
         # After braking, the outer sample may be on the bank beyond
         # the track. Only back down toward a level, unobstructed lane.
         body=frame.get('bodies',{}).get('carrier',[])
-        if not (frame['vehicle']=='sc_breaker800' and direction==-1 and len(body)==8 and
+        if not (frame['vehicle'] in ('sc_breaker800','sc_r30') and direction==-1 and len(body)==8 and
                 abs(body[6])<.25 and 0<body[4]<.46 and max(nextrow)-min(nextrow)<.6 and
                 nextrow[1]<here[1]):
             raise Halt('No safe downhill retreat')
-        limit=2.0
+        if frame['vehicle']=='sc_r30':
+            # A steady climb can rise over 1.9 m in the 5 m rear lookback.
+            # Only accept it when both tracks face uphill and the sampled
+            # grade agrees with the actual pitch of the loaded chassis.
+            slope=body[4]/math.sqrt(1-body[4]**2)
+            if abs(body[6])>=.16 or max(here)-min(here)>.85 or not all(
+                    0<h-b<2.45 and abs(h-b-5*slope)<1.05 for h,b in zip(here,nextrow)):
+                raise Halt('Uneven picker retreat')
+            stepLimit=2.45
+        else:
+            limit=2.0
     if abs(here[0]-here[2])>limit or (direction and
-        (abs(nextrow[0]-nextrow[2])>1.6 or max(abs(a-b) for a,b in zip(here,nextrow))>1.9)):
+        (abs(nextrow[0]-nextrow[2])>1.6 or max(abs(a-b) for a,b in zip(here,nextrow))>stepLimit)):
         raise Halt('Unsafe bank or sudden change in ground')
 
 
@@ -144,6 +155,10 @@ class Driver:
             self.pivotAge=0.
         self.pivotAge+=dt
         if self.pivotAge>3: raise Halt('No turning progress')
+        # A gentle finishing turn can stick against the uphill track.
+        # Increase effort only while yaw is stalled, preserving the timeout.
+        if self.last['vehicle'] in ('sc_breaker800','sc_r30') and self.pivotAge>.45:
+            effort=min(.75,effort+.45*(self.pivotAge-.45))
         return math.copysign(effort,error)
 
     def control(self,f,dt,x,z,yaw):

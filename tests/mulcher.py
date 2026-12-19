@@ -23,6 +23,11 @@ for i in range(groups):
     assert part<n and slot in (5,10) and start+size<=ni and size%3==0
     assert base+max(unpack_from(f'<{size}I',raw,i0+start*4))<nv
 carrier, head, drum = item['body']
+assert head['friction']==.35 and drum['friction']==.85
+for side in [-1,1]:
+    shoe=sorted((s for s in head['shape'] if s['at'][0]==side*1.285),key=lambda s:s['at'][2])
+    assert len(shoe)==3 and [s.get('rot_deg',[0])[0] for s in shoe]==[24,0,-32]
+    assert shoe[1]['box']==[.117,.062,.414] and shoe[1]['at'][1:]==[.241,3.27]
 assert sum(b['mass'] for b in item['body'])==26000
 assert head['mass']+drum['mass']==5250
 boom, shaft = item['joint']
@@ -56,8 +61,11 @@ def separated(a,b,t):
     i,j,k=a['box']
     l,m,n=b['box']
     t-=radians(a.get('rot_deg',[0])[0])
-    c,s=cos(t),sin(t)
     dy,dz=y-v,z-w
+    # Project both boxes into the carrier part's local axes.
+    bangle=radians(b.get('rot_deg',[0])[0])
+    dy,dz=cos(bangle)*dy+sin(bangle)*dz,cos(bangle)*dz-sin(bangle)*dy
+    c,s=cos(t+bangle),sin(t+bangle)
     return max(abs(x-u)-i-l,abs(dy)-abs(c)*j-abs(s)*k-m,
                abs(dz)-abs(s)*j-abs(c)*k-n,
                abs(c*dy-s*dz)-j-abs(c)*m-abs(s)*n,
@@ -116,6 +124,17 @@ assert len(rig['pinned_ram'])==2
 print('M800 powered shaft, 52 tooth contacts, 151 lift poses, carrier and drum clearances (m)',round(clearance,3),round(radial,3))
 
 track,=item['track_pair']
+assert carrier['friction']==.40
+ends=[b for b in carrier['shape'] if 'rot_deg' in b]
+assert {(b['at'][0],b['at'][2]) for b in ends}=={(x,z) for x in (-1,1) for z in (-1.648,1.648)}
+for box in ends:
+    _,y,z=box['at']
+    _,h,w=box['box']
+    a=radians(box['rot_deg'][0])
+    assert z*a<0 and .25<y-h*cos(a)-w*abs(sin(a))<.27
+    assert .48<y-h*cos(a)+w*abs(sin(a))<.52
+    assert 1.82<abs(z)+h*abs(sin(a))+w*cos(a)<2.008
+assert track['compact_depth']==.36
 drive,=item['hydrostatic_drive']
 assert (track['keyed'],track['longitudinal_friction'],track['lateral_friction'])==(.90,2.15,.60)
 assert drive['stroke_s']==.46
