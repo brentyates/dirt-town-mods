@@ -389,6 +389,25 @@ for _,hz in ipairs({30,60,120}) do
     assert(not enabled and ask.feed1==0)
     speed,pitch,key.travel,load=0,0,0,0
     run(10)
+    -- Repeated relief steps must clear the incoming bed, not the tracks.
+    grade,enabled,soil=-4.3,true,0
+    run(12)
+    soil=-.6
+    run(5)
+    assert(math.abs(depth()-.35)<.01)
+    speed,key.travel=.125,1
+    run(8)
+    assert(depth()>.75)
+    speed,left,right,load=.005,.105,.113,.01
+    run(3)
+    key.travel,speed=0,0
+    run(3)
+    assert(depth()>.50 and depth()<.61,depth())
+    speed,key.travel=.125,1
+    run(6)
+    assert(depth()>.89,depth())
+    enabled,speed,key.travel=false,0,0
+    run(10)
     -- No plugin. Explicit depth steps still cannot go below the sticks.
     enabled,soil=true,nil
     run(10)

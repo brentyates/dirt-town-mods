@@ -29,8 +29,14 @@ machine={
     ask=function(_,v,r)assert(r==1)ask(n,v)end,
     float=function()assert(n=='lift_rear')ask(n,'float')end
   }end,
-  joint=function(n)return ({lift_pin=s.pin,['ball.tilt']=s.roll,['stinger.raise']=s.angle})[n]end,
+  joint=function(n)return ({lift_pin=s.pin,['ball.tilt']=s.roll,['stinger.raise']=s.angle,['stinger.swing']=s.swingPin or 0})[n]end,
   occupied=function()return s.seat end,running=function()return s.engine end,
+  pump_load=function()return s.pump end,
+  track_speed=function()return s.belt,s.belt end,
+  body=function(name)
+    return {up=function()return {x=0,y=1,z=0} end,forward=function()return {x=0,y=0,z=1}end,
+      contacts=function()return name=='left' and s.hits or {} end}
+  end,
   lever=lever,forward_speed=function()return s.v end,cut_force=function()return s.force end,
   braking=function()return s.braking end,pressed=function(n)assert(n=='groom')return s.press end
 }
@@ -51,6 +57,19 @@ for _,hz in ipairs({30,60,120}) do
       assert(s.pin>=-16.2501 and s.pin<=24.2501 and math.abs(s.roll)<=7.5001)
     end
   end
+  s.roll,s.force,s.v=0,32000,.04
+  run()
+  assert(asks.hoist==0)
+  run(.25)
+  assert(asks.hoist>0)
+  s.travel=0;run()
+  s.hits={{body='left',against='ground',force={x=0,y=0,z=-35000}}}
+  s.travel=1;run(.4)
+  assert(asks.hoist<=0)
+  s.belt=.15
+  run(.25)
+  assert(asks.hoist>0)
+  s.v,s.force,s.belt,s.roll,s.hits=1.11,0,nil,5,nil
   run(3)
   assert(s.auto and math.abs(edge())<=.0031 and math.abs(grade.cross_error())<=.0061)
   s.cross=-.22;s.target=.22;run(3)
@@ -94,6 +113,11 @@ for _,hz in ipairs({30,60,120}) do
   s.wings=1;run();assert(asks.cup_l==1 and asks.cup_r==1)
   s.wings=0;s.left_wing=-1;run();assert(asks.cup_l==-1 and asks.cup_r==0)
   s.press=true;run();assert(asks.lift_rear=='float')
+  s.steering,s.pump=1,.98;run();assert(not asks.slew_rear)
+  s.pump=.1;run();assert(asks.slew_rear>0)
+  s.swingPin,s.steering=3,0;run();assert(asks.slew_rear<0)
+  s.swing=1;run();assert(not asks.slew_rear)
+  s.swing=0;run();assert(not asks.slew_rear)
   s.travel=-1;run(1.5);assert(s.angle>7.95 and s.angle<=8)
   s.travel=0;s.v=0;run();assert(asks.lift_rear==0)
   s.travel=1;run();assert(asks.lift_rear=='float')

@@ -133,6 +133,7 @@ local function relieve(dt, err, travel, v, force, gap, previousGap, roadInfo)
     rollback = v < -.08 and rollback + dt or 0
     if v <= -.20 or rollback >= .15 or (v < -.08 and travel < .70) then
         resetRelief()
+        rollback=.15  -- stay released until the machine stops rolling back
         return
     end
     local driving = travel >= .70
@@ -156,8 +157,9 @@ local function relieve(dt, err, travel, v, force, gap, previousGap, roadInfo)
     end
     -- A spinning wheel can lose contact and briefly unload the knife.
     -- Require a sustained loss of progress for the larger rescue lift.
-    local clear = gap and gap >= .07 and gap-err > .025 and rise == 0
-    contact = driving and force >= 5000 and not clear and .25 or math.max(0, contact-dt)
+    local clear = not workingEdge(roadInfo,force,gap and gap-err) or
+        (gap and gap>=.07 and gap-err>.025 and rise==0 and not (roadInfo and roadInfo.grid))
+    contact = driving and not clear and .25 or math.max(0, contact-dt)
     -- Once pinned, unloading the knife alone is not recovery. Wait for
     -- ground speed or release of forward power, within the lift limit.
     pinned = driving and v < .25 and (contact > 0 or pinned >= pinnedDelay) and pinned+dt or 0
@@ -173,7 +175,7 @@ local function relieve(dt, err, travel, v, force, gap, previousGap, roadInfo)
     local stuck = pinned >= pinnedDelay
     -- Let the chassis settle after it breaks free. A change in target
     -- height can exceed the stored lift even with the knife still pinned.
-    descentHold = driving and (stuck and .35 or math.max(0,descentHold-dt)) or 0
+    descentHold = driving and (stuck and .35 or pinned>0 and .06 or math.max(0,descentHold-dt)) or 0
     if slow >= .12 or stuck or losing or (roadInfo and roadInfo.strain and not clear) then
         if not anchor then
             anchor = math.clamp(-err, 0, .55)

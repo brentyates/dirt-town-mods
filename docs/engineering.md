@@ -24,9 +24,40 @@ From the repository root run `python3 verify.py`. Python 3.11+ and a Lua interpr
 
 The PS14 v8 and G14 v2 controller snapshots in tests/baseline are historical references. The v9 scraper used the v8 height controller. Keep the comparison stable as new controllers evolve.
 
+## Fleet handling update
+
+These builds address the [six-machine review](fleet-mechanical-review.md). The comparison below uses the same synthetic sensor cases as the review. All six packaged controllers passed `python3 verify.py` at 30, 60 and 120 Hz, including the Mac SDK and native control bridge tests. Each installed folder matched its release ZIP and the installed Apple Silicon fleet library matched the signed build. Dirt Town stayed closed. **None of these numbers are results from a live drive.**
+
+| Machine | Result at 60 Hz | Check on the next drive |
+| --- | --- | --- |
+| PS14 v28 | Held on tick one at 6,000 and 43,320 cut force. First upward requests at 0.350 and 0.133 s. | Compare coast distance and reversal on a familiar hill. Watch the real flight, then check the hollow behind the knife. |
+| G14 v12 | Held on tick one at both loads. Lift began at 0.467 and 0.117 s. The angled corner test kept both ends within 1 mm of equal rise. | Compare turn entry and release in 1 and 2 with travel in 3. Check side casting at the circle stop. |
+| D9 v11 | The buried corner with 1% drive load, 0.04 m/s advance and both belts overrunning held immediately and lifted at 0.167 s. | Compare single-track trim time under a straight push and when turning. Check the reach warning over a crest. |
+| PB600 v4 | Held on first contact, then lifted at 0.183 s at both 32,000 and 43,320. | Brush a single wing against a bank. Check swing direction on a wide bend and J/L takeover. |
+| T320 v8 | The 0.60 m bed replay stopped at 0.530 m depth after slip and coast. Six seconds back at 0.125 m/s restored 0.947 m depth, previously about 0.67 m. | Confirm the incoming bed in a real trench, especially across a dip, and check left discharge. |
+| M800 v7 | A moving shaft against timber at 0.005 m/s went from −4.20° to −1.20° under low load and +0.80° at high load. Previously it reached +10.92°. | Check re-entry against branches and real logs. No wood fracture or standing tree removal was simulated. |
+
+### PS14 v28 and G14 v12
+
+A [common contact check](../src/grade_core.luau) uses force, optional clearance and localized tip contact. Light resistance at 1,200 still allows descent. The scraper applies the guard before valve inversion and stays released through sustained rollback. The grader limits negative tip speeds before solving for lift and bank, then checks chassis clearance. The grader's work ranges soften full steering input on the updated Mac plugin. Full travel, release, braking and reverse remain available. Intentional articulation stays manual. There is no verified tip tracking benefit to automatic articulation yet.
+
+The scraper retains the existing swept-volume and moving-cut thresholds. Load confirmation also needs measured travel of the lowered flight during cutting. A partial stroke of at least 30 cm qualifies. A blocked slide cannot establish a load on elapsed time alone. A full plate push or manual reset clears the estimate. Rear terrain still tapers feed. The wheel drive uses modest engine drag and direction-change braking with the same rated pull, ratios and power. Verify parameter acceptance and downhill behaviour in the game. Neither wheeled range limiter operates the service brake.
+
+### Prairie D9 v11
+
+The low-load rescue requires straight forward work, cut force, independent evidence of burial or edge contact and both belts outrunning the machine. Differential trim is separate. A smaller sustained lead now qualifies, with the previous dwell and maximum trim. A steering tap or brake still cancels the correction. The log adds cumulative seconds at the bottom and top with unreachable targets (`stop_s`), effective shallow-cut limits (`limited_s`) and applied left and right corrections (`trim_s`). The reach notice follows a sustained stop. No extra mechanical travel was added.
+
+### Prairie Channel T320 v8
+
+Limit each ordinary relief step to approximately 7 cm of clearance above the lower of the incoming and pass surfaces, using boom reach to convert the remaining lift into degrees. Keep the filtered pass surface for cutting so a sudden dip cannot command a plunge. Pitch recovery and jam escape retain independent authority. Without a terrain reading the original staged depth fallback remains.
+
+### Hydraulics and feedback
+
+[Shared diagnostics](../src/hydraulics.luau) sample pump load, drive load, requested motion and joint speed at trace time. A question mark means unavailable. These are raw signals and their timing and units need live confirmation. At high pump load the scraper pauses automatic material handling during relief, the D9 defers automatic squaring during lift, and the PB600 yields finisher steering. Manual controls retain priority. The groomer checks centre and wing ground loads separately when slow. The M800 separates straight travel loss, belt slip and actual shaft jam. Its normal unload is anchored to the first bite and releases gradually when progress returns.
+
 ## Fleet traction and stall recovery
 
-The [six-vehicle mechanical review](fleet-mechanical-review.md) compares the current installed controllers with Nexus and public source examples. It documents the first downward requests on PS14, G14 and PB600, the T320's excessive lift after prolonged slip and the limits of the D9 trim evidence. These are follow-up tests and recommendations. The vehicle versions below are unchanged by the review.
+The [six-vehicle mechanical review](fleet-mechanical-review.md) compares the earlier installed controllers with Nexus and public source examples. It documents the first downward requests on PS14, G14 and PB600, the T320's excessive lift after prolonged slip and the limits of the D9 trim evidence. These are follow-up tests and recommendations. The vehicle versions below are unchanged by the review.
 
 **Track response.** The [D9 review](#d9-v8-drive-and-source-review) identified weaker defaults on all three of these machines. The new values are initial tuning choices. The wide groomer keeps the lowest lateral resistance for pivots. The mulcher favours frequent changes of direction. The trencher uses the stock dozer's forward grip and a slower response than the mulcher for lining up a cut. Power, rimpull, rolling resistance, shoe dimensions and speed ranges stay the same.
 

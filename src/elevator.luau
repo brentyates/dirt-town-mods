@@ -2,11 +2,13 @@
 -- Joint feedback advances each phase. Only the loaded stroke travels aft
 -- through the incoming material in machine coordinates (-Z, rising in Y).
 local pickup = false
+local carried,carrying=false,false
 local phase, timer, start, cooldown, stalls = "park", 0, nil, 0, 0
 local haul, drop, wasEngaged
 local function phaseTo(nextPhase)
     if phase == nextPhase then return end
     phase, timer, start = nextPhase, 0, nil
+    carrying=false
 end
 
 local function flightPosition()
@@ -49,7 +51,11 @@ local function flightStep(dt)
         else return end
     end
     if phase=="lower" and drop>=.638 then phaseTo("carry") end
-    if phase=="carry" and haul>=1.138 then stalls=0; phaseTo("lift") end
+    if phase=="carry" and haul>=1.138 then
+        carried=carried or carrying
+        stalls=0
+        phaseTo("lift")
+    end
     if phase=="lift" and drop<=.012 then phaseTo("return") end
     if phase=="return" and haul<=.012 then
         phaseTo("park")

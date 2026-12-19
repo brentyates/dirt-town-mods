@@ -160,12 +160,13 @@ local function cutLimit(dt,h,err,locked)
         target=math.clamp((-reading.ahead-.10)*.25,0,.032)
     end
     approach=approach+math.clamp(target-approach,-.07*dt,.13*dt)
-    contact = pulling and abs(force)>=5000 and .30 or math.max(0,contact-dt)
-    bog = pulling and speed<.75 and abs(force)>=75000 and bog+dt or 0
+    local touching=workingEdge(reading,abs(force))
+    contact = pulling and touching and .30 or math.max(0,contact-dt)
+    bog = pulling and touching and speed<.75 and abs(force)>=75000 and bog+dt or 0
     -- Wheelspin can unload the blade. Once pinned, wait for movement.
     pinned = pulling and speed<.20 and (contact>0 or pinned>=.45) and pinned+dt or 0
     local stuck=pinned>=.45
-    if stuck or bog>=.18 or (reading and reading.strain) then
+    if stuck or bog>=.18 or (touching and reading and reading.strain) then
         if not startLift or (stuck and pinned-dt<.45) then
             if type(print)=="function" then
                 print(string.format("G14-auto %s speed=%.2f cut=%.0f lift=%.2f",
@@ -225,6 +226,9 @@ local function followEnds(h,b,c,p,x,err,cross,limit,dt)
     local descent=math.min(0,-.24+2*abs(cross))
     if cross>0 then r=math.max(r,descent)
     elseif cross<0 then l=math.max(l,descent) end
+    -- Stop the descent in tip space so the mix does not bank in
+    -- anticipation of a hoist stroke that will never take place.
+    if pinned>0 then l,r=math.max(l,0),math.max(r,0) end
     local centre,diff=(l+r)*.5,(l-r)*.5
     -- Both tips can hit the upward rate limit in a depression. Their
     -- clipped speeds then agree even though the blade is still tilted.
@@ -245,7 +249,7 @@ end
 
 local traceTime,aboveReach=0,0
 function step(dt)
-    pcall(fleetInput,dt)
+    pcall(fleetInput,dt,true)
     local h,b,c,p=rad(machine.joint("ball.elevation")),rad(machine.joint("ball.incline")),rad(machine.joint("turn")),rad(machine.joint("rake"))
     local s,x = rad(machine.joint("ball.swing")),machine.joint("slide")
     local v,w=lever("lift"),lever("bank")
@@ -289,6 +293,9 @@ function step(dt)
                 if approach>0 then effort=math.max(effort,clip((err+approach)*11)) end
                 v=limit and math.max(effort,limit) or effort
             end
+            -- Keep the bank correction and run the resulting pair through
+            -- the normal end-stop and chassis checks below.
+            if pinned>0 then v=math.max(0,v) end
         else
             resetRoad()
             resetCut()
@@ -345,7 +352,7 @@ function step(dt)
             print(string.format("G14-grade centre=%.3f cross=%s elevation=%.2f bank=%.2f turn=%.2f lift=%.2f roll=%.2f relief=%s ahead=%s tipL=%.3f tipR=%.3f strain=%s grid=%s",
                 gradeError,crossError and string.format("%.3f",crossError) or "manual",
                 math.deg(h),math.deg(b),math.deg(c),v,w,tostring(minimumLift~=nil),roadInfo and roadInfo.ahead and string.format("%.3f",roadInfo.ahead) or "?",
-                tipLeft,tipRight,tostring(roadInfo and roadInfo.strain or false),roadInfo and roadInfo.grid and "9" or "off"))
+                tipLeft,tipRight,tostring(roadInfo and roadInfo.strain or false),roadInfo and roadInfo.grid and "9" or "off")..hydraulicTrace("ball.elevation"))
         end
     end
     if floating then lift:float() else lift:ask(v,1) end

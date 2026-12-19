@@ -63,6 +63,8 @@ struct RoadFrame {
     bool trencher=false;
     bool sampled=false, ranges=false, mixed=false;
     float raw=0, cap=1;
+    bool grader=false;
+    float steerStep=0, previousTurn=0, turn=0;
     bool tracks=false;
     float steer=0, brake=0, lock=0, dead=0, previousPedal=0;
     int pending=0, applied=0; // left positive, right negative, 5% steps
@@ -108,10 +110,24 @@ void mix(Address machine,const void* input) {
     if (road.tracks) {
         trimTracks(local);
         originalMix(machine,road.applied ? local : input);
-    } else if (road.raw>road.cap && road.raw<=1) {
-        std::memcpy(local+pedal,&road.cap,sizeof(float));
-        originalMix(machine,local);
-    } else originalMix(machine,input);
+    } else {
+        bool changed=road.raw>road.cap && road.raw<=1;
+        if (changed) std::memcpy(local+pedal,&road.cap,sizeof(float));
+        if (road.grader && road.steerStep>0 && road.raw>0 && road.raw<=1) {
+            float steer,brake;
+            std::memcpy(&steer,local+0x54,4);
+            std::memcpy(&brake,local+0x58,4);
+            // Rebuild from the current key every frame. Never synthesize
+            // steering in neutral, carry an old sign or delay release.
+            if (std::abs(steer)==1 && brake==0) {
+                const float prior=road.previousTurn*steer;
+                road.turn=steer*std::min(1.f,std::max(.28f,prior)+road.steerStep);
+                std::memcpy(local+0x54,&road.turn,4);
+                changed=true;
+            }
+        }
+        originalMix(machine,changed ? local : input);
+    }
     road.cap=1;
 }
 
@@ -138,6 +154,12 @@ bool lever(Address context,const char* key,size_t n,double* out,uint8_t* toggle)
         if (steps<1 || steps>11) return false;
         road.pending=key[4]=='l'?steps:-steps;
         value=steps;
+    } else if (name.substr(0,5)=="pf_sw" && road.grader && road.mixed &&
+               key[5]>='0' && key[5]<='5' && key[6]>='0' && key[6]<='9') {
+        const int level=(key[5]-'0')*10+key[6]-'0';
+        if (level<1 || level>50) return false;
+        road.steerStep=level*.01f;
+        value=level;
     } else if (name=="pf_foot" && road.ranges && road.mixed) value=road.raw;
     else if (name.substr(0,6)=="pf_map" && key[6]>='1' && key[6]<='9' && road.sampled) {
         const int i=key[6]-'1';
@@ -187,9 +209,14 @@ void step(Address site) {
         road.trencher=edge.trencher;
         road.lip=edge.centre.y;
         road.ranges=!edge.dozer && !edge.trencher && originalMix && view.hasRanges(machine);
+        road.grader=road.ranges && !edge.scraper && view.graderSeat(machine);
         road.tracks=edge.dozer && originalMix && view.trackMixer(machine,road.lock,road.dead);
         if (!changed && prior.machine==machine && prior.site==site && now-prior.tick==1) {
             if (road.ranges && prior.ranges) road.cap=prior.cap;
+            if (road.grader && prior.grader && prior.mixed) {
+                road.steerStep=prior.steerStep;
+                road.previousTurn=prior.turn;
+            }
             if (road.tracks && prior.tracks && prior.mixed) {
                 road.pending=prior.pending;
                 road.previousPedal=prior.raw;

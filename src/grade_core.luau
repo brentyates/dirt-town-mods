@@ -74,7 +74,7 @@ end
 -- Missing extension names raise on a stock launch. Probe at most once a
 -- second in that case and keep the normal travel and terrain paths intact.
 local retry,linked,foot,lastRange=0,false,nil,nil
-local function fleetInput(dt)
+local function fleetInput(dt,grader)
     linked,foot=false,nil
     if not usable(dt) or dt<=0 or dt>.12 then return end
     retry=math.max(0,retry-dt)
@@ -103,6 +103,12 @@ local function fleetInput(dt)
     local target=range*4/3.6
     local cap=math.clamp((target-v)/.32,0,1)
     if cap<raw then machine.lever(string.format("pf_go%02d",math.floor(cap*20+.5))) end
+    if grader then
+        -- A full steering key builds over roughly 0.15 s. Only send
+        -- this after the speed cap so older plugins retain the limiter.
+        local increment=math.clamp(math.floor(480*dt+.5),1,50)
+        machine.lever(string.format("pf_sw%02d",increment))
+    end
 end
 
 local function travelInput()
@@ -276,6 +282,16 @@ local function road(hold,dt,name,scoutName,half,up,forward,err,v,pedal,force)
     end
     return {grid=grid,ahead=ahead,distance=distance,inferred=inferred,left=l,right=r,
         strain=traction>=.10 and pedal>=.70 and v>=0 and force>=15000}
+end
+
+-- Inhibit descent immediately. Each machine still times its own rescue.
+-- A loaded outside tip takes precedence over an otherwise clear edge.
+local function workingEdge(reading,force,clearance)
+    if reading then
+        if math.max(reading.left,reading.right)>=5000 then return true end
+        if reading.grid then clearance=reading.grid.clearance end
+    end
+    return force>=5000 and (not clearance or clearance<=.045)
 end
 
 local function scanRoad(...)

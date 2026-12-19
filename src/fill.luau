@@ -10,7 +10,9 @@ local swept, cuttingTime, returning, idleTime = 0, 0, true, 0
 local minimumCut = .18
 local heavyCut = 143500
 local function hasLoad()
-    return swept >= minimumCut and cuttingTime >= .45
+    -- A short cut can finish before the flight reaches the upper stop.
+    -- Require measured aft movement even on that partial stroke.
+    return carried and swept >= minimumCut and cuttingTime >= .45
 end
 
 local function pauseMaterial()
@@ -25,7 +27,7 @@ local function resetPass()
     forgetGrade()
     resetSurvey()
     resetRoad()
-    swept, cuttingTime, returning = 0, 0, true
+    swept, cuttingTime, returning, carried = 0, 0, true, false
     active, announced, traceTime = false, false, 0
     outside, warned, fastHaul = 0, false, false
 end
@@ -49,7 +51,7 @@ local function speed()
 end
 
 local function handleMaterial(dt, err, gap, v, force, gate, stroke, roadInfo)
-    if stroke >= 2.46 then swept, cuttingTime = 0, 0 end
+    if stroke >= 2.46 then swept, cuttingTime, carried = 0, 0, false end
     returning = stroke > .015 and (returning or not hasLoad())
     -- A brief jump must not reverse a loaded push. On a prolonged
     -- interruption make room for the next cut without declaring it empty.
@@ -83,7 +85,11 @@ local function handleMaterial(dt, err, gap, v, force, gate, stroke, roadInfo)
 
     -- Contact can be intermittent, and the terrain query can see a
     -- freshly shaved surface. Bound the force-based allowance to 5 cm.
-    if cutting and gate >= 20 and stroke <= .015 and v > .05 then
+    if cutting and gate >= 20 and stroke <= .015 and v > .05 and haul and stalls<2 then
+        if phase=="carry" and drop>=.60 then
+            carrying=true
+            if haul>=.30 then carried=true end
+        end
         local narrow = edgeCut and not high
         local depth = math.clamp(math.max(narrow and 0 or -clearance, math.min(.05, force/800000)), 0, .12)
         cuttingTime = cuttingTime + dt
@@ -208,7 +214,15 @@ local function work(dt, err, angle, cross, axle, bank)
     end
     relieve(dt, err, travel, v, force, gap, previousGap, roadInfo)
     followClimb(dt, err, v, angle)
-    local action = handleMaterial(dt, err, gap, v, force, gate, stroke, roadInfo)
+    local action
+    if rise>0 and pumpBusy() then
+        -- Give the trunnion first call on the pump. Park the flight and
+        -- recheck the hollow before resuming any automatic push.
+        pauseMaterial()
+        action="lift-priority"
+    else
+        action=handleMaterial(dt, err, gap, v, force, gate, stroke, roadInfo)
+    end
 
     traceTime = traceTime - dt
     if traceTime <= 0 and (v > 0 or travel >= .70 or returning) and type(print) == "function" then
@@ -217,7 +231,7 @@ local function work(dt, err, angle, cross, axle, bank)
         print(string.format("PS14-auto grid=%s action=%s loaded=%s v=%.2f gap=%s err=%.3f cut=%.0f rise=%.3f gate=%.1f stroke=%.3f feed=%.2f loss=%d strain=%d native=%.3f slope=%s ahead=%s cross=%.3f axle=%s bank=%.2f flight=%s haul=%s drop=%s guard=%d",
             roadInfo and roadInfo.grid and "9" or "off", action,tostring(hasLoad()),v,fmt(gap),err,cut,rise,
             gate,stroke,feed,losing and 1 or 0,roadInfo and roadInfo.strain and 1 or 0,
-            nativeError,fmt(slope),fmt(roadInfo and roadInfo.ahead),cross,fmt(axle),bank,phase,fmt(haul),fmt(drop),descentHold>0 and 1 or 0))
+            nativeError,fmt(slope),fmt(roadInfo and roadInfo.ahead),cross,fmt(axle),bank,phase,fmt(haul),fmt(drop),descentHold>0 and 1 or 0)..hydraulicTrace("trunnion"))
     end
     return true
 end

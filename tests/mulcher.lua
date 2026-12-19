@@ -43,6 +43,7 @@ machine={
     joint=function(n) if n=='boom' then return s.angle end;assert(n=='shaft.flex');return s.rotor end,
     occupied=function()return s.seat end, running=function()return s.running end,
     braking=function()return s.brake end, forward_speed=function()return s.v end,
+    track_speed=function()return s.left,s.right end,
     drive_load=function()return s.load end,toast=function(m)events[#events+1]=m end
 }
 local function reset(hz)
@@ -92,6 +93,31 @@ for _,hz in ipairs({30,60,120}) do
     s.travel=1;run(1);assert(centre()>.59)
     s.lift=-1;run(dt);assert(ask==-1 and s.mulch==0 and drive==0)
     s.lift=0;run(1);assert(drive==0 and ask==0)
+    for _,kind in ipairs({"tree","wood"}) do
+        reset(hz)
+        s.mulch=1
+        run(3)
+        local entry=s.angle
+        s.v,s.load,s.steering=.005,.01,1
+        s.rows={{body="drum",against=kind,force=43320}}
+        run(1)
+        assert(s.angle<=entry+.1)
+        s.steering=0
+        if kind=="wood" then
+            s.left,s.right=.11,.12
+            s.rows[1].force={x=0,y=5000,z=-25000}
+        end
+        run(.3)
+        assert(ask>=0 and (kind~="wood" or s.angle>entry))
+        run(1.7)
+        assert(s.angle>entry+2 and s.angle<entry+3.2)
+        s.load=.95
+        run(3)
+        assert(s.angle<=entry+5.1 and s.jams==0)
+        s.load,s.v,s.rows=.1,1,{}
+        run(3)
+        assert(math.abs(s.angle-entry)<.6)
+    end
     -- Flower Hill v2. Repeatedly pinned at rest, no forward input.
     -- Even vigorous vibration around a fixed angle should unload the head.
     for _,shake in ipairs({false,true}) do

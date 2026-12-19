@@ -119,6 +119,18 @@ public:
             matches(def,0x888,"speed",speed) && speed;
     }
 
+    // Only soften a G14 steering key when the three seat axes are
+    // still in manifest order. The range selector lives separately.
+    bool graderSeat(Address machine) const {
+        Address def;
+        Rows controls;
+        bool grader=false,steer=false,brake=false;
+        return matches(machine,8,"delivered_sc_line14",grader) && grader &&
+            get(machine,0x12e8,def) && vector_at(def,0x7c0,0xa0,32,controls) &&
+            controls.count>=3 && matches(controls.first,0xa0,"steering",steer) && steer &&
+            matches(controls.first,0x140,"brake",brake) && brake;
+    }
+
     // D9 seat axes in manifest order. Reject a reordered seat, another
     // filter or unsupported dead zones before allowing differential trim.
     bool trackMixer(Address machine, float& lock, float& dead) const {

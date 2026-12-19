@@ -202,7 +202,8 @@ def main():
     if 'sc_pb600' not in seen:
         with tempfile.TemporaryDirectory() as temp:
             script=Path(temp)/'groom.luau'
-            script.write_text((ROOT/'src/grade_core.luau').read_text()+'\n'+(ROOT/'src/groom.luau').read_text())
+            script.write_text('\n'.join((ROOT/'src'/name).read_text() for name in
+                                        ('hydraulics.luau','grade_core.luau','groom.luau')))
             test('groom.lua',script)
     if sys.platform=='darwin' and os.uname().machine=='arm64' and shutil.which('c++'):
         sdk=os.environ.get('DIRT_TOWN_MAC_SDK')

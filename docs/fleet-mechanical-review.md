@@ -2,7 +2,7 @@
 
 The first change worth testing is a two-stage response to a loaded stop. **Hold on credible contact, then lift only if the machine stays pinned.** A second priority is matching the tool path to the work. A grader's outer tip, a scraper's knife behind an articulation joint and a trencher's tail can follow very different lines from the cab.
 
-This is an investigation. Versions reviewed are PS14 v27, G14 v11, D9 v10, PB600 v3, M800 v6 and T320 v7. No vehicle, plugin, binding, grade stick or save was changed. Controller checks ran with the installed scripts, without launching Dirt Town. Existing game logs, simulated valve requests and published mod descriptions are different kinds of evidence.
+This is the baseline investigation. See the [implemented changes and replay results](engineering.md#fleet-handling-update). Versions reviewed are PS14 v27, G14 v11, D9 v10, PB600 v3, M800 v6 and T320 v7. No vehicle, plugin, binding, grade stick or save was changed. Controller checks ran with the installed scripts, without launching Dirt Town. Existing game logs, simulated valve requests and published mod descriptions are different kinds of evidence.
 
 ## What the installed machines did offline
 
@@ -87,3 +87,18 @@ For the following comparisons I inspected public files, independently of the Nex
 5. Verify every change with the Mac loader and a stock launch. Record the version and whether the terrain link was active. Keep measurements and player files outside Git.
 
 `python3 verify.py` passed all six archives and the optional Mac checks. Those tests verify controller behavior, geometry and plugin fixtures. No new driving, FPS, soil throughput, tree fracture or saved-machine compatibility results were obtained.
+
+## Follow-up study of binary-only controls
+
+Reviewed selected Windows DLL routines by static disassembly and decompilation with radare2 and Ghidra. Packages and intermediate listings stayed outside this repository. No DLL was run, linked, installed or copied into a vehicle. The observations below describe the inspected paths. They do not establish game performance or Mac compatibility. Nexus listed about 2,800 unique downloads for the AutoDump file and 1,500 for Vehicle Switch. The other four were chosen for relevance, including newly released files.
+
+| Nexus file | What the inspected path does | Implication for our machines |
+| --- | --- | --- |
+| [AutoDump 0.5.3](https://www.nexusmods.com/dirttown/mods/104) | Estimates turning per metre from motion, speed and input. Filters rapid steering changes, rejects poor samples and accumulates evidence for the steering sign. It separately times high demand with little movement. | Compare sustained straight and turning cases separately. Treat a steering correction as driver intent. Never flip a binding from one slip. |
+| [Foreman 1.1.2](https://www.nexusmods.com/dirttown/mods/442) | Tracks multiple steering strengths and response delay for backing up. Its exit handler distinguishes steering input and lost guidance. The settings expose corner speed separately from steering firmness. | Compare turn entry and release independently of the speed cap. Actual route following would require a validated path and direction for the active tool. |
+| [Vehicle Switch 1.2.4](https://www.nexusmods.com/dirttown/mods/91) | Traverses a bounded, wrapping list from the occupied or remembered seat. Checks candidates before switching and handles the no-candidate case. | Retain our direct seated switch and existing bracket keys. Camera handoff is distinct from vehicle selection. |
+| [Enhanced Controller Support 1.2.2](https://www.nexusmods.com/dirttown/mods/78) | Resolves named actions and suppresses competing actions when a chord is recognized. A latch guards the attachment switch. | Keep single presses distinct from held axes and give explicit manual inputs precedence. |
+| [AdF Shuttle 1.0.0](https://www.nexusmods.com/dirttown/mods/514) | Preserves the left/right differential when replacing common track demand, clamps the outputs and handles small pedal differences separately. | Limit only the leading belt in the game's own mixer. Preserve full pivot input and the operator's brake key. |
+| [Forestry Mulcher 1.1.8](https://www.nexusmods.com/dirttown/mods/135) | Checks the same candidate across repeated scans, validates it again before processing fallen timber, then verifies a piece was removed. | Distinguish loaded contact from a successful break. The Mac M800 controller has no verified equivalent removal result. |
+
+The updated fleet uses independent controller logic. The review supports keeping cruise, steering, implement control and recovery separate. A future route-following experiment should first log true tool travel around a curve in each direction.

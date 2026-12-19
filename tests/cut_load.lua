@@ -176,6 +176,7 @@ for _,hz in ipairs({30,60,120})do
   s.v=-.14
   for i=1,math.ceil(hz*.16) do tick(dt) end
   assert(ask>0 and s.held)
+  for i=1,hz do assert(tick(dt)>0,'rearmed while rolling back') end
 
   for _,pause in ipairs({
     function()s.force=0/0 end,function()s.v=nil end,function()s.failed=true end,

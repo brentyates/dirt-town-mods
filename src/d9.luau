@@ -44,6 +44,10 @@ local function hydraulics(lift,tilt,dt,mode)
         squareTilt=tilt==nil
     end
     local centring=square>0
+    if centring and h>0 and pumpBusy() then
+        -- Reserve the pump for lifting. Squaring can resume after relief.
+        centring=false
+    end
     if centring then
         -- Once crossfall takes over, releasing it must leave tilt alone.
         if tilt then squareTilt=false end
@@ -133,7 +137,7 @@ local function traction(dt,s)
     -- Reject shared spin. AUTO's blade relief handles a loaded two-track bog.
     if slowBelt-v>max(.24,.34*slowBelt) then clearTracks(0) return end
     local lead=fast-max(v,slowBelt)
-    local slipping=fast>.48 and lead>max(.32,.38*fast)
+    local slipping=fast>.42 and lead>max(.25,.32*fast)
     local which=l>r and 1 or -1
     if side~=which then side,dwell,trim=which,0,0 end
     if slipping then
@@ -236,7 +240,13 @@ local function push(dt,err,a,s)
     local cutting=contact or buried or (near and force>=150) or (not grid and force>=500)
     local heavy=s.load>=.86
     local biting=a<14 and (cutting or (near and s.spin))
-    local loaded=biting and (heavy or (s.load>.58 and (s.spin or force>=500)))
+    -- At a crawl the hydrostat can unload even with the blade buried.
+    -- Require both belts, straight travel and independent soil evidence.
+    local belt=s.l and min(s.l,s.r)
+    local creep=abs(s.steer)<.05 and v>=0 and v<.12 and belt and belt>.065
+        and belt<5 and v<.5*belt and (buried or contact) and force>=500
+    if creep then s.stall=true end
+    local loaded=biting and (creep or heavy or (s.load>.58 and (s.spin or force>=500)))
     peak=max(v,peak-.55*dt)
     local fading=v<.90 and peak-v>.18
     local losing=loaded and (s.spin or v<.31 or fading)
@@ -348,8 +358,11 @@ local function bladeStep(dt,s)
         bank=valve(request,b,-12.4,12.4,bankRate,dt)
     end
     if ok then
+        local before=valve(cmd,a,-11.3,16,liftRate,dt)
         if s.passFloor then cmd=max(cmd,s.passFloor) end
         if s.downLimit then cmd=max(cmd,-s.downLimit) end
+        local unrestricted=s.downLimit and max(before,-s.downLimit) or before
+        s.limited=s.passFloor and valve(cmd,a,-11.3,16,liftRate,dt)>unrestricted+.001
         if s.guard then cmd=max(0,cmd) end
     end
     cmd=valve(cmd,a,-11.3,16,liftRate,dt)
@@ -366,10 +379,24 @@ local function motion(name,angle,old,dt)
         fastest,axis=(angle-old)/dt,name
     end
 end
+local totals={low=0,high=0,bite=0,left=0,right=0}
+local unreachable=0
 local function report(dt,s,mode,cmd,err,cross,share,scale)
     -- A short deflection can be gone by the next periodic sample.
     local yaw,tilt,pitchPin,pin=machine.joint("ball.slew"),machine.joint("ball.tilt"),
         machine.joint("ball.rake"),machine.joint("lift_pin")
+    if s.trim and s.trim~=0 then
+        local key=s.trim>0 and "left" or "right"
+        totals[key]=totals[key]+dt
+    end
+    if s.limited and not s.guard then totals.bite=totals.bite+dt end
+    local stop=err and ((pin<=-11.25 and err<-.04 and "low") or (pin>=15.95 and err>.04 and "high"))
+    if stop then totals[stop]=totals[stop]+dt end
+    local prior=unreachable
+    unreachable=stop and not s.skip and not s.guard and unreachable+dt or 0
+    if prior<1 and unreachable>=1 and type(machine.toast)=="function" then
+        pcall(machine.toast,"D9   Grade beyond blade reach")
+    end
     if lastPin then
         motion("yaw",yaw,lastYaw,dt)
         motion("tilt",tilt,lastTilt,dt)
@@ -392,11 +419,12 @@ local function report(dt,s,mode,cmd,err,cross,share,scale)
     local tractor=machine.body("tractor")
     local angle=math.acos(clamp(tractor:up().y,-1,1))*57.29578
     local pitch=math.asin(clamp(tractor:forward().y,-1,1))*57.29578
-    print(string.format("D9 blade yaw=%.2f tilt=%.2f rake=%.2f hand=%.2f,%.2f,%.2f,%.2f cross=%s anchor=%.3f flow=%.2f preview=%.3f peak=%s:%.1f guard=%d primary=%.2f bite=%.3f down=%.2f",
+    print(string.format("D9 blade yaw=%.2f tilt=%.2f rake=%.2f hand=%.2f,%.2f,%.2f,%.2f cross=%s anchor=%.3f flow=%.2f preview=%.3f peak=%s:%.1f guard=%d primary=%.2f bite=%.3f down=%.2f stop_s=%.2f,%.2f limited_s=%.2f trim_s=%.2f,%.2f",
         yaw,tilt,pitchPin,
         machine.lever("angle"),machine.lever("bank"),machine.lever("pitch"),machine.lever("lift"),
         cross and hold:locked() and string.format("%.3f",cross) or "?",anchor or 0,share,s.preview,axis,fastest,
-        s.guard and 1 or 0,scale,s.bite or 0,s.downLimit or 1))
+        s.guard and 1 or 0,scale,s.bite or 0,s.downLimit or 1,
+        totals.low,totals.high,totals.bite,totals.left,totals.right)..hydraulicTrace("lift_pin"))
     fastest,axis=0,"-"
     print(string.format("D9 mode=%s grid=%d v=%.2f tracks=%s tc=%s spin=%d stall=%d load=%.2f cut=%s min=%s lift=%.1f lean=%.1f pitch=%.1f pedal=%.2f steer=%.2f relief=%.3f err=%s cmd=%s",
         mode,s.grid and 9 or 0,s.v,s.l and string.format("%.2f,%.2f",s.l,s.r) or "?",
@@ -414,7 +442,7 @@ function step(dt)
         lastPin,fastest,axis=nil,0,"-"
         square=0
         wasFloating=false
-        elapsed=1
+        elapsed,unreachable=1,0
         return
     end
     pcall(fleetInput,dt)

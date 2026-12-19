@@ -320,6 +320,40 @@ int main() {
         ml_mod_switched(1);
         assert(run(88)==1);
     }
+    // G14 work range. No steering change on analogue input, after
+    // release, across skipped ticks, in reverse or under braking.
+    Buffer wheelAxes(0x1e0);
+    wheelAxes.name(0,"travel");
+    wheelAxes.name(0xa0,"steering");
+    wheelAxes.name(0x140,"brake");
+    def.rows(0x7c0,wheelAxes);
+    assert(run(89)==1 && request("pf_sw00")==-999 && request("pf_sw51")==-999);
+    unsigned turnTick=89;
+    auto turn=[&](float x,float gas=1,float brake=0) {
+        assert(request("pf_sw08")==8);
+        seat.put(0x50,gas);
+        seat.put(0x54,x);
+        seat.put(0x58,brake);
+        world.put(0x15bd4,++turnTick);
+        callback(world.addr());
+        mix(machine.addr(),seat.bytes.data());
+        float sent;
+        std::memcpy(&sent,received+0x54,4);
+        return sent;
+    };
+    assert(turn(1)<.4f);
+    assert(turn(1)>.4f);
+    assert(turn(-1)<0);
+    assert(turn(0)==0 && turn(.7f)==.7f);
+    assert(turn(1,-1)==1 && turn(1,1,1)==1);
+    for (int i=0;i<10;++i) turn(1);
+    assert(turn(1)==1);
+    ++turnTick;
+    assert(turn(-1)==-1);
+    wheelAxes.name(0xa0,"lift");
+    assert(turn(1)==1 && request("pf_sw08")==-999);
+    seat.put(0x54,-.7f);
+    def.rows(0x7c0,controls);
     machine.name(8,"delivered_sc_t320");
     bodies.name(0,"bar");
     bodies.name(0x180,"carrier");

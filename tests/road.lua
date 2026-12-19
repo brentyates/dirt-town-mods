@@ -51,6 +51,8 @@ machine={
             if n=="pf_foot" then return s.travel end
             local i=n:match("^pf_map([1-9])$")
             if i then return s.grid[tonumber(i)] end
+            local steer=n:match("^pf_sw(%d%d)$")
+            if steer then cmd.steerStep=tonumber(steer) return cmd.steerStep end
             local cap=n:match("^pf_go(%d%d)$")
             assert(cap and tonumber(cap)<=20)
             cmd.cap=tonumber(cap)/20
@@ -74,12 +76,39 @@ end
 local function run(t)
     for i=1,math.max(1,math.floor(t/dt+.5)) do
         cmd={}
-        if nativeAdvance then cmd.pedal=nativeAdvance(s.mode or 0,s.travel) end
+        if nativeAdvance then
+            cmd.pedal,cmd.turn=nativeAdvance(s.mode or 0,s.travel,s.steer or 0,s.stopping and 1 or 0)
+        end
         s.z=s.z+dt*s.speed
         step(dt)
+        if scraper then
+            s.haul=math.clamp((s.haul or 0)+(cmd.convey or 0)*1.65*dt,0,1.15)
+            s.drop=math.clamp((s.drop or 0)+(cmd.plunge or 0)*1.25*dt,0,.65)
+        end
     end
     if scraper then return -(cmd.height or 0) end
     return cmd.raise
+end
+if not nativeAdvance then
+    for _,hz in ipairs({30,60,120}) do
+        dt=1/hz
+        for _,force in ipairs({6000,43320}) do
+            for _,grid in ipairs({false,true}) do
+                start()
+                s.err,s.speed,s.force,s.drive=-.127,.04,force,1
+                if grid then s.grid={-.02,0,0,0,0,0,0,0,0} end
+                assert(run(dt)>=0,'dug deeper on first loaded tick')
+                assert(run(.55)>0,'no confirmed rescue')
+            end
+        end
+        start()
+        s.err,s.speed,s.force,s.drive=-.127,.04,43320,1
+        s.grid={.12,.12,.12,0,0,0,0,0,0}
+        assert(run(.6)<0,'clear edge held aloft')
+        s.grid=nil
+        s.force=1200
+        assert(run(dt)<0,'light touch prevented cut')
+    end
 end
 if nativeAdvance then
     for _,hz in ipairs({30,60,120}) do
@@ -89,6 +118,15 @@ if nativeAdvance then
         s.speed=1.4
         run(.1)
         assert(cmd.pedal==0,'native limiter missed range 1')
+        s.steer=1
+        run(dt)
+        if scraper then assert(cmd.turn==1)
+        else assert(cmd.turn>.28 and cmd.turn<.5) end
+        run(.20)
+        assert(cmd.turn==1)
+        s.steer=0
+        run(dt)
+        assert(cmd.turn==0)
         s.rangeShare=.2
         run(.1)
         assert(cmd.pedal==1,'range 2 lost pull')
@@ -271,6 +309,7 @@ for _,hz in ipairs({30,60,120}) do
     s.speed=.2
     run(dt)
     assert(not cmd.cap,'lost pull at launch')
+    assert((cmd.steerStep~=nil)==(not scraper))
     s.speed=1
     run(dt)
     assert(cmd.cap>.25 and cmd.cap<.45)
@@ -285,7 +324,7 @@ for _,hz in ipairs({30,60,120}) do
     assert(cmd.cap==0,'range 2 missed')
     s.rangeShare=1
     run(dt)
-    assert(not cmd.cap,'range 3 limited')
+    assert(not cmd.cap and not cmd.steerStep,'range 3 limited')
     s.rangeShare=.1
     s.travel=-1
     run(dt)

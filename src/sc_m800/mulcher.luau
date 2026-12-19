@@ -8,7 +8,7 @@ local carrier = machine.body("carrier")
 local clearance = .045
 local direction, previous, rpm, blocked, startAngle = 1, nil, 0, 0, nil
 local bog, recovery, floorAngle, trace = 0, 0, nil, 0
-local pressing = 0
+local pressing, stopped, entry, retry = 0, 0, nil, 0
 local treeSteps, woodSteps, peakForce, firstHit = 0, 0, 0, true
 local clamp, abs = math.clamp, math.abs
 local function valid(n)
@@ -54,7 +54,10 @@ local function drumContact()
             and (hit.against=="tree" or hit.against=="wood") then
             if hit.against=="tree" then tree=true else wood=true end
             local f=hit.force
-            if type(f)=="number" and f>peak and f<math.huge then peak=f end
+            if type(f)=="table" and valid(f.x) and valid(f.y) and valid(f.z) then
+                f=math.sqrt(f.x*f.x+f.y*f.y+f.z*f.z)
+            end
+            if valid(f) and f>peak then peak=f end
         end
     end
     return tree,wood,peak
@@ -75,7 +78,7 @@ end
 local function resetCut()
     bog,recovery,floorAngle,trace=0,0,nil,0
     direction,previous,rpm,blocked,startAngle=1,nil,0,0,nil
-    pressing=0
+    pressing,stopped,entry,retry=0,0,nil,0
     treeSteps,woodSteps,peakForce,firstHit=0,0,0,true
     motor:ask(0,1)
 end
@@ -120,21 +123,6 @@ function step(dt)
     local v=machine.forward_speed()
     local pulling=valid(v) and v>-.12 and v<.20 and machine.lever("travel")>.65
         and not machine.braking()
-    local drive=machine.drive_load()
-    bog=pulling and valid(drive) and drive>.84 and bog+dt or 0
-    -- A trunk can stop the rotor while the tracks are stationary or
-    -- coasting. Unload the head even without forward pedal demand.
-    if jam then
-        floorAngle=math.min(24,math.max(floorAngle or angle,angle+6))
-        recovery=.45
-    elseif bog>.35 then
-        floorAngle=math.min(24,math.max(floorAngle or angle,angle)+10*dt)
-        recovery=.5
-    elseif floorAngle then
-        recovery=math.max(0,recovery-dt)
-        if recovery==0 then floorAngle=floorAngle-5*dt end
-        if floorAngle<=angle-2 then floorAngle=nil end
-    end
     local read,tree,wood,force=pcall(drumContact)
     local availableRows=read and tree~=nil
     if not availableRows then tree,wood,force=false,false,0 end
@@ -142,15 +130,48 @@ function step(dt)
     if wood then woodSteps=woodSteps+1 end
     peakForce=math.max(peakForce,force)
     local timber=tree or wood
+    local straight=pulling and abs(machine.lever("steering"))<.2
+    local drive=machine.drive_load()
+    local blockedTravel=straight and timber and v<.07 and force>=1000
+    local slipping=false
+    if blockedTravel then
+        local belts,l,r=pcall(machine.track_speed)
+        local slower=belts and valid(l) and valid(r) and math.min(l,r) or 0
+        slipping=slower>.06 and v<.5*slower
+        request=math.max(0,request)
+    end
+    stopped=blockedTravel and stopped+dt or 0
+    local near=timber or (gap or nominal)<clearance+.12
+    bog=straight and near and valid(drive) and drive>.84 and bog+dt or 0
+    retry=math.max(0,retry-dt)
+    if jam then
+        -- Actual shaft failure remains independent of carrier relief.
+        floorAngle=math.min(24,math.max(floorAngle or angle,angle+6))
+        recovery=.45
+    elseif bog>.35 or stopped>=(slipping and .18 or .40) then
+        -- Anchor the limit to the initial bite. Repeated timber samples
+        -- must not ratchet a rotating head up to the transport stop.
+        entry=entry or angle
+        local target=math.min(24,entry+(bog>.35 and 5 or 3))
+        floorAngle=math.max(floorAngle or entry,target)
+        recovery,retry=.32,.75
+    elseif floorAngle then
+        recovery=math.max(0,recovery-dt)
+        if recovery==0 then floorAngle=floorAngle-5*dt end
+        if floorAngle<=angle-2 then floorAngle=nil end
+    end
+    if not floorAngle and retry==0 then entry=nil end
     local press=false
-    if not floorAngle and advancing and pressing<.18
+    if not blockedTravel and retry==0 and not floorAngle and advancing and pressing<.18
         and valid(v) and v>=-.05 and request==0 and clearance<=.046
         and (gap or nominal)>.025 and not machine.braking() and timber then
         pressing=pressing+dt
         request=-.12
         press=true
     end
-    if floorAngle then request=math.max(request,clamp((floorAngle-angle)*.75,-1,1)) end
+    if floorAngle then
+        request=math.max(request,clamp((floorAngle-angle)*.75,-.32,1))
+    end
     if (angle>=29.9 and request>0) or (angle<=-7.4 and request<0) then request=0 end
     -- A missing sample is common on Mac. Carry the head at the selected
     -- pin height instead of floating it into the lower stop.
@@ -159,10 +180,10 @@ function step(dt)
     if trace<=0 or reversed or (press and pressing==dt) or (firstHit and timber) then
         trace=1
         if timber then firstHit=false end
-        print(string.format("M800 shaft=%.1f direction=%d measured_rpm=%.1f kmh=%.2f boom=%.2f gap=%s lift=%.2f jam=%s relief=%s press=%s sensor=%s tree_steps=%d wood_steps=%d peak_force=%.0f",
+        print(string.format("M800 shaft=%.1f direction=%d measured_rpm=%.1f kmh=%.2f boom=%.2f gap=%s lift=%.2f jam=%s relief=%s press=%s sensor=%s tree_steps=%d wood_steps=%d peak_force=%.0f blocked=%.2f slip=%s",
             actual,direction,rpm,valid(v) and v*3.6 or 0,angle,gap and string.format("%.3f",gap) or "nominal",
             request,tostring(jam),tostring(floorAngle~=nil),tostring(press),
-            availableRows and "rows" or "unavailable",treeSteps,woodSteps,peakForce))
+            availableRows and "rows" or "unavailable",treeSteps,woodSteps,peakForce,stopped,tostring(slipping))..hydraulicTrace("boom"))
         treeSteps,woodSteps,peakForce=0,0,0
     end
 end

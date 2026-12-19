@@ -51,6 +51,7 @@ machine={
     forward_speed=function()return s.v end,drive_load=function()return s.load end,
     track_speed=function()if s.fail then error('missing') end return s.l,s.r end,
     cut_force=function()return s.cut end,
+    pump_load=function()return s.pump end,
     joint=function(n)return assert(s[n],n) end,
     pressed=function(n)
         assert(n=='square')
@@ -231,7 +232,30 @@ for _,hz in ipairs({30,60,120})do
         s.mode,s.cut=0,0
         assert(run(.2)==0)
     end
+    if not nativeAdvance then
+        for _,case in ipairs({"both","pivot","single","clear","brake"}) do
+            start(hz)
+            s.err,s.lift_pin,s.v,s.load,s.l,s.r,s.cut=-.127,-4.7,.04,.01,.09,.15,43320
+            s.grid={case=="clear" and .12 or -.28,.12,.12,0,0,0,0,0,0}
+            if case=="pivot" then s.steering=1 end
+            if case=="single" then s.l=.04 end
+            if case=="brake" then s.brake=1 end
+            tick()
+            if case=="both" then
+                assert(cmd.hoist>=0 and run(.35)>0)
+            else assert(run(.35)<=0) end
+        end
+    end
     if nativeAdvance then
+        start(hz)
+        s.v,s.l,s.r,s.load=.24,.52,.24,.90
+        run(.12)
+        assert(s.tc==0)
+        run(.55)
+        assert(s.tc>0,'missed sustained moderate lead')
+        s.steering=-.125
+        tick()
+        assert(s.tc==0 and s.q==-.125)
         for _,dir in ipairs({1,-1})do
             for _,side in ipairs({1,-1})do
                 start(hz)
@@ -518,6 +542,13 @@ for _,hz in ipairs({30,60,120})do
         start(hz);s.lift_pin=16;s.err=.1;tick();assert(cmd.hoist==0)
         start(hz);s.seat=false;tick();assert(not next(cmd))
         start(hz);s.power=false;tick();assert(not next(cmd))
+        start(hz)
+        s.square,s['ball.slew'],s.err,s.pump=true,12,.25,.98
+        tick()
+        assert(cmd.hoist>0 and not cmd.rotate)
+        s.pump=.4
+        tick()
+        assert(cmd.rotate<0)
         -- The square command never changes blade height. Exercise the
         -- full joint travel with 100 ms delayed valves on both sides.
         for sign=-1,1,2 do

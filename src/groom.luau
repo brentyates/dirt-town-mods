@@ -29,6 +29,37 @@ local function limit(value,angle,lo,hi,rate,dt)
     return clamp(value,math.min(0,(lo-angle)/stepSize),math.max(0,(hi-angle)/stepSize))
 end
 
+-- Only sample the three contact lists when a straight push has slowed.
+-- Force may be a scalar or a world vector. Ignore lateral rubbing.
+local function wingLoad(name,up,forward)
+    local peak=0
+    for _,hit in ipairs(machine.body(name):contacts()) do
+        if hit.body==name and hit.against=="ground" and not hit.machine then
+            local f=hit.force
+            if type(f)~="number" then
+                local support=f.x*up.x+f.y*up.y+f.z*up.z
+                local drag=f.x*forward.x+f.y*forward.y+f.z*forward.z
+                f=math.sqrt(support*support+drag*drag)
+            end
+            if f>peak and f<1000000 then peak=f end
+        end
+    end
+    return peak
+end
+
+local function sections(v)
+    local carrier=machine.body("carrier")
+    local u,f=carrier:up(),carrier:forward()
+    local middle=wingLoad("blade",u,f)
+    local l,r=wingLoad("left",u,f),wingLoad("right",u,f)
+    local single=middle<5000 and math.min(l,r)<5000 and math.max(l,r)>=5000
+    local ok,a,b=pcall(machine.track_speed)
+    local belt=ok and usable(a) and usable(b) and math.min(a,b) or 0
+    local slipping=belt>.07 and v<.5*belt and abs(machine.lever("steering"))<.2
+    return single,slipping and middle+l+r>=16000
+end
+
+local trace=0
 local function blade(dt,travel)
     if not hold:engaged() then resetBlade() return end
     local locked=hold:locked()
@@ -49,7 +80,13 @@ local function blade(dt,travel)
         resetPush()
     else
         local height=armHeight(pin)
-        local bog=type(force)=="number" and abs(force)>32000 and abs(force)<1000000 and v<.43
+        local heavy=type(force)=="number" and abs(force)>=32000 and abs(force)<1000000
+        local bog=false
+        if v<.43 then
+            local ok,single,slipping=pcall(sections,v)
+            bog=(heavy and not (ok and single)) or (ok and slipping)
+            if bog then request=math.max(0,request) end
+        end
         slow=bog and slow+dt or 0
         if slow>=.18 then
             -- Keep the original cap through intermittent contact.
@@ -78,18 +115,30 @@ local function blade(dt,travel)
         local bank=abs(cross)>.006 and clamp(-6*cross,-1,1) or 0
         roll:ask(limit(bank,machine.joint("ball.tilt"),-7.5,7.5,8,dt),1)
     end
-    lift:ask(limit(request,pin,minPin,maxPin,14,dt),1)
+    local demand=limit(request,pin,minPin,maxPin,14,dt)
+    lift:ask(demand,1)
+    trace=trace-dt
+    if trace<=0 and type(print)=="function" then
+        trace=2
+        print(string.format("PB600 v=%s lift=%.2f pin=%s bog=%.2f",tostring(v),demand,tostring(pin),slow)
+            ..hydraulicTrace("lift_pin"))
+    end
 end
 
+local swing=machine.ram("slew_rear")
+local assist=false
 local function rear(dt,travel)
     if machine.pressed("groom") then
         grooming=not grooming
+        local a=machine.joint("stinger.swing")
+        assist=grooming and usable(a) and abs(a)<.5
         if type(machine.toast)=="function" then
             pcall(machine.toast,grooming and "PB600   Finisher float" or "PB600   Finisher manual")
         end
     end
     if abs(machine.lever("rear"))>.06 then grooming=false end
     if not grooming then backing=false return end
+    if abs(machine.lever("swing"))>.06 then assist=false end
     local v=machine.forward_speed()
     if not usable(v) then return end
     if travel<-.08 or v<-.12 then backing=true
@@ -102,6 +151,16 @@ local function rear(dt,travel)
         end
     else
         drag:float()
+        if assist and travel>.1 and v>.15 and not machine.braking() and not pumpBusy() then
+            local a=machine.joint("stinger.swing")
+            local steer=machine.lever("steering")
+            if usable(a) and usable(steer) then
+                -- Positive steering turns right. A trailing tool yaws
+                -- left relative to the chassis. Fade in over walking speed.
+                local target=4*steer*clamp((v-.15)/.85,0,1)
+                swing:ask(clamp((target-a)*.35,-.65,.65),1)
+            end
+        end
     end
 end
 

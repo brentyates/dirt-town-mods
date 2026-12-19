@@ -28,6 +28,7 @@ machine={
   body=function(n)assert(n=='bowl' or n=='tractor')return body end,
   occupied=function()return s.seat end,running=function()return s.running end,
   forward_speed=function()return s.speed end,
+  pump_load=function()return s.pump end,
   braking=function()return s.brake end,
   lever=function(n)return s[n] or 0 end,
   joint=function(n)
@@ -208,6 +209,13 @@ for _,hz in ipairs({30,60,120}) do
     tick();assert(asks.height==0)
   end
 
+  loaded(hz)
+  s.pump,s.speed,s.cut,s.ground,s.gate=1,.02,210000,7.1,12
+  run(.55)
+  assert(asks.height<0 and not asks.open and not asks.unload)
+  s.pump,s.speed,s.cut=.4,1,0
+  run(.2)
+  assert(asks.open==1)
   -- Keep AUTO on for three stalls and recoveries, including pinned starts.
   loaded(hz);s.ground=6.88
   for _,v in ipairs({0,.08,.42}) do
@@ -484,6 +492,11 @@ for _,hz in ipairs({30,60,120}) do
     if stop=='manual' then assert(not s.on and s.push>.7) end
     if stop=='hollow' then assert(s.on and s.push>.5) end
   end
+  -- A long cut against an immovable flight must not authorize dumping.
+  start(hz);moving();s.gate=37;s.ground=7.1;s.cut=37000
+  for i=1,6*hz do tick();s.haul=0 end
+  s.ground,s.cut=6.8,0
+  for i=1,4*hz do tick();assert((asks.unload or 0)<=0) end
   -- Hold the carriage against a hard obstruction. Neither automatic nor
   -- manual dumping may reach the flight. After two attempts stop driving
   -- into the obstruction until the operator toggles hold.

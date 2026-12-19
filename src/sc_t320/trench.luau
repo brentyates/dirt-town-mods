@@ -281,6 +281,7 @@ local function passError(dt,graded,lean,height,floor,err,v,forward)
         -- Hold a world elevation while stationary even if the chain digs
         -- away the sample. A recut starts with a fresh surface reading.
         local advance=forward and v>.025 and bog==0 and v*dt or 0
+        pass.bed=soil
         local old=pass.surface or soil
         pass.surface=clamp(soil,old-.45*advance,old+.55*dt)
     end
@@ -305,7 +306,7 @@ end
 
 -- A stalled hydrostat can read almost unloaded. Compare ground travel
 -- with the slower belt so a pivot or a braked stop cannot trip relief.
-local function protect(dt,angle,pitch,v,pedal)
+local function protect(dt,angle,pitch,v,pedal,height,floor,reach)
     local left,right=machine.track_speed()
     local forward=pedal>.1 and not machine.braking() and abs(machine.lever("steering"))<.4
     local slow=forward and v<.055
@@ -318,8 +319,17 @@ local function protect(dt,angle,pitch,v,pedal)
     if not pass.pitch or v>.055 then pass.pitch=pitch end
     local tipping=angle< -5 and v<.055 and pitch<pass.pitch-.035
     pass.step=math.max(0,pass.step-dt)
-    if (bog>=.35 or tipping) and pass.step==0 and angle<0 then
-        pass.guard=math.min(0,angle+1.6)
+    if ((pinned and bog>=.35) or tipping) and pass.step==0 and angle<0 then
+        -- Bound each traction step by actual tooth clearance. A pitch
+        -- emergency or a jam must still be able to raise the boom.
+        local step=1.6
+        if pass.surface and not tipping then
+            -- Use the incoming sample on a falling bed. The pass
+            -- target itself intentionally lags this change on descent.
+            local room=math.min(pass.surface,pass.bed)+.07-height-floor
+            step=clamp(math.deg(room/math.max(1,abs(reach))),0,step)
+        end
+        pass.guard=math.min(0,angle+step)
         pass.step=.5
         trace=0
     end
@@ -428,7 +438,7 @@ function step(dt)
     end
 
     local roll=abs(lean)>.0015 and clamp(-55*lean,-1,1) or 0
-    local forward,guard=protect(dt,angle,pitch,v,pedal)
+    local forward,guard=protect(dt,angle,pitch,v,pedal,height,floor,reach)
     local final=err
     local work,soil=passError(dt,graded,lean,height,floor,err,v,forward)
     err=work
@@ -461,6 +471,6 @@ function step(dt)
         print(string.format("T320 mode=%s floor=%.3f err=%.3f pitch=%.2f bank=%.2f cross=%.3f limit=%s boom=%.2f speed=%.2f phase=%.2f lag=%.3f upper=%s sweep=%s x=%.2f y=%.2f bog=%.2f lift=%.2f work=%.3f incoming=%s guard=%s",
             mode,floor,final,math.deg(math.asin(clamp(pitch,-1,1))),bank,cutWidth*lean,tostring(limited),angle,v,phase,lag,
             upper and string.format("%.2f",upper) or "?",sweep,x,y,bog,demand,err,
-            soil and string.format("%.3f",soil) or "?",pass.reason))
+            soil and string.format("%.3f",soil) or "?",pass.reason)..hydraulicTrace("boom.lift"))
     end
 end
