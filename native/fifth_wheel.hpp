@@ -4,7 +4,7 @@
 #include <array>
 #include <cstddef>
 
-// D2C66119 only. The physics thread owns all pins. The manager owns each
+// CF5E3BC2 only. The physics thread owns all pins. The manager owns each
 // PointConstraint from AddConstraints to RemoveConstraints, exactly one
 // Update. Nothing in the game or its save can outlive a body via this joint.
 namespace prairie::hitch {
@@ -69,12 +69,12 @@ struct Pin {
         Addr t=0,bp=0;
         for (size_t i=0;i<n;++i) {
             if (roster[i]==truck && named(roster[i],"delivered_sc_c600")) {
-                if (auto p=poses(roster[i],2)) t=p+0xe0;
+                if (auto p=poses(roster[i],2)) t=p+0x100;
             }
             Socket s;
             if (roster[i]==trailer && receiver(roster[i],s) && s.circuit==socket.circuit &&
                 s.index==socket.index) {
-                if (auto p=poses(roster[i],s.index)) bp=p+0xe0*s.index;
+                if (auto p=poses(roster[i],s.index)) bp=p+0x100*s.index;
             }
         }
         if (!t || !bp || read<uint32_t>(t)!=a || read<uint32_t>(bp)!=b) return false;
@@ -92,7 +92,7 @@ inline void maintain(Addr site,bool reset) {
     const Addr* roster=nullptr;
     for (auto& p:pins) if (p.truck) {
         if (!reset && !roster) roster=ml_machines(site,&n);
-        if (reset || !p.refresh(site,read<uint32_t>(site+0x15bd4),roster,n))
+        if (reset || !p.refresh(site,read<uint32_t>(site+0x162fc),roster,n))
             p.clear("site or body changed");
     }
 }
@@ -111,12 +111,12 @@ inline bool capture(Addr site,Addr system,Addr truck,Candidate candidate,uint32_
     candidate=fresh;
     auto t=poses(truck,2),bp=poses(candidate.trailer,candidate.socket.index);
     if (!t || !bp) return false;
-    bp+=candidate.socket.index*0xe0;
-    auto a=read<uint32_t>(t+0xe0),b=read<uint32_t>(bp);
+    bp+=candidate.socket.index*0x100;
+    auto a=read<uint32_t>(t+0x100),b=read<uint32_t>(bp);
     if (a==b) return false;
     auto sa=dynamicBody(system,a),sb=dynamicBody(system,b);
     if (!sa || !sb) return false;
-    auto fifth=body(t+0xe0),bed=body(bp);
+    auto fifth=body(t+0x100),bed=body(bp);
     auto g=measure(body(t),fifth,bed,candidate.socket);
     if (!g.seated || (std::abs(g.angle)>25 && (std::abs(g.side)>.12 || std::abs(g.along)>.12))) return false;
     // The pose row is at the authored origin, Jolt is at the COM.

@@ -1156,7 +1156,7 @@ The v2 socket is 0.84 × 0.68 m with an underhung stop forward of the rear lip, 
 
 The optional Mac plugin reads the controlled C600 saddle and nearby B16 chassis frames on the supported build. It projects the pin onto the nearest receiver's axes and draws a dot and ring in the world view. The text reports the pin's position relative to the trailer. A green prompt requires a lowered saddle, within 22 cm laterally, from 16 cm behind to 10 cm ahead of centre, within 12° heading and an acceptable approach height. The guide cannot sense load or a mechanical lock. Confirm pickup by watching both feet and the trailer on a gentle pull. No placement calls, steering inputs or changes to saves. The overlay times out when measurements stop.
 
-Build on Apple Silicon with DIRT_TOWN_MAC_SDK set to the macloader 0.11.0 SDK root. With the game closed, install the signed library under the loader's mods/prairie_hitch directory.
+Build on Apple Silicon with DIRT_TOWN_MAC_SDK set to the patched macloader 0.12.0 SDK root. With the game closed, install the signed library under the loader's mods/prairie_hitch directory.
 
 ```sh
 c++ -std=c++17 -O2 -fvisibility=hidden -dynamiclib -undefined dynamic_lookup \
@@ -1208,3 +1208,15 @@ The v11 transport angle is a model-specific choice. A local triangle sweep of th
 Both manual lift and reverse in float mode use the new travel. Centring starts at 4° and lift above 15° waits for measured yaw within 1° of centre. Swing remains centred above 15°. Forward travel meters descent to 8° before restoring float. The original 13°/s lift rate, hydraulic relief, front blade, key bindings and pivots are unchanged. Longer cylinder sleeves maintain overlap at full travel. The local mesh retains 538,173 triangles and occupies 16,770,120 bytes.
 
 Offline tests sweep 80 pitch positions and 25 yaw positions per cylinder, including combinations beyond the controller limits. The lowest corner of the central grain-contact boxes on a level carrier rises from 0.726 m at 22° to 2.111 m at 75°. The Lua and Luau tests exercise a blocked swing, reversal during descent, manual takeover, full lift and return to float at 30, 60 and 120 Hz. Isolated Mac game routines passed 90 gimbal poses and 600 valve cases across the PB600. These checks do not simulate joint forces on a moving carrier. Confirm full lift, clearance on banks and the return to float in game.
+
+## Mac loader and plugins for CF5E3BC2
+
+On 20 December 2026 the installed Apple Silicon executable had UUID `CF5E3BC2-DA54-39D5-801C-3FD6C06C0FCB`. The previous loader failed its site and camera checks. The game moved entry points and changed several arrays from begin/end pointers to a pointer, count and capacity. The body pose stride changed from 224 to 256 bytes. Reusing the previous offsets would read the wrong vehicle or implement.
+
+The local loader is based on [macloader 0.12.0 at 86a41f0](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-/commit/86a41f0af7a5f9aab62ff656ec6b18db2330e10c). The local port selects the new layout by full UUID and updates site, camera, translation, UI, terrain and machine access. The app refreshes its library on launch, so both the app bundle and the installed library must match. The build script and patch stay outside the repo under `Dirt Town/mod-backups/mac-CF5E3BC2-*/local-loader-source` in Application Support, alongside the previous installation. Replacing the app with an upstream release requires checking its build support first.
+
+The four Prairie libraries share the CF5E3BC2 guard. Fleet uses the revised seat and lever callbacks, survey groups, terrain, track inputs, wood load queue and physics entry points. The guide and fifth wheel use the same pose reader. Switch checks seat ownership and camera routines. The playtest driver and station helper use the revised roster, controls and order layout. The driver remains dormant on a normal launch.
+
+**Offline verification** passed for all nine archives with `python3 verify.py --retail`. The CF5E3BC2 fixture ran isolated game code against synthetic inputs for 1,024 terrain cell centres, 84 seat and named control cases, a wood queue append with free capacity and 252 point joint trials. The largest joint residual was 30.4 mm. The legacy D2C66119 physics replay remains specific to that build. Separate checks covered loader UUID rejection, roster selection, hook signatures, exported symbols and signatures of installed files.
+
+**Live checks still needed** include opening the launcher, reading the startup log, switching seats, checking grade and track response, cutting timber under load, and coupling, hauling and releasing the C600 and B16. The background bridge needs a separately authorized test session. No live site was opened during this upgrade.

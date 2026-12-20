@@ -18,9 +18,9 @@ static bool fallback(Address,const char*,size_t,double*,uint8_t*) { return false
 static void seatInput(Address,const void* p) { std::memcpy(received,p,sizeof received); }
 extern "C" uintptr_t ml_slide() { return 0; }
 extern "C" int ml_hook(uintptr_t target,const uint8_t*,void* handler,void** out) {
-    if (target==0x100162f70 && handler==reinterpret_cast<void*>(lever))
+    if (target==0x10017c008 && handler==reinterpret_cast<void*>(lever))
         *out=reinterpret_cast<void*>(fallback);
-    else if (target==0x10014bac8 && handler==reinterpret_cast<void*>(mix))
+    else if (target==0x10015c660 && handler==reinterpret_cast<void*>(mix))
         *out=reinterpret_cast<void*>(seatInput);
     else return -1;
     return 0;
@@ -79,9 +79,10 @@ struct Buffer {
         assert(i+sizeof v<=bytes.size());
         std::memcpy(bytes.data()+i,&v,sizeof v);
     }
-    void rows(size_t i,const Buffer& b) {
+    void rows(size_t i,const Buffer& b,size_t stride) {
+        assert(b.bytes.size()%stride==0);
         put(i,b.addr());
-        put(i+8,b.addr()+b.bytes.size());
+        put(i+8,b.bytes.size()/stride);
     }
     void name(size_t i,const char* s) {
         const auto len=std::strlen(s);
@@ -216,31 +217,31 @@ int main() {
         side=fwd;
         assert(!sample([](double,double){return 0.;}));
     }
-    Buffer world(0x16000), machine(0x1e00), def(0x900), bodies(0x300), ids(0x1c0);
-    Buffer joints(0x1a0), rates(16), controls(0x140), levers(128), loads(3*128), wood(2*0x2e0);
+    Buffer world(0x17000), machine(0x3000), def(0x1000), bodies(0x360), ids(0x200);
+    Buffer joints(0x1e0), rates(16), controls(0x1c0), levers(128), loads(3*128), wood(2*0x2e0);
     constexpr Body drum=0x81000017, trunk=0x2200000a;
     machine.name(8,"delivered_sc_breaker800");
-    machine.put(0x12e8,def.addr());
-    machine.bytes[0xca4]=2;
-    def.rows(0x18,bodies);
-    def.rows(0x30,joints);
-    def.rows(0x7c0,controls);
+    machine.put(0x1d70,def.addr());
+    machine.bytes[0xcd4]=2;
+    def.rows(0x18,bodies,0x1b0);
+    def.rows(0x30,joints,0xf0);
+    def.rows(0xc90,controls,0xe0);
     bodies.name(0,"drum");
-    bodies.name(0x180,"carrier");
+    bodies.name(0x1b0,"carrier");
     joints.name(0,"lift");
-    joints.name(0xd0,"shaft.flex");
+    joints.name(0xf0,"shaft.flex");
     controls.name(0,"mulch");
-    controls.name(0xa0,"lift");
-    controls.put(0x98,7);
-    machine.rows(0x12f8,ids);
+    controls.name(0xe0,"lift");
+    controls.put(0xb0,7);
+    machine.rows(0x1d80,ids,0x100);
     ids.put(0,drum);
-    machine.rows(0x1ce0,rates);
+    machine.rows(0x2900,rates,8);
     rates.put(8,-330.);
-    machine.put(0x13a8,levers.addr());
+    machine.put(0x1e50,levers.addr());
     levers.put(28,1.f);
-    world.put(0x15bd4,17u);
-    world.rows(0x5668,loads);
-    world.rows(0xfac0,wood);
+    world.put(0x162fc,17u);
+    world.rows(0x56c0,loads,128);
+    world.rows(0xffc0,wood,0x2e0);
     wood.put(0x2c4,trunk+1);
     wood.put(0x2e0+0x2c4,trunk);
     wood.bytes[0x2e0+0xe0]=1;
@@ -263,7 +264,7 @@ int main() {
     bool rollover=false;
     View view([&](Address a,void* out,size_t n) {
         std::memcpy(out,reinterpret_cast<void*>(a),n);
-        if (rollover && a==world.addr()+0x15bd4 && ++reads==1) world.put(0x15bd4,18u);
+        if (rollover && a==world.addr()+0x162fc && ++reads==1) world.put(0x162fc,18u);
         return true;
     });
     auto sample=[&] { return view.observe(world.addr(),machine.addr()); };
@@ -272,10 +273,10 @@ int main() {
     for (bool ps : {true,false}) {
         machine.name(8,ps?"delivered_sc_ps14":"delivered_sc_line14");
         bodies.name(0,ps?"bowl":"board");
-        bodies.name(0x180,ps?"tractor":"spine");
+        bodies.name(0x1b0,ps?"tractor":"spine");
         ids.put(0xc0,Point{4,5,6});
         ids.put(0x80,Axis{.8f,0,.6f});
-        ids.put(0xe0+0xa0,Axis{0,0,1});
+        ids.put(0x100+0xa0,Axis{0,0,1});
         prairie::Edge edge{};
         prairie::Profile data{};
         assert(view.edge(machine.addr(),edge) && edge.scraper==ps);
@@ -291,7 +292,7 @@ int main() {
     }
     machine.name(8,"delivered_sc_breaker800");
     bodies.name(0,"drum");
-    bodies.name(0x180,"carrier");
+    bodies.name(0x1b0,"carrier");
     std::cout<<"PS14 and G14 native terrain profile checks passed\n";
     auto s=sample();
     assert(s.stage==Stage::standing && s.index==1 && s.target==trunk && s.torn==.625f);
@@ -307,12 +308,12 @@ int main() {
     levers.put(28,0.f);
     assert(!sample().powered());
     levers.put(28,1.f);
-    machine.bytes[0xca4]=0;
+    machine.bytes[0xcd4]=0;
     assert(!sample().powered());
-    machine.bytes[0xca4]=2;
-    controls.put(0x98,-1);
+    machine.bytes[0xcd4]=2;
+    controls.put(0xb0,-1);
     assert(sample().stage==Stage::unavailable);
-    controls.put(0x98,7);
+    controls.put(0xb0,7);
     joints.name(0,"shaft.flex");
     assert(sample().stage==Stage::unavailable);
     joints.name(0,"lift");
@@ -352,9 +353,9 @@ int main() {
     assert(!cuttingImpulse(sample()));
     row.target=invalid;
     loads.put(128,row);
-    world.put(0x5670,loads.addr()+1);
+    world.put(0x56c8,size_t(65537));
     assert(sample().stage==Stage::unavailable);
-    world.rows(0x5668,loads);
+    world.rows(0x56c0,loads,128);
     rollover=true;
     assert(sample().stage==Stage::unavailable);
     rollover=false;
@@ -368,8 +369,8 @@ int main() {
     image.h.filetype=MH_EXECUTE;
     image.h.ncmds=1;
     image.h.sizeofcmds=sizeof image.u;
-    image.u={LC_UUID,sizeof image.u,{0xd2,0xc6,0x61,0x19,0x98,0x35,0x38,0x51,
-                                   0x8e,0xde,0x4b,0xca,0x93,0x54,0xc1,0xc6}};
+    image.u={LC_UUID,sizeof image.u,{0xcf,0x5e,0x3b,0xc2,0xda,0x54,0x39,0xd5,
+                                           0x80,0x1c,0x3f,0xd6,0xc0,0x6c,0x0f,0xcb}};
     const auto* game=reinterpret_cast<const mach_header*>(&image.h);
     auto library=image.h;
     library.filetype=MH_DYLIB;
@@ -387,20 +388,20 @@ int main() {
     assert(callback);
     current=machine.addr();
     {
-        Buffer parts(3*0x180),poses(3*0xe0),ctx(16);
+        Buffer parts(3*0x1b0),poses(3*0x100),ctx(16);
         parts.name(0,"drum");
-        parts.name(0x180,"carrier");
-        parts.name(0x300,"head");
+        parts.name(0x1b0,"carrier");
+        parts.name(0x360,"head");
         poses.put(0,drum);
-        poses.put(0xe0+0xa0,Axis{0,0,1});
-        poses.put(0x1c0+0xc0,Point{0,10.5,0});
-        poses.put(0x1c0+0x80,Axis{1,0,0});
-        poses.put(0x1c0+0xa0,Axis{0,0,1});
-        def.rows(0x18,parts);
-        machine.rows(0x12f8,poses);
+        poses.put(0x100+0xa0,Axis{0,0,1});
+        poses.put(0x200+0xc0,Point{0,10.5,0});
+        poses.put(0x200+0x80,Axis{1,0,0});
+        poses.put(0x200+0xa0,Axis{0,0,1});
+        def.rows(0x18,parts,0x1b0);
+        machine.rows(0x1d80,poses,0x100);
         ctx.put(8,machine.addr());
-        world.put(0x2a28,prairie::TerrainBounds{-128,-128,256,256});
-        world.put(0x37b4,.25f);
+        world.put(0x2a10,prairie::TerrainBounds{-128,-128,256,256});
+        world.put(0x37a4,.25f);
         testTerrain=3;
         callback(world.addr());
         auto read=[&](const char* key) {
@@ -415,8 +416,8 @@ int main() {
         callback(world.addr());
         assert(read("pf_m800")==-999 && read("pf_mtip")==-999);
         levers.put(28,1.f);
-        def.rows(0x18,bodies);
-        machine.rows(0x12f8,ids);
+        def.rows(0x18,bodies,0x1b0);
+        machine.rows(0x1d80,ids,0x100);
         testTerrain=-1;
     }
     callback(world.addr());
@@ -424,8 +425,8 @@ int main() {
     assert(messages.back().find("bearing=7.500")!=std::string::npos);
     Buffer roster(16),owners(8);
     roster.put(0,machine.addr());
-    world.rows(0x14140,roster);
-    world.rows(0x14598,owners);
+    world.rows(0x14760,roster,8);
+    world.rows(0x14bd8,owners,4);
     assert(view.soleDriver(world.addr(),machine.addr()));
     // Flower Hill had script contacts but no corresponding wood load.
     Buffer contacts(2*sizeof(Contact));
@@ -436,12 +437,26 @@ int main() {
     hit.normal.y=.631f;
     hit.impulse={-3,4,0};
     contacts.put(0,hit);
-    world.rows(0x5710,contacts);
-    world.put(0x5670,loads.addr());
-    auto* queue=new(machine.bytes.data()+0xec8) WoodQueue;
+    world.rows(0x5768,contacts,sizeof(Contact));
+    world.put(0x56c8,size_t(0));
+    struct FakeQueue {
+        WoodLoad* data;
+        size_t n,cap;
+        size_t size() const {return n;}
+        bool empty() const {return !n;}
+        void clear() { n=0; }
+        WoodLoad& front() { return data[0]; }
+    };
+    WoodLoad storage{};
+    auto* queue=new(machine.bytes.data()+0xf30) FakeQueue{&storage,0,1};
+    appendWood=[](Address a,const WoodLoad* row) {
+        auto& q=*reinterpret_cast<FakeQueue*>(a);
+        assert(q.n<q.cap);
+        q.data[q.n++]=*row;
+    };
     auto next=[&] {
         static uint32_t t=18;
-        world.put(0x15bd4,++t);
+        world.put(0x162fc,++t);
         callback(world.addr());
     };
     next();
@@ -504,10 +519,10 @@ int main() {
     contacts.put(0,hit);
     next();
     assert(queue->size()==1 && std::abs(queue->front().force-106666.67f)<.1f);
-    queue->~WoodQueue();
-    world.put(0x5718,contacts.addr());
-    world.rows(0x5668,loads);
-    world.put(0x15bd4,17u);
+    appendWood=nullptr;
+    world.put(0x5770,size_t(0));
+    world.rows(0x56c0,loads,128);
+    world.put(0x162fc,17u);
     callback(world.addr());
     owners.put(4,1);
     assert(!view.soleDriver(world.addr(),machine.addr()));
@@ -527,15 +542,15 @@ int main() {
     assert(messages.back().find("torn=0.625")!=std::string::npos);
     machine.name(8,"delivered_sc_ps14");
     bodies.name(0,"bowl");
-    bodies.name(0x180,"tractor");
-    world.put(0x15bd4,60u);
+    bodies.name(0x1b0,"tractor");
+    world.put(0x162fc,60u);
     callback(world.addr());
     assert(messages.back().find("PS14 tick=60 clearance_LCR=2.625,3.000,3.375")!=std::string::npos);
     Buffer context(24),seat(0xe4);
     context.put(8,machine.addr());
     controls.name(0,"travel");
-    def.name(0x888,"speed");
-    def.bytes[0x8a8]=1;
+    def.name(0xd90,"speed");
+    def.bytes[0xdb0]=1;
     seat.put(0x50,1.f);
     seat.put(0x54,-.7f);
     auto request=[&](const char* key) {
@@ -546,7 +561,7 @@ int main() {
         return d;
     };
     auto run=[&](unsigned tick) {
-        world.put(0x15bd4,tick);
+        world.put(0x162fc,tick);
         callback(world.addr());
         mix(machine.addr(),seat.bytes.data());
         float v,w;
@@ -560,9 +575,9 @@ int main() {
     {
         static int queries=0;
         Buffer marks(3*24);
-        world.rows(0x14d0+32*3,marks);
-        machine.bytes[0x5b4]=1;
-        machine.put(0x5c0,3);
+        world.rows(0x1510+32*3,marks,24);
+        machine.bytes[0x5e4]=1;
+        machine.put(0x5f0,3);
         surveyHeight=[](Address,int group,float x,float z,float* h,float* dx,float* dz) {
             assert(group==3 && !dx && !dz);
             ++queries;
@@ -573,24 +588,24 @@ int main() {
         assert(queries==9 && request("pf_gdon")==31);
         assert(std::abs(request("pf_gdel")-.125)<1e-6);
         assert(std::abs(request("pf_gdbk")+.75)<1e-6);
-        machine.put(0x5d0,-.02f);
+        machine.put(0x600,-.02f);
         assert(std::abs(request("pf_gdel")-.105)<1e-6);
-        machine.put(0x5c0,4);
+        machine.put(0x5f0,4);
         assert(request("pf_gdon")==0 && request("pf_gdel")==-999);
         callback(world.addr());
         assert(queries==9);
-        machine.put(0x5c0,3);
-        machine.bytes[0x5bc]=1;
+        machine.put(0x5f0,3);
+        machine.bytes[0x5ec]=1;
         callback(world.addr());
         assert(queries==9 && request("pf_gdon")==0);
-        machine.bytes[0x5bc]=machine.bytes[0x5b4]=0;
-        machine.put(0x5d0,0.f);
+        machine.bytes[0x5ec]=machine.bytes[0x5e4]=0;
+        machine.put(0x600,0.f);
         surveyHeight=nullptr;
     }
     for (bool ps : {true,false}) {
         machine.name(8,ps?"delivered_sc_ps14":"delivered_sc_line14");
         bodies.name(0,ps?"bowl":"board");
-        bodies.name(0x180,ps?"tractor":"spine");
+        bodies.name(0x1b0,ps?"tractor":"spine");
         assert(run(80)==1 && request("pf_live")==23 && request("pf_seat")==23);
         assert(request("pf_d9on")==0 && request("pf_dr05")==-999);
         assert(request("pf_map2")==3 && request("pf_map4")==.25 && request("pf_map9")==-.25);
@@ -613,11 +628,11 @@ int main() {
     }
     // G14 work range. No steering change on analogue input, after
     // release, across skipped ticks, in reverse or under braking.
-    Buffer wheelAxes(0x1e0);
+    Buffer wheelAxes(0x2a0);
     wheelAxes.name(0,"travel");
-    wheelAxes.name(0xa0,"steering");
-    wheelAxes.name(0x140,"brake");
-    def.rows(0x7c0,wheelAxes);
+    wheelAxes.name(0xe0,"steering");
+    wheelAxes.name(0x1c0,"brake");
+    def.rows(0xc90,wheelAxes,0xe0);
     assert(run(89)==1 && request("pf_sw00")==-999 && request("pf_sw51")==-999);
     unsigned turnTick=89;
     auto turn=[&](float x,float gas=1,float brake=0) {
@@ -625,7 +640,7 @@ int main() {
         seat.put(0x50,gas);
         seat.put(0x54,x);
         seat.put(0x58,brake);
-        world.put(0x15bd4,++turnTick);
+        world.put(0x162fc,++turnTick);
         callback(world.addr());
         mix(machine.addr(),seat.bytes.data());
         float sent;
@@ -641,30 +656,30 @@ int main() {
     assert(turn(1)==1);
     ++turnTick;
     assert(turn(-1)==-1);
-    wheelAxes.name(0xa0,"lift");
+    wheelAxes.name(0xe0,"lift");
     assert(turn(1)==1 && request("pf_sw08")==-999);
     seat.put(0x54,-.7f);
-    def.rows(0x7c0,controls);
-    world.put(0x2a28,prairie::TerrainBounds{-128,-128,256,256});
-    world.put(0x37b4,.25f);
+    def.rows(0xc90,controls,0xe0);
+    world.put(0x2a10,prairie::TerrainBounds{-128,-128,256,256});
+    world.put(0x37a4,.25f);
     machine.name(8,"delivered_sc_pb600");
     bodies.name(0,"blade");
-    bodies.name(0x180,"carrier");
+    bodies.name(0x1b0,"carrier");
     ids.put(0xc0,Point{4,2.05,6});
     assert(run(94)==1 && request("pf_live")==0 && request("pf_smon")==29);
     assert(run(95)==1 && request("pf_smon")==30 && request("pf_seat")==0);
     assert(std::abs(request("pf_smel")+.05)<1e-5);
     assert(std::abs(request("pf_smbk")+2*1.596*.25)<1e-5);
-    world.put(0x2a28,prairie::TerrainBounds{0,0,32,32});
+    world.put(0x2a10,prairie::TerrainBounds{0,0,32,32});
     assert(run(96)==1 && request("pf_smon")==29 && request("pf_smel")==-999);
-    world.put(0x2a28,prairie::TerrainBounds{-128,-128,256,256});
+    world.put(0x2a10,prairie::TerrainBounds{-128,-128,256,256});
     assert(run(98)==1 && request("pf_smel")==-999 && request("pf_smon")==29);
     ids.put(0xc0,Point{4,5,6});
     machine.name(8,"delivered_sc_t320");
     bodies.name(0,"bar");
-    bodies.name(0x180,"carrier");
-    ids.put(0xe0+0xc0,Point{0,0,0});
-    ids.put(0xe0+0x80,Axis{1,0,0});
+    bodies.name(0x1b0,"carrier");
+    ids.put(0x100+0xc0,Point{0,0,0});
+    ids.put(0x100+0x80,Axis{1,0,0});
     assert(run(99)==1 && request("pf_live")==23 && request("pf_tlip")==5);
     assert(request("pf_smon")==-999);
     assert(request("pf_seat")==0 && request("pf_d9on")==0 && request("pf_go00")==-999);
@@ -675,7 +690,7 @@ int main() {
     seat.put(0x50,1.f);
     machine.name(8,"delivered_sc_d9");
     bodies.name(0,"blade");
-    bodies.name(0x180,"tractor");
+    bodies.name(0x1b0,"tractor");
     assert(run(101)==1 && request("pf_live")==23 && request("pf_seat")==0);
     assert(request("pf_tlip")==-999);
     assert(request("pf_go00")==-999 && run(102)==1);
@@ -683,21 +698,21 @@ int main() {
     assert(std::abs(request("pf_map3")-(3+2.188*.25))<.00001);
     std::cout<<"Fleet terrain bridge and throttle pass-through checks passed\n";
     assert(request("pf_d9on")==0);
-    Buffer axes(0x1e0), filter(0x30);
+    Buffer axes(0x2a0), filter(0x30);
     axes.name(0,"travel");
-    axes.name(0xa0,"steering");
-    axes.name(0x140,"brake");
-    axes.put(0x138,1);
+    axes.name(0xe0,"steering");
+    axes.name(0x1c0,"brake");
+    axes.put(0x190,1);
     filter.name(0,"mixer");
     filter.put(0x20,1);
-    def.rows(0x7c0,axes);
-    def.rows(0x8b0,filter);
+    def.rows(0xc90,axes,0xe0);
+    def.rows(0xdb8,filter,0x30);
     unsigned seq=102;
     auto drive=[&](float gas,float steer=0,float brake=0) {
         seat.put(0x50,gas);
         seat.put(0x54,steer);
         seat.put(0x58,brake);
-        world.put(0x15bd4,++seq);
+        world.put(0x162fc,++seq);
         callback(world.addr());
         mix(machine.addr(),seat.bytes.data());
     };
@@ -705,8 +720,8 @@ int main() {
 #ifdef PRAIRIE_PUSH
     // Use the plugin's site callback, one-tick trim and sampled lever values
     // on the moving blade. The parent supplies each retail height query.
-    machine.put(0x13c0,.1f);
-    machine.put(0x13c4,.08f);
+    machine.put(0x1e68,.1f);
+    machine.put(0x1e6c,.08f);
     testTerrain=8;
     std::cout.precision(17);
     std::cout<<"ready"<<std::endl;
@@ -723,7 +738,7 @@ int main() {
         }
         ids.put(0xc0,lip);
         ids.put(0x80,left);
-        ids.put(0xe0+0xa0,forward);
+        ids.put(0x100+0xa0,forward);
         drive(1);
         assert(request("pf_live")==23 && request("pf_d9on")==4);
         float throttle,steer;
@@ -740,8 +755,8 @@ int main() {
     return std::cin.eof()?0:1;
 #endif
     for (float dead:{0.f,.08f,.25f}) {
-        machine.put(0x13c4,dead);
-        machine.put(0x13c0,.1f);
+        machine.put(0x1e6c,dead);
+        machine.put(0x1e68,.1f);
         for (float gas:{1.f,.65f,-1.f,-.8f}) for (int side:{1,-1}) {
             drive(gas);
             assert(untouched() && request("pf_d9on")==4);
@@ -773,7 +788,7 @@ int main() {
             assert(untouched() && request("pf_d9tc")==0);
         }
     }
-    machine.put(0x13c4,0.f);
+    machine.put(0x1e6c,0.f);
     for (int cancel=0;cancel<10;++cancel) {
         drive(1);
         assert(request("pf_dl00")==-999 && request("pf_dr12")==-999);
@@ -785,9 +800,9 @@ int main() {
         if (cancel==4) drive(0);
         if (cancel==5) { ++seq; drive(1); }
         if (cancel==6) { ml_mod_switched(0); drive(1); ml_mod_switched(1); }
-        if (cancel==7) { axes.name(0xa0,"lift"); drive(1); axes.name(0xa0,"steering"); }
-        if (cancel==8) { machine.bytes[0xca4]=0; drive(1); machine.bytes[0xca4]=2; }
-        if (cancel==9) { machine.put(0x13c4,.5f); drive(1); machine.put(0x13c4,0.f); }
+        if (cancel==7) { axes.name(0xe0,"lift"); drive(1); axes.name(0xe0,"steering"); }
+        if (cancel==8) { machine.bytes[0xcd4]=0; drive(1); machine.bytes[0xcd4]=2; }
+        if (cancel==9) { machine.put(0x1e6c,.5f); drive(1); machine.put(0x1e6c,0.f); }
         assert(untouched());
         drive(1);
         assert(untouched());
@@ -795,7 +810,7 @@ int main() {
     std::cout<<"D9 independent mixer outputs, driver priority and stale input checks passed\n";
     {
         Buffer belts(0xf0);
-        machine.rows(0xf30,belts);
+        machine.rows(0xf98,belts,0x78);
         belts.put(0x64,240000.f);
         belts.put(0xdc,258000.f);
         belts.put(0x54,-195000.f);
@@ -806,8 +821,8 @@ int main() {
         assert(request("pf_d9nl")==240 && request("pf_d9nr")==258);
         assert(request("pf_d9fl")==-195 && request("pf_d9fr")==193);
         assert(request("pf_d9pv")==-999 && request("pf_pb19")==-999);
-        machine.put(0xf30,Address{});
-        machine.put(0xf38,Address{});
+        machine.put(0xf98,Address{});
+        machine.put(0xfa0,Address{});
         drive(0);
         assert(request("pf_d9nl")==-999);
         std::cout<<"D9 track load readings passed\n";
@@ -821,12 +836,12 @@ int main() {
     testLink(world,seat,context,"sc_d9",argv[4],argv[7]);
     ids.put(0xc0,Point{0,10,0});
     machine.name(8,"delivered_sc_pb600");
-    bodies.name(0x180,"carrier");
+    bodies.name(0x1b0,"carrier");
     testLink(world,seat,context,"sc_pb600",argv[6],argv[7]);
     for (bool ps : {true,false}) {
         machine.name(8,ps?"delivered_sc_ps14":"delivered_sc_line14");
         bodies.name(0,ps?"bowl":"board");
-        bodies.name(0x180,ps?"tractor":"spine");
+        bodies.name(0x1b0,ps?"tractor":"spine");
         ids.put(0xc0,Point{0,10,0});
         testLink(world,seat,context,ps?"PS14":"G14",argv[ps?1:2],argv[3]);
         testLink(world,seat,context,ps?"sc_prairie":"sc_g14",argv[ps?1:2],argv[7]);
@@ -834,15 +849,15 @@ int main() {
 #endif
     {
         // Feed the real callback a nearby receiver, then a seated B16.
-        Buffer truck(0x1320),bed(0x1320),t(3*0xe0),b(3*0xe0);
+        Buffer truck(0x2000),bed(0x2000),t(3*0x100),b(3*0x100);
         truck.name(8,"delivered_sc_c600");
         bed.name(8,"delivered_sc_b16");
-        truck.rows(0x12f8,t);
-        bed.rows(0x12f8,b);
+        truck.rows(0x1d80,t,0x100);
+        bed.rows(0x1d80,b,0x100);
         auto pose=[](Buffer& rows,int index,Point p) {
-            rows.put(index*0xe0+0x80,Axis{1,0,0});
-            rows.put(index*0xe0+0xa0,Axis{0,0,1});
-            rows.put(index*0xe0+0xc0,p);
+            rows.put(index*0x100+0x80,Axis{1,0,0});
+            rows.put(index*0x100+0xa0,Axis{0,0,1});
+            rows.put(index*0x100+0xc0,p);
         };
         current=truck.addr();
         context.put(8,current);
@@ -851,7 +866,7 @@ int main() {
         pose(t,1,{0,1.22,5});
         pose(b,0,{0,0,-1});
         auto pedal=[&](uint32_t tick,float travel,float want,float brake) {
-            world.put(0x15bd4,tick);
+            world.put(0x162fc,tick);
             callback(world.addr());
             seat.put(0x50,travel);
             seat.put(0x54,.4f);
@@ -892,7 +907,7 @@ int main() {
         table.put(8,chassis.addr());
         roster.put(0,current);
         roster.put(8,bed.addr());
-        t.put(0xe0,0x1000000u);
+        t.put(0x100,0x1000000u);
         b.put(0,0x1000001u);
         saddle.put(0x80,0x1000000u);
         chassis.put(0x80,0x1000001u);
@@ -946,7 +961,7 @@ int main() {
         advance();
         assert(request("pf_link")==2 && calls==2);
         current=0;
-        world.put(0x15bd4,12u);
+        world.put(0x162fc,12u);
         callback(world.addr());
         advance();
         assert(calls==3);
@@ -957,8 +972,8 @@ int main() {
         assert(calls==3 && request("pf_link")==0);
         pose(b,0,{0,.58,0});
         bed.name(8,"delivered_sc_fw_deck");
-        b.bytes.resize(0xe0);
-        bed.rows(0x12f8,b);
+        b.bytes.resize(0x100);
+        bed.rows(0x1d80,b,0x100);
         pedal(14,0,0,0);
         assert(request("pf_lock")==1);
         advance();

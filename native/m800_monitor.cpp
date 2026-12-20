@@ -84,12 +84,12 @@ bool installFifth(Address base) {
         return Reader{}.copy(base+offset,bytes,16) && !std::memcmp(bytes,expected,16);
     };
     void* original=nullptr;
-    if (!match(0xf5d494,create) || !match(0xf36c58,add) || !match(0xf36f88,remove) ||
-        ml_hook(base+0xf72e5c,update,reinterpret_cast<void*>(updatePhysics),&original)) return false;
+    if (!match(0xf92350,create) || !match(0xf6bb14,add) || !match(0xf6be44,remove) ||
+        ml_hook(base+0xfa7d18,update,reinterpret_cast<void*>(updatePhysics),&original)) return false;
     hitch::physics={reinterpret_cast<hitch::Update>(original),
-                    reinterpret_cast<hitch::Create>(base+0xf5d494),
-                    reinterpret_cast<hitch::Manage>(base+0xf36c58),
-                    reinterpret_cast<hitch::Manage>(base+0xf36f88)};
+                    reinterpret_cast<hitch::Create>(base+0xf92350),
+                    reinterpret_cast<hitch::Manage>(base+0xf6bb14),
+                    reinterpret_cast<hitch::Manage>(base+0xf6be44)};
     return true;
 }
 struct RoadFrame {
@@ -129,9 +129,9 @@ bool currentGrade(Address machine,float& offset) {
     if (road.design.group<0) return false;
     const auto* p=reinterpret_cast<const unsigned char*>(machine);
     int group;
-    std::memcpy(&group,p+0x5c0,sizeof group);
-    std::memcpy(&offset,p+0x5d0,sizeof offset);
-    return p[0x5b4]==1 && !p[0x5bc] && group==road.design.group && std::isfinite(offset);
+    std::memcpy(&group,p+0x5f0,sizeof group);
+    std::memcpy(&offset,p+0x600,sizeof offset);
+    return p[0x5e4]==1 && !p[0x5ec] && group==road.design.group && std::isfinite(offset);
 }
 
 // The game's track mixer uses input magnitude for the outside track and
@@ -326,7 +326,7 @@ void step(Address site) {
     hitch::maintain(site,changed);
     Reader reader;
     const Address machine=ml_controlled(site);
-    const Address tick=site+0x15bd4;
+    const Address tick=site+0x162fc;
     View view([&](Address from,void* out,size_t n) {
         return from==tick ? reader.copy(from,out,n) : reader(from,out,n);
     });
@@ -385,7 +385,7 @@ void step(Address site) {
         prairie::TerrainBounds bounds{};
         float cell=0;
         const bool ready=requested && sampled &&
-            reader.copy(site+0x2a28,&bounds,sizeof bounds) && reader.copy(site+0x37b4,&cell,sizeof cell) &&
+            reader.copy(site+0x2a10,&bounds,sizeof bounds) && reader.copy(site+0x37a4,&cell,sizeof cell) &&
             bounds.covers(edge,cell) && prairie::smooth(edge,data,ground,surface,lift,cross);
         prairie::BladeGrade design{};
         int group;
@@ -473,7 +473,7 @@ void step(Address site) {
         uint32_t end;
         const auto ground=[site](double x,double z){ return ml_ground(site,x,z); };
         if (view.headPose(machine,p,side,fwd,travel) &&
-            reader.copy(site+0x2a28,&bounds,sizeof bounds) && reader.copy(site+0x37b4,&cell,sizeof cell) &&
+            reader.copy(site+0x2a10,&bounds,sizeof bounds) && reader.copy(site+0x37a4,&cell,sizeof cell) &&
             m800::measureHead(p,side,fwd,travel,bounds,cell,ground,road.head) &&
             reader.copy(tick,&end,sizeof end) && o.tick==end) {
             road.machine=machine;
@@ -514,20 +514,27 @@ void start(const mach_header* header) {
     constexpr uint8_t named[16]={250,103,187,169,248,95,1,169,246,87,2,169,244,79,3,169};
     constexpr uint8_t seat[16]={239,59,183,109,237,51,1,109,235,43,2,109,233,35,3,109};
     void* previous=nullptr;
-    if (ml_hook(ml_slide()+0x100162f70,named,reinterpret_cast<void*>(lever),&previous)==0) {
+    if (ml_hook(ml_slide()+0x10017c008,named,reinterpret_cast<void*>(lever),&previous)==0) {
         originalLever=reinterpret_cast<Lever>(previous);
         constexpr uint8_t query[]={0x3f,0x1c,0,0x71,0x69,0,0,0x54,0,0,0x80,0x52,0xc0,3,0x5f,0xd6};
-        const Address entry=ml_slide()+0x1008b5cc4;
+        const Address entry=ml_slide()+0x1008e3aa0;
         uint8_t signature[sizeof query];
         if (reinterpret_cast<Address>(header)==ml_slide()+0x100000000 &&
             Reader{}.copy(entry,signature,sizeof query) && !std::memcmp(query,signature,sizeof query))
             surveyHeight=reinterpret_cast<SurveyHeight>(entry);
         previous=nullptr;
-        if (ml_hook(ml_slide()+0x10014bac8,seat,reinterpret_cast<void*>(mix),&previous)==0)
+        if (ml_hook(ml_slide()+0x10015c660,seat,reinterpret_cast<void*>(mix),&previous)==0)
             originalMix=reinterpret_cast<Mix>(previous);
     }
     if (originalLever && originalMix && reinterpret_cast<Address>(header)==ml_slide()+0x100000000)
         ml_log("C600 fifth wheel physics=%d",installFifth(reinterpret_cast<Address>(header)));
+    constexpr uint8_t append[]={0xf6,0x57,0xbd,0xa9,0xf4,0x4f,0x1,0xa9,0xfd,0x7b,0x2,0xa9,0xfd,0x83,0x0,0x91};
+    uint8_t actual[sizeof append];
+    const Address addLoad=ml_slide()+0x1002cc788;
+    if (reinterpret_cast<Address>(header)==ml_slide()+0x100000000 &&
+        Reader{}.copy(addLoad,actual,sizeof actual) && !std::memcmp(append,actual,sizeof append))
+        appendWood=reinterpret_cast<AppendWood>(addLoad);
+    ml_log("M800 retail wood queue=%d",appendWood!=nullptr);
     ml_on_site_step(step);
     ml_log("Prairie fleet terrain=%d ranges=%d grade9=%d M800 observer active",
            originalLever!=nullptr,originalMix!=nullptr,surveyHeight!=nullptr);

@@ -22,19 +22,21 @@ MACHINE, CONFIG, STACK = 0x50000, 0x52000, 0x54000
 
 
 class GameMath:
+    build=BUILD
+    core_ranges=((0x88e278,0x88e3e8),(0x5ff198,0x5ff3ac),
+                 (0x1d8520,0x1d88b4),(0x1d95d8,0x1d9634))
     extra_ranges=()
 
     def __init__(self, path):
         image=path.read_bytes()
-        if hashlib.sha256(image).hexdigest()!=BUILD:
+        if hashlib.sha256(image).hexdigest()!=self.build:
             raise ValueError('Unknown Dirt Town executable. Revalidate the routines before testing.')
         cpu=self.cpu=Uc(UC_ARCH_ARM64,UC_MODE_ARM)
         cpu.ctl_set_cpu_model(UC_CPU_ARM64_MAX)  # Includes the SIMD EOR3 used by linked blade axes.
         # Map only the terrain query and its cell reader, blade minimum
         # and the lift portion of the stock dozer grade controller.
         pages=set()
-        for start,end in [(0x88e278,0x88e3e8),(0x5ff198,0x5ff3ac),
-                          (0x1d8520,0x1d88b4),(0x1d95d8,0x1d9634),*self.extra_ranges]:
+        for start,end in (*self.core_ranges,*self.extra_ranges):
             for page in range(start & ~4095,end,4096):
                 if page not in pages:
                     cpu.mem_map(BASE+page,4096,UC_PROT_READ|UC_PROT_EXEC)

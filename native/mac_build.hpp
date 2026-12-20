@@ -17,8 +17,8 @@ inline bool supported(const mach_header* header) {
         std::memcpy(&cmd,p,sizeof cmd);
         if (cmd.cmdsize<sizeof cmd || cmd.cmdsize>left) return false;
         if (cmd.cmd==LC_UUID) {
-            constexpr unsigned char uuid[]={0xd2,0xc6,0x61,0x19,0x98,0x35,0x38,0x51,
-                                           0x8e,0xde,0x4b,0xca,0x93,0x54,0xc1,0xc6};
+            constexpr unsigned char uuid[]={0xcf,0x5e,0x3b,0xc2,0xda,0x54,0x39,0xd5,
+                                           0x80,0x1c,0x3f,0xd6,0xc0,0x6c,0x0f,0xcb};
             return cmd.cmdsize==sizeof(uuid_command) &&
                    !std::memcmp(p+offsetof(uuid_command,uuid),uuid,sizeof uuid);
         }

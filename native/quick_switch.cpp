@@ -1,4 +1,4 @@
-// Apple Silicon code mod. Build against the external macloader 0.11.0 SDK.
+// Apple Silicon code mod. Build against the external macloader 0.12.0 with CF5E3BC2 support SDK.
 #include "mac_build.hpp"
 #include "quick_switch.hpp"
 #include <macloader.h>
@@ -85,9 +85,9 @@ void step(Address site) {
     auto* roster=ml_machines(site,&count);
     // The game's seat command can request ownership over the network.
     // Only consider machines already assigned to this player.
-    const auto owner=read<int32_t>(site+0x14594);
-    const auto begin=read<Address>(site+0x14598), end=read<Address>(site+0x145a0);
-    if (owner<0 || !begin || end<begin || count>65536 || end-begin!=count*sizeof(int32_t)) {
+    const auto owner=read<int32_t>(site+0x14bd4);
+    const auto begin=read<Address>(site+0x14bd8), owners=read<Address>(site+0x14be0);
+    if (owner<0 || !begin || count>4096 || owners!=count) {
         ml_log("Prairie switch: ownership roster unavailable");
         return;
     }
@@ -125,11 +125,11 @@ bool installCameraCut(Address slide) {
     // interpolation branch before asking the loader for the hook.
     static constexpr uint8_t entry[]={0xff,0x83,0x01,0xd1,0xed,0x33,0x01,0x6d,
                                       0xeb,0x2b,0x02,0x6d,0xe9,0x23,0x03,0x6d};
-    return matches(slide+0x10061da60,0x99d0c1e5,16) &&
-           matches(slide+0x10061f038,0x3028bebd,84) &&
-           matches(slide+0x10004b8d0,0x4045860e,280) &&
-           matches(slide+0x10004b9e8,0x2cefd7c4,128) &&
-           ml_hook(slide+0x10004b8d0,entry,reinterpret_cast<void*>(beginGlide),&originalGlide)==0;
+    return matches(slide+0x10065043c,0x772491d9,16) &&
+           matches(slide+0x100651a4c,0xaea7139d,84) &&
+           matches(slide+0x10004e030,0x316918d6,280) &&
+           matches(slide+0x10004e148,0x2cefd7c4,128) &&
+           ml_hook(slide+0x10004e030,entry,reinterpret_cast<void*>(beginGlide),&originalGlide)==0;
 }
 } // namespace
 
@@ -138,13 +138,13 @@ ML_MOD_START(const char*) {
     // Same eligibility predicate and seat request as the game's machine cycle.
     // Check the local entry routine too. Never write the controlled index.
     if (!prairie::findGame(_dyld_image_count(),slide,_dyld_get_image_header,_dyld_get_image_vmaddr_slide) ||
-        !matches(slide+0x1008eb988,0x01b9793f) || !matches(slide+0x1008cd440,0x95400406) ||
-        !matches(slide+0x10088ad08,0xeaa2a7ae)) {
+        !matches(slide+0x10091ddb8,0x799092b3) || !matches(slide+0x1008fb608,0x604ffd8e) ||
+        !matches(slide+0x1008b8e30,0x7dad6988)) {
         ml_log("Prairie switch disabled: unsupported game build");
         return;
     }
-    available=reinterpret_cast<Available>(slide+0x1008eb988);
-    request=reinterpret_cast<Request>(slide+0x1008cd440);
+    available=reinterpret_cast<Available>(slide+0x10091ddb8);
+    request=reinterpret_cast<Request>(slide+0x1008fb608);
     if (!installCameraCut(slide)) {
         originalGlide=nullptr;
         ml_log("Prairie switch: camera hook unavailable, keeping standard glide");

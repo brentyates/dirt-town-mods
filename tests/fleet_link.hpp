@@ -27,19 +27,19 @@ static int advance(lua_State* L) {
     }
     if (lua_gettop(L)>=7) {
         static Buffer marks(3*24);
-        siteFixture->rows(0x14d0,marks);
-        testMachine->put(0x5c0,0);
-        testMachine->put(0x5d0,float(luaL_checknumber(L,7)));
-        testMachine->bytes[0x5b4]=1;
+        siteFixture->rows(0x1510,marks,24);
+        testMachine->put(0x5f0,0);
+        testMachine->put(0x600,float(luaL_checknumber(L,7)));
+        testMachine->bytes[0x5e4]=1;
         surveyHeight=[](Address,int,float x,float,float* h,float*,float*) {
             *h=10.08f+.015f*x+(x==0 ? -1.f:0.f);
             return true;
         };
     } else {
-        testMachine->bytes[0x5b4]=0;
+        testMachine->bytes[0x5e4]=0;
         surveyHeight=nullptr;
     }
-    siteFixture->put(0x15bd4,++testTick);
+    siteFixture->put(0x162fc,++testTick);
     callback(siteFixture->addr());
     mix(current,seatFixture->bytes.data());
     float pedal;

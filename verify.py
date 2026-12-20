@@ -1,5 +1,6 @@
 """Rebuild and test the ZIPs. Add --retail for isolated Apple Silicon calculations."""
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -351,9 +352,12 @@ def main():
     game=os.environ.get('DIRT_TOWN_GAME')
     if game:
         python=os.environ.get('DIRT_TOWN_EMU_PYTHON') or sys.executable
-        subprocess.run([python,'-u',TESTS/'mac_fifth.py',game],check=True,timeout=60)
-        subprocess.run([python,'-u',TESTS/'mac_fleet.py',game,*vehicles],check=True,
-                       env=dict(os.environ,LUA=lua),timeout=600)
+        if hashlib.sha256(Path(game).read_bytes()).hexdigest()=='6dc96d1959803fa654f6718f1752d2c1365b40f09ce1ab11c95c2fece80777ff':
+            subprocess.run([python,'-u',TESTS/'mac_cf5e.py',game],check=True,timeout=90)
+        else:
+            subprocess.run([python,'-u',TESTS/'mac_fifth.py',game],check=True,timeout=60)
+            subprocess.run([python,'-u',TESTS/'mac_fleet.py',game,*vehicles],check=True,
+                           env=dict(os.environ,LUA=lua),timeout=600)
     else:
         print('Skipping optional retail ARM64 checks (set DIRT_TOWN_GAME).')
     print(f'All {len(vehicles)} vehicle archives passed offline checks.')

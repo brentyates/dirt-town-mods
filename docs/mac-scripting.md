@@ -1,5 +1,7 @@
 # Dirt Town machine scripting on Mac
 
+**Current plugins** target `CF5E3BC2-DA54-39D5-801C-3FD6C06C0FCB`. See [current loader and test coverage](engineering.md#mac-loader-and-plugins-for-cf5e3bc2). Earlier measurements and offsets below are specific to their original builds.
+
 Steam build `27366926`, arm64, 15 December 2026. The [PS14 v17 Valley drive](engineering.md#valley-road-drive-with-ps14-v17) exposed a slope-dependent difference between the held height and the stick line at the knife. Both mods appeared at the station. The [Flower Hill drive](engineering.md#flower-hill-drive-on-mac) covered the PS14. The [G14 v7 and PS14 v19 session](engineering.md#g14-v8-and-ps14-v20-on-rough-ground) exposed limits on rough ground.
 
 ## Evidence and limits
@@ -103,7 +105,7 @@ On this build the transform copy at `0x1550BC–0x155148` stores the physics pos
 
 This standalone [Mac loader plugin](../native/quick_switch.cpp) cycles available driver seats on the current site in roster order. While seated, tap `[` for the previous vehicle or `]` for the next one. The plugin ignores modified keys, simultaneous bracket presses and Tab. Get into the first machine normally. Disable `prairie_switch` under **MAC MODS** to turn it off independently of the fleet plugin.
 
-Build with Apple Clang. Set `DIRT_TOWN_MAC_SDK` to an external checkout of [loader v0.11.0](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-/tree/v0.11.0) including its matching ImGui headers. From the repo root, with the game closed, run
+Build with Apple Clang. Set `DIRT_TOWN_MAC_SDK` to an external checkout of [loader v0.12.0](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-/tree/86a41f0af7a5f9aab62ff656ec6b18db2330e10c) with the local CF5E3BC2 patch including its matching ImGui headers. From the repo root, with the game closed, run
 
 ```sh
 python3 verify.py
@@ -120,7 +122,7 @@ Install at `~/Library/Application Support/Dirt Town/macloader/mods/prairie_switc
 
 ### Fleet plugin on Apple Silicon
 
-The [loader SDK](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-/blob/v0.11.0/include/macloader.h) provides the site callback, terrain lookup and checked callback registration. The extension targets only the arm64 UUID listed above. Compile the local plugin with Apple Clang from the checkout root.
+The [loader SDK](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-/blob/86a41f0af7a5f9aab62ff656ec6b18db2330e10c/include/macloader.h) provides the site callback, terrain lookup and checked callback registration. The extension targets only the CF5E3BC2 arm64 build. Compile the local plugin with Apple Clang from the checkout root.
 
 ```sh
 mkdir -p build
@@ -129,9 +131,9 @@ codesign --force --sign - build/prairie_fleet.dylib
 codesign --verify --strict build/prairie_fleet.dylib
 ```
 
-With the game closed, place the library at `~/Library/Application Support/Dirt Town/macloader/mods/prairie_fleet/prairie_fleet.dylib` and install T320 v8, D9 v22, PS14 v33, PB600 v10 and G14 v17 in the regular vehicle mods folder. Start the signed **Dirt Town Mod Loader** app to activate it. Launch from Steam for the original controller path. None of these requires the plugin for basic driving or grade control. The loader and its example code are separate from this repository.
+With the game closed, place the library at `~/Library/Application Support/Dirt Town/macloader/mods/prairie_fleet/prairie_fleet.dylib` and install the current vehicle packages in the regular vehicle mods folder. Start the signed **Dirt Town Mod Loader** app to activate it. Launch from Steam for the original controller path. None of these requires the plugin for basic driving or grade control. The loader and its example code are separate from this repository.
 
-**Surveyed grade.** On build D2C66119 the loader verifies the game image and the plugin checks the signature of the selected-group query at image offset `0x8b5cc4`. The site callback requests nine heights with no derivatives while the controlled machine holds a stick group. It passes no game addresses to Luau. `pf_gdon` returns 31 for a complete reading from the still-selected group. `pf_gdel` adds the current offset and subtracts edge centre height. `pf_gdbk` reports physical left rise minus fitted rise. Level and unoccupied machines use the game's grade reader. The independent soil readings on `pf_map1` through `pf_map9` still supply the implement controllers. Look for `grade9=1` at startup and `Grade9 tick=` while following sticks. The logged centre and rise describe the design before offset. Failed registration or an incomplete reading leaves the native reference in charge.
+**Surveyed grade.** On build CF5E3BC2 the loader verifies the game image and the plugin checks the signature of the selected-group query at image offset `0x8e3aa0`. The site callback requests nine heights with no derivatives while the controlled machine holds a stick group. It passes no game addresses to Luau. `pf_gdon` returns 31 for a complete reading from the still-selected group. `pf_gdel` adds the current offset and subtracts edge centre height. `pf_gdbk` reports physical left rise minus fitted rise. Level and unoccupied machines use the game's grade reader. The independent soil readings on `pf_map1` through `pf_map9` still supply the implement controllers. Look for `grade9=1` at startup and `Grade9 tick=` while following sticks. The logged centre and rise describe the design before offset. Failed registration or an incomplete reading leaves the native reference in charge.
 
 **Controller bridge.** The loader checks the entry signatures for the named lever reader and the input mixer. A failed reader registration leaves both features off. A failed mixer registration leaves terrain available. The private `pf_` names identify one callback's samples and driver input for the selected Prairie vehicle. Other queries use the game's reader. The script checks a version marker before reading the nine measurements. A failed or nonfinite reading causes the whole grid to be discarded. The fallback uses the [earlier local measurements](engineering.md#ps14-v22-and-g14-v9) and historical samples. Neither method changes stakes. The two logs report `grid=9` or `grid=off`.
 

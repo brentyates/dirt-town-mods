@@ -18,8 +18,8 @@ inline bool named(Addr machine,const char* name) {
            !std::memcmp(reinterpret_cast<const void*>(machine+8),name,n);
 }
 inline Addr poses(Addr machine,unsigned index=0) {
-    const Addr first=read<Addr>(machine+0x12f8),end=read<Addr>(machine+0x1300);
-    return first && end>first && end-first<=64*0xe0 && (end-first)%0xe0==0 && (end-first)/0xe0>index ? first : 0;
+    const Addr first=read<Addr>(machine+0x1d80),count=read<Addr>(machine+0x1d88);
+    return first && count<=64 && count>index ? first : 0;
 }
 inline Frame body(Addr pose) {
     struct Axis {float x,y,z;};
@@ -53,7 +53,7 @@ inline Guide closest(Addr site,Addr truck,Candidate* selected=nullptr) {
     if (!named(truck,"delivered_sc_c600")) return {};
     auto t=poses(truck,2);
     if (!t) return {};
-    auto cab=body(t),saddle=body(t+0xe0);
+    auto cab=body(t),saddle=body(t+0x100);
     size_t count=0;
     auto roster=ml_machines(site,&count);
     Guide best;
@@ -63,7 +63,7 @@ inline Guide closest(Addr site,Addr truck,Candidate* selected=nullptr) {
         if (!receiver(roster[i],socket)) continue;
         auto b=poses(roster[i],socket.index);
         if (!b) continue;
-        auto g=measure(cab,saddle,body(b+socket.index*0xe0),socket);
+        auto g=measure(cab,saddle,body(b+socket.index*0x100),socket);
         if (g.cue!=Cue::hidden && (best.cue==Cue::hidden || g.distance<best.distance)) {
             best=g;
             if (selected) *selected={roster[i],socket};

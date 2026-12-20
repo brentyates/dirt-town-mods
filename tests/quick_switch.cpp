@@ -60,11 +60,11 @@ ImGuiWindow* FindWindowByName(const char*) { return nullptr; }
 ImGuiIO::ImGuiIO() {}
 
 void callbacks() {
-    static unsigned char world[0x14600]{};
+    static unsigned char world[0x14c00]{};
     const Address site=reinterpret_cast<Address>(world);
-    Address begin=reinterpret_cast<Address>(owners),end=begin+sizeof owners;
-    std::memcpy(world+0x14598,&begin,sizeof begin);
-    std::memcpy(world+0x145a0,&end,sizeof end);
+    Address begin=reinterpret_cast<Address>(owners),end=sizeof owners/sizeof owners[0];
+    std::memcpy(world+0x14bd8,&begin,sizeof begin);
+    std::memcpy(world+0x14be0,&end,sizeof end);
     available=[](Address,size_t i) -> int {
         assert(i!=1 && i!=2 && i!=3);
         return i!=4;
@@ -104,9 +104,9 @@ void callbacks() {
     frame();ml_mod_switched(0);ml_mod_switched(1);step(site);
     frame();seat=50;step(site);
     seat=20;step(site);frame();step(site);
-    seat=10;step(site);frame();std::memset(world+0x145a0,0,sizeof end);step(site);
+    seat=10;step(site);frame();std::memset(world+0x14be0,0,sizeof end);step(site);
     assert(entries==4);
-    std::memcpy(world+0x145a0,&end,sizeof end);
+    std::memcpy(world+0x14be0,&end,sizeof end);
     refuse=true;
     frame();step(site);assert(entries==5 && seat==10);
     checkGlide(5,false);

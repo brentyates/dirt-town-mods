@@ -1,4 +1,4 @@
-// Read-only C600 reversing aid for macloader 0.11.0 on Apple Silicon.
+// Read-only C600 reversing aid for macloader 0.12.0 with CF5E3BC2 support on Apple Silicon.
 #include "hitch.hpp"
 #include "mac_build.hpp"
 #include <macloader.h>

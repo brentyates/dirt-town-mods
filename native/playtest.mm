@@ -75,9 +75,9 @@ std::string label(Addr p) {
 }
 int rows(Addr p,size_t stride,int limit,Addr& first) {
     first=get<Addr>(p);
-    auto bytes=get<Addr>(p+8)-first;
-    if (!first || bytes%stride || bytes/stride>size_t(limit)) return -1;
-    return int(bytes/stride);
+    auto count=get<Addr>(p+8);
+    if (!first || count>size_t(limit) || count>(UINTPTR_MAX-first)/stride) return -1;
+    return int(count);
 }
 bool identify(Addr site,Addr car) {
     if (!car || ml_is_walker(car)) return false;
@@ -89,9 +89,9 @@ bool identify(Addr site,Addr car) {
     Addr owners;
     size_t n=0;
     auto list=ml_machines(site,&n);
-    int me=get<int>(site+0x14594),slot=get<int>(site+0x144e4);
+    int me=get<int>(site+0x14bd4),slot=get<int>(site+0x14b24);
     if (!list || !n || n>512 || me<0 || slot<0 || size_t(slot)>=n || list[slot]!=car ||
-        rows(site+0x14598,4,512,owners)!=int(n) || get<int>(owners+4*slot)!=me) return false;
+        rows(site+0x14bd8,4,512,owners)!=int(n) || get<int>(owners+4*slot)!=me) return false;
     for (size_t i=0;i<n;i++) {
         int player=get<int>(owners+4*i);
         if (player>=0 && player!=me) return false;
@@ -100,21 +100,21 @@ bool identify(Addr site,Addr car) {
     return true;
 }
 bool layout(Addr car) {
-    Addr def=get<Addr>(car+0x12e8),a;
+    Addr def=get<Addr>(car+0x1d70),a;
     if (!def) return false;
-    int n=rows(def+0x7c0,0xa0,32,a);
-    if (n<3 || label(a)!="travel" || label(a+0xa0)!="steering" ||
-        (label(a+0x140)!="brake" && label(a+0x140)!="stop")) return false;
+    int n=rows(def+0xc90,0xe0,32,a);
+    if (n<3 || label(a)!="travel" || label(a+0xe0)!="steering" ||
+        (label(a+0x1c0)!="brake" && label(a+0x1c0)!="stop")) return false;
     Seat seat{unsigned(n)};
     std::string names;
     for (int i=0;i<n;i++) {
-        Addr c=a+i*0xa0;
+        Addr c=a+i*0xe0;
         auto name=label(c);
         if (name.empty()) return false;
         names+=(i?",\"":"\"")+name+"\"";
         // Live M800 layout: brake at bit 2 (hold), mulch at bit 3
         // (toggle), clearance at bits 5 and 6 (one-shot).
-        if (get<uint8_t>(c+0x9c)) seat.toggles|=1u<<i;
+        if (get<uint8_t>(c+0xb4)) seat.toggles|=1u<<i;
         if (get<uint8_t>(c+0x30)) seat.buttons|=1u<<i;
         if (get<uint8_t>(c+0x31)) s.impulses|=1u<<i;
     }
@@ -131,7 +131,7 @@ bool fresh(uint64_t t,uint64_t last) { return last && t>=last && t-last<timeout;
 bool active() { return NSApp.active; }
 void vehicle(Addr car,Addr context,const void* input,float dt) {
     if (!enabled || !pthread_main_np() || !input || car!=s.car || !s.site ||
-        ml_controlled(s.site)!=car || get<Addr>(car+0x12e8)!=s.definition) {
+        ml_controlled(s.site)!=car || get<Addr>(car+0x1d70)!=s.definition) {
         original(car,context,input,dt);
         return;
     }
@@ -145,7 +145,7 @@ void vehicle(Addr car,Addr context,const void* input,float dt) {
     s.lastInput=t;
     s.inputTick=s.gate.tick;
     bool safe=s.allowed && fresh(t,s.frame) && fresh(t,s.observed) &&
-              get<uint8_t>(car+0xca4)==2 && dt>0 && dt<.12f;
+              get<uint8_t>(car+0xcd4)==2 && dt>0 && dt<.12f;
     s.gate.check(t,!active(),safe,manual);
     alignas(16) unsigned char local[0xe4];
     if (s.gate.apply(s.seat,input,local)) {
@@ -181,8 +181,8 @@ bool point(m800::Point p) {
     return std::abs(p.x)<1e6 && std::abs(p.y)<1e6 && std::abs(p.z)<1e6;
 }
 bool inBounds(Addr site,double x,double z) {
-    auto b=get<prairie::TerrainBounds>(site+0x2a28);
-    double cell=get<float>(site+0x37b4);
+    auto b=get<prairie::TerrainBounds>(site+0x2a10);
+    double cell=get<float>(site+0x37a4);
     return cell>0 && cell<=10 && x>=cell*b.x && x<cell*(double(b.x)+b.width) &&
            z>=cell*b.z && z<cell*(double(b.z)+b.depth);
 }
@@ -217,11 +217,11 @@ bool observe(Addr site,Addr car) {
     double pos[3];
     ml_pose(car,pos);
     double yaw=ml_yaw(car);
-    double range=get<float>(car+0xab4);
+    double range=get<float>(car+0xae4);
     if (!point({pos[0],pos[1],pos[2]}) || !std::isfinite(yaw) || !std::isfinite(range)) return false;
     r.add(",\"position\":[%.5f,%.5f,%.5f],\"yaw\":%.7f,\"range\":%.5f,\"engine\":%d",
-          pos[0],pos[1],pos[2],yaw,range,int(get<uint8_t>(car+0xca4)));
-    r.add(",\"grade\":%d,\"ground\":[",int(get<uint8_t>(car+0x5b4)));
+          pos[0],pos[1],pos[2],yaw,range,int(get<uint8_t>(car+0xcd4)));
+    r.add(",\"grade\":%d,\"ground\":[",int(get<uint8_t>(car+0x5e4)));
     int count=0;
     unsigned outside=0;
     for (double z:{-9.,-5.,0.,4.,8.,13.}) for (double x:{-2.,0.,2.}) {
@@ -247,13 +247,13 @@ bool observe(Addr site,Addr car) {
     }
     r.add("],\"bodies\":{");
     Addr poses,bodies;
-    int b=rows(s.definition+0x18,0x180,64,bodies);
-    if (b<1 || b!=rows(car+0x12f8,0xe0,64,poses)) return false;
+    int b=rows(s.definition+0x18,0x1b0,64,bodies);
+    if (b<1 || b!=rows(car+0x1d80,0x100,64,poses)) return false;
     count=0;
     for (int i=0;i<b;i++) {
-        auto key=label(bodies+i*0x180);
+        auto key=label(bodies+i*0x1b0);
         if (key.empty()) continue;
-        Addr base=poses+i*0xe0;
+        Addr base=poses+i*0x100;
         auto p=get<m800::Point>(base+0xc0);
         auto f=get<m800::Axis>(base+0xa0),l=get<m800::Axis>(base+0x80);
         if (!point(p) || !(std::abs(f.x)<=1.01 && std::abs(f.y)<=1.01 && std::abs(f.z)<=1.01 && std::abs(l.y)<=1.01)) continue;
@@ -264,11 +264,11 @@ bool observe(Addr site,Addr car) {
     }
     r.add("},\"rates\":{");
     Addr joints,rates;
-    int j=rows(s.definition+0x30,0xd0,64,joints);
-    if (j>0 && rows(car+0x1ce0,8,64,rates)==j) {
+    int j=rows(s.definition+0x30,0xf0,64,joints);
+    if (j>0 && rows(car+0x2900,8,64,rates)==j) {
         count=0;
         for (int i=0;i<j;i++) {
-            auto key=label(joints+0xd0*i);
+            auto key=label(joints+0xf0*i);
             double rate=get<double>(rates+8*i);
             if (!key.empty() && std::isfinite(rate))
                 r.add("%s\"%s\":%.5g",count++?",":"",key.c_str(),rate);
@@ -297,9 +297,9 @@ void siteStep(Addr site) {
         return;
     }
     Addr car=ml_controlled(site);
-    uint32_t tick=get<uint32_t>(site+0x15bd4);
+    uint32_t tick=get<uint32_t>(site+0x162fc);
     if (site!=s.site || car!=s.car || tick-s.gate.tick>1 ||
-        (car && s.definition && get<Addr>(car+0x12e8)!=s.definition)) reset();
+        (car && s.definition && get<Addr>(car+0x1d70)!=s.definition)) reset();
     if (!identify(site,car) || (!s.car && !layout(car))) {
         if (s.site) reset();
         return;
@@ -399,7 +399,7 @@ ML_MOD_START(const char*) {
     // Scripted vehicle step, upstream of Prairie Fleet's range and mixer hook.
     constexpr uint8_t entry[]={0xe9,0x23,0xb9,0x6d,0xfc,0x6f,1,0xa9,0xfa,0x67,2,0xa9,0xf8,0x5f,3,0xa9};
     void* prev=nullptr;
-    if (ml_hook(slide+0x10014acbc,entry,reinterpret_cast<void*>(vehicle),&prev)!=0) {
+    if (ml_hook(slide+0x100159524,entry,reinterpret_cast<void*>(vehicle),&prev)!=0) {
         close(channel);
         channel=-1;
         return;

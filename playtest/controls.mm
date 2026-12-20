@@ -16,9 +16,12 @@ using Addr=uintptr_t;
 using Logger=void (*)(const char*,...);
 struct Order {
     std::string item,attachment;
-    bool deliver=true,tilt=false,recover=false,thumb=true,siteVehicle=false,tailgate=true;
+    bool deliver=true,tilt=false,recover=false,thumb=true,tailgate=true;
+    int existing=-1;
+    bool newMachine=false;
 };
-static_assert(offsetof(Order,deliver)==0x30 && sizeof(Order)==0x38);
+static_assert(offsetof(Order,deliver)==0x30 && offsetof(Order,existing)==0x38 &&
+              offsetof(Order,newMachine)==0x3c && sizeof(Order)==0x40);
 template<class T> T get(Addr addr) {
     T value;
     std::memcpy(&value,reinterpret_cast<void*>(addr),sizeof value);
@@ -37,7 +40,7 @@ extern "C" void ml_dev(Addr site,const char* args,Logger log,Addr slide) {
         deadline<now || deadline>now+750 || !pthread_main_np() ||
         getpid()!=pid || !getenv("PRAIRIE_PLAYTEST") || NSApp.active || !site ||
         !prairie::findGame(_dyld_image_count(),slide,_dyld_get_image_header,_dyld_get_image_vmaddr_slide) ||
-        (tick && get<uint32_t>(site+0x15bd4)-tick>45)) return;
+        (tick && get<uint32_t>(site+0x162fc)-tick>45)) return;
     const std::string op(cmd),item(key);
     if (op=="resume") {
         // One fixed, OCR-confirmed button in the inactive game's own UI.
@@ -57,7 +60,7 @@ extern "C" void ml_dev(Addr site,const char* args,Logger log,Addr slide) {
         log("Playtest requested Continue on the Flower Hill ticket");
         return;
     }
-    log("Station check %s tick=%u pending=%u",cmd,tick,unsigned(get<uint8_t>(site+0x10518)));
+    log("Station check %s tick=%u pending=%u",cmd,tick,unsigned(get<uint8_t>(site+0x10a20)));
     bool supported=false;
     for (const auto* id:{"sc_breaker800","sc_d9","sc_r30","sc_t320","sc_pb600","sc_line14","sc_ps14","sc_c600","sc_b16"})
         if (item==id) supported=true;
@@ -79,8 +82,8 @@ extern "C" void ml_dev(Addr site,const char* args,Logger log,Addr slide) {
     size_t n=0;
     auto list=ml_machines(site,&n);
     if (!list || !n || n>512) return;
-    const auto owners=get<Addr>(site+0x14598);
-    const auto me=get<int>(site+0x14594);
+    const auto owners=get<Addr>(site+0x14bd8);
+    const auto me=get<int>(site+0x14bd4);
     const std::string name="delivered_"+item;
     size_t index=n,walker=n;
     double origin[3];
@@ -122,16 +125,16 @@ extern "C" void ml_dev(Addr site,const char* args,Logger log,Addr slide) {
     } else if (op=="exit" && !foot && station && walker<n && index<n && list[index]==car) {
         const auto localWalker=list[walker];
         // The on-foot action selects the local walker and clears the seat inputs.
-        reinterpret_cast<void(*)(Addr)>(slide+0x1008ce0a4)(site);
+        reinterpret_cast<void(*)(Addr)>(slide+0x1008fc268)(site);
         log("Station exit on foot=%d",ml_controlled(site)==localWalker);
-    } else if (op=="deliver" && station && index==n && get<uint8_t>(site+0x10518)!=1) {
+    } else if (op=="deliver" && station && index==n && get<uint8_t>(site+0x10a20)!=1) {
         // The same one-item order the station issues. Never buy, recover
         // an existing vehicle, request a stock trailer or send a vehicle back.
         const Order order{item,""};
-        reinterpret_cast<void(*)(Addr,const Order*)>(slide+0x1008e71ec)(site,&order);
+        reinterpret_cast<void(*)(Addr,const Order*)>(slide+0x100918f34)(site,&order);
     } else if (op=="seat" && index<n && list[index]!=car &&
                get<int>(owners+4*index)==me &&
-               reinterpret_cast<int(*)(Addr,size_t)>(slide+0x1008eb988)(site,index)) {
-        reinterpret_cast<void(*)(Addr,size_t)>(slide+0x1008cd440)(site,index);
+               reinterpret_cast<int(*)(Addr,size_t)>(slide+0x10091ddb8)(site,index)) {
+        reinterpret_cast<void(*)(Addr,size_t)>(slide+0x1008fb608)(site,index);
     }
 }

@@ -3,8 +3,8 @@
 #include <cassert>
 #include <fstream>
 namespace {
-alignas(16) unsigned char siteBytes[0x16000]{},machineBytes[0x1600]{},defBytes[0xa00]{},
-    axes[8*0xa0]{},poses[0xe0]{},bodies[0x180]{},input[0xe4]{};
+alignas(16) unsigned char siteBytes[0x17000]{},machineBytes[0x3000]{},defBytes[0x1000]{},
+    axes[8*0xe0]{},poses[0x100]{},bodies[0x1b0]{},input[0xe4]{};
 Addr site=reinterpret_cast<Addr>(siteBytes),machine=reinterpret_cast<Addr>(machineBytes);
 Addr roster[]={machine};
 int owners[]={0};
@@ -16,7 +16,7 @@ void text(Addr dest,const char* name) {
 }
 void span(Addr dest,void* first,size_t n) {
     put(dest,reinterpret_cast<Addr>(first));
-    put(dest+8,reinterpret_cast<Addr>(first)+n);
+    put(dest+8,n);
 }
 void move(Addr,Addr,const void* p,float dt) {
     Inputs a;
@@ -45,9 +45,9 @@ int main(int argc,char** argv) {
     std::ofstream(std::string(argv[1])+"/pid")<<getpid();
     auto def=reinterpret_cast<Addr>(defBytes);
 
-    put(site+0x2a28,prairie::TerrainBounds{0,0,1024,1024});
-    put(site+0x37b4,.25f);
-    span(site+0x14598,owners,sizeof owners);
+    put(site+0x2a10,prairie::TerrainBounds{0,0,1024,1024});
+    put(site+0x37a4,.25f);
+    span(site+0x14bd8,owners,1);
     for (auto id:{"sc_r30","sc_breaker800","sc_pb600","sc_d9","sc_line14","sc_t320","sc_ps14"}) {
         std::string name=std::string("delivered_")+id;
         static_assert(sizeof name==24);
@@ -58,21 +58,21 @@ int main(int argc,char** argv) {
     owners[0]=1;
     assert(!identify(site,machine));
     owners[0]=0;
-    put(machine+0x12e8,def);
-    put<uint8_t>(machine+0xca4,2);
-    put<float>(machine+0xab4,.34f);
-    span(machine+0x12f8,poses,sizeof poses);
-    span(def+0x18,bodies,sizeof bodies);
+    put(machine+0x1d70,def);
+    put<uint8_t>(machine+0xcd4,2);
+    put<float>(machine+0xae4,.34f);
+    span(machine+0x1d80,poses,1);
+    span(def+0x18,bodies,1);
     text(reinterpret_cast<Addr>(bodies),"box");
-    span(def+0x7c0,axes,sizeof axes);
+    span(def+0xc90,axes,8);
     const char* labels[]={"travel","steering","brake","test_toggle","lift","curl","rake","test_press"};
-    for (int i=0;i<8;i++) text(reinterpret_cast<Addr>(axes)+i*0xa0,labels[i]);
-    axes[2*0xa0+0x30]=axes[3*0xa0+0x9c]=axes[7*0xa0+0x31]=1;
+    for (int i=0;i<8;i++) text(reinterpret_cast<Addr>(axes)+i*0xe0,labels[i]);
+    axes[2*0xe0+0x30]=axes[3*0xe0+0xb4]=axes[7*0xe0+0x31]=1;
     enabled=true;
     original=move;
     for (int i=0;i<1600;i++) {
         vehicle(machine,0,input,1.f/60);
-        put(site+0x15bd4,i+1);
+        put(site+0x162fc,i+1);
         siteStep(site);
         service(true,true,false);
         usleep(16667);

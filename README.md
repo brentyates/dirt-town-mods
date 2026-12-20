@@ -28,7 +28,7 @@ With a C++17 compiler available as `c++`, verification also tests the [offline M
 
 The verification command rebuilds the releases, unpacks each ZIP into a temporary directory, checks the models and configuration, and runs offline controller simulations. Set `LUA` to a specific interpreter if needed. The [earlier Flower Hill test](docs/engineering.md#flower-hill-drive-on-mac) covered PS14 driving, grade control, loading and discharge. G14 v17 and PS14 v33 still need live grade checks.
 
-On the supported Mac, run `python3 verify.py --retail` to produce `build/d9-push.html`. Compare Soft ground with Belly support at the same time on the slider. The [course search](docs/engineering.md#repeating-the-search) evaluates 216 controller settings across the six machines. See [D9 push test and fleet control changes](docs/engineering.md#d9-push-test-and-fleet-control-changes) for the measurements and model limits.
+On Mac build `CF5E3BC2`, `python3 verify.py --retail` checks the terrain sampler, seat mixer, named controls, wood queue and fifth-wheel physics using [isolated game routines](tests/mac_cf5e.py). The following D9 replay requires the earlier `D2C66119` build. On that build, run `python3 verify.py --retail` to produce `build/d9-push.html`. Compare Soft ground with Belly support at the same time on the slider. The [course search](docs/engineering.md#repeating-the-search) evaluates 216 controller settings across the six machines. See [D9 push test and fleet control changes](docs/engineering.md#d9-push-test-and-fleet-control-changes) for the measurements and model limits.
 
 ## Following grade sticks
 
@@ -203,7 +203,7 @@ The finisher drags over dirt. Its shafts are stationary and it does not generate
 
 ### Optional Mac terrain sensing and 1/2/3 speeds
 
-Use [Dirt Town Mod Loader for Mac 0.11.0](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-/releases/tag/v0.11.0) with the [fleet plugin](docs/mac-scripting.md#fleet-plugin-on-apple-silicon) on the matching Apple Silicon game build. Open **Dirt Town Mod Loader** to use the plugin. Steam Play runs the regular vehicle scripts without the nine-point measurements or wheeled throttle limiter.
+The [fleet plugin](docs/mac-scripting.md#fleet-plugin-on-apple-silicon) targets Apple Silicon game build `CF5E3BC2`. Use the [locally patched Mac loader](docs/engineering.md#mac-loader-and-plugins-for-cf5e3bc2) for that build. Stock 0.12.0 lacks its site layout. Open **Dirt Town Mod Loader** to use the plugin. Steam Play runs the regular vehicle scripts without the nine-point measurements or wheeled throttle limiter.
 
 On PS14 and G14, press **1** for a 4 km/h crawl, **2** for 8 km/h work or **3** for unrestricted travel. A range toast indicates the controller found the plugin. Keep driving with your normal keys. These are forward throttle limits. Use the brake on descents. The G14 eases into full steering in ranges 1 and 2 with the updated plugin. Release is immediate. Reverse remains manual. The range works independently of AUTO.
 

@@ -1,10 +1,10 @@
 # Dirt Town playtest bridge
 
-This is a local test driver for the Mac build with UUID D2C66119. Ordinary launches leave the driver dormant. Only an explicit test launch creates a private session. Driving the game changes the site and can trigger normal saves. Use an authorized single-player test site. The bridge does not edit saves, bindings, grade sticks or Steam files.
+This is a local test driver for the Mac build with UUID CF5E3BC2. Ordinary launches leave the driver dormant. Only an explicit test launch creates a private session. Driving the game changes the site and can trigger normal saves. Use an authorized single-player test site. The bridge does not edit saves, bindings, grade sticks or Steam files.
 
 ## Build
 
-Set `DIRT_TOWN_MAC_SDK` to an external checkout of Mac Loader 0.11.0, then run `sh playtest/build.sh`. The build produces the driver, station callback and optional capture helper under `build/playtest`. With the game closed, install `prairie_playtest.dylib` in `~/Library/Application Support/Dirt Town/macloader/mods/prairie_playtest/`. The library remains idle unless the test launcher provides its session directory. Rebuild and check the game signature, seat layout, loader and camera after updates.
+Set `DIRT_TOWN_MAC_SDK` to an external checkout of Mac Loader 0.12.0 with the CF5E3BC2 port, then run `sh playtest/build.sh`. The build produces the driver, station callback and optional capture helper under `build/playtest`. With the game closed, install `prairie_playtest.dylib` in `~/Library/Application Support/Dirt Town/macloader/mods/prairie_playtest/`. The library remains idle unless the test launcher provides its session directory. Rebuild and check the game signature, seat layout, loader and camera after updates.
 
 ## Background startup on the test Mac
 
