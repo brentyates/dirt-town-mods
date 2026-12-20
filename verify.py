@@ -351,6 +351,7 @@ def main():
     game=os.environ.get('DIRT_TOWN_GAME')
     if game:
         python=os.environ.get('DIRT_TOWN_EMU_PYTHON') or sys.executable
+        subprocess.run([python,'-u',TESTS/'mac_fifth.py',game],check=True,timeout=60)
         subprocess.run([python,'-u',TESTS/'mac_fleet.py',game,*vehicles],check=True,
                        env=dict(os.environ,LUA=lua),timeout=600)
     else:

@@ -19,6 +19,21 @@ struct Frame {
                up().y>.65 && p.dot(p)<1e12;
     }
 };
+// Bearing in the authored body frame, lip height above it, and an
+// independent auxiliary circuit. The point joint never actuates a gate.
+enum class Circuit { tow=1, belly=2 };
+struct Socket {
+    Vec bearing{0,1.52,5};
+    double lip=.21;
+    Circuit circuit=Circuit::tow;
+    unsigned index=0;
+};
+inline Vec world(Frame f,Vec local) {
+    return f.p+f.left*local.x+f.up()*local.y+f.forward*local.z;
+}
+inline Vec project(Frame f,Vec v) {
+    return {v.dot(f.left),v.dot(f.up()),v.dot(f.forward)};
+}
 enum class Cue { hidden, lower, straighten, level, centre, reverse, forward, lift, raising, check };
 struct Guide {
     Cue cue=Cue::hidden;
@@ -30,14 +45,14 @@ struct Guide {
 
 // Use the live saddle frame. Project the tip into trailer coordinates so that
 // the offset includes the pitch and roll of the neck, even on a graded pad.
-inline Guide measure(Frame cab,Frame saddle,Frame bed) {
+inline Guide measure(Frame cab,Frame saddle,Frame bed,Socket socket={}) {
     if (!cab.valid() || !saddle.valid() || !bed.valid()) return {};
     auto relative=saddle.p-cab.p;
     double h=relative.dot(cab.up())-1.22;
     if (!(h>=-.06 && h<=.98 && std::abs(relative.dot(cab.forward)+2.10)<.09 &&
           std::abs(relative.dot(cab.left))<.09)) return {};
     Vec tip=saddle.p+saddle.up()*.42;
-    Vec target=bed.p+bed.forward*5+bed.up()*1.73;
+    Vec target=world(bed,socket.bearing)+bed.up()*socket.lip;
     Vec delta=tip-target;
     double side=delta.dot(bed.left), along=delta.dot(bed.forward), vertical=delta.dot(bed.up());
     double angle=std::atan2(cab.forward.dot(bed.left),cab.forward.dot(bed.forward))*57.295779513;

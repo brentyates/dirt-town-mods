@@ -15,6 +15,18 @@ machine={
             if state.inRange then return state.fifth>.60 and 33 or 32 end
             return state.near and 31 or 30
         end
+        if name=="pf_link" then return state.link or 0 end
+        if name=="pf_lock" then
+            assert(state.fifth>.60 and state.inRange and not state.link)
+            state.link=state.towOnly and 1 or 2
+            return 1
+        end
+        if name=="pf_free" then
+            assert(state.link and state.outlet<.005 and math.abs(state.speed)<.18)
+            state.link=nil
+            return 0
+        end
+        if name=="pf_park" then state.park=true return 0 end
         if name=="pf_hraw" then return state.travel end
         if name=="pf_harm" then state.armed=true return 0 end
         if name=="pf_slow" then state.slow=true return 0 end
@@ -82,8 +94,12 @@ for _,hz in ipairs({30,60,120}) do
     drive(0,0,.2)
     assert(state.brake and state.fifth==0)
     state.speed=0
-    drive(0,0,3)
-    assert(state.brake and state.fifth>.915 and state.message:find("Pin seated"))
+    drive(0,0,2)
+    assert(state.link==2 and state.park)
+    state.travel=1
+    state.inRange=false
+    drive(0,0,1)
+    assert(state.link==2 and state.fifth>.915 and state.message:find("Locked"))
     state.travel=0
     drive(0,0,.1)
     assert(not state.brake)
@@ -136,6 +152,8 @@ for _,hz in ipairs({30,60,120}) do
     assert(state.outlet==start)
     drive(0,1,.2)
     assert(state.outlet>start and state.outlet-start<.03)
+    assert(state.link==2) -- stayed hitched with no geometric signal
+    state.link=nil
     -- Receiver lost mid-dump. Retraction takes priority over a held key.
     state.inRange=false
     drive(0,1,3)
@@ -172,6 +190,16 @@ for _,hz in ipairs({30,60,120}) do
     drive(0,1,1)
     tap('spread')
     assert(state.outlet<.005)
+    state.inRange=true
+    state.towOnly=true
+    drive(1,0,.1)
+    drive(0,1,3)
+    assert(state.link==1 and state.outlet<.005)
+    tap("spread")
+    assert(state.outlet<.005)
+    drive(-1,0,.1)
+    drive(0,0,3)
+    assert(not state.link and state.fifth<.005)
     state.noPlugin=true
     state.fifth=.92
     state.contacts={{body="saddle",machine="other_trailer",other_body="chassis"}}

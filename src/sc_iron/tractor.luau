@@ -1,4 +1,4 @@
--- The tractor owns the lift and auxiliary ram. Only the seated trailer
+-- The tractor owns the lift and auxiliary ram. Only the locked trailer
 -- profile interprets auxiliary buttons. Lift position alone is never a hitch.
 local hoist,gate=machine.ram("hoist"),machine.ram("gate")
 local trace,stroke,timeout,previous=0,0,0,0
@@ -103,35 +103,41 @@ function step(dt)
     local status=channel("pf_hreg")
     local native=status==30 or status==31 or status==32 or status==33
     local raw=native and channel("pf_hraw") or machine.lever("travel")
+    -- The guide only chooses a receiver for pickup. During a tow the
+    -- physical pin is authoritative even when the socket is out of view.
+    local link=native and channel("pf_link") or nil
+    local connected=link==1 or link==2 or link==3
+    local locked=link==1 or link==2
     local seated=status==33
     if not native then
         local ok,contact=pcall(receiverContact)
-        seated=ok and contact
+        stable=ok and contact and h>.56 and stable+dt or 0
         if armed then cancel() end
-    end
-    stable=seated and h>.56 and stable+dt or 0
-    if (not seated or h<.56) and attached then
+    else stable=0 end
+    local present=locked or stable>=.16
+    if attached and not present then
         attached=false
         resetGate()
         machine.toast("C600   Trailer released - auxiliary off")
     end
     if tap and command<0 then
-        cancel()
-        if speed<=.25 then
-            stroke,timeout=-1,8
+        if speed<=.18 then
+            cancel()
+            stroke,timeout=-1,10
             resetGate()
-        else machine.toast("C600   Assist off - stop to lower") end
+        elseif not connected then
+            cancel()
+            machine.toast("C600   Pickup cancelled - stop to lower")
+        else machine.toast("C600   Stop to release") end
     elseif tap and command>0 and speed<=2.5 then
         cancel()
-        if native and not seated then
-            armed,armTime=true,45
-            machine.toast("C600   Pickup armed - reverse slowly / S cancels")
-        elseif speed<=.25 then
-            stroke,timeout=1,8
-        end
+        if native and not connected then
+            if link==0 then
+                armed,armTime=true,45
+                machine.toast("C600   Pickup armed - reverse slowly")
+            else machine.toast("C600   Fifth wheel unavailable - check Mac fleet plugin") end
+        elseif speed<=.18 then stroke,timeout=1,8 end
     end
-    -- An unrecognised fifth-wheel trailer can still be lifted manually.
-    -- Its presence does not grant access to a particular trailer profile.
     manualTime=armed and status==30 and command>0 and speed<.18 and manualTime+dt or 0
     if manualTime>=1 then
         armed,stroke,timeout=false,1,8
@@ -139,13 +145,13 @@ function step(dt)
     end
     if armed then
         armTime=armTime-dt
-        if armTime<=0 or speed>3 or raw>.1 then
+        if armTime<=0 or speed>3 or (stroke==0 and raw>.1) then
             cancel()
             machine.toast("C600   Pickup cancelled")
         elseif stroke==0 then
             channel("pf_harm")
             if status==31 and v<-.55 then channel("pf_slow") end
-            if status==32 or seated then
+            if status==32 or seated or connected then
                 channel("pf_halt")
                 if speed<.18 then stroke,timeout=1,7 end
             elseif h>.005 and speed<.18 then
@@ -153,49 +159,63 @@ function step(dt)
             end
         end
     end
-
     if holdReverse and raw>=-.03 then holdReverse=false end
     if holdReverse then channel("pf_halt") end
     if stroke~=0 then
         timeout=timeout-dt
-        if armed and stroke<0 then channel("pf_halt") end
-        if armed and stroke>0 then
-            channel("pf_halt")
-            if status~=32 and not seated then
-                cancel()
-                machine.toast("C600   Pin moved outside socket - S to reset")
-            end
-        end
         if timeout<=0 or (not armed and speed>.25) then
             cancel()
             machine.toast("C600   Lift interrupted - stop and retry")
-        elseif g<.006 and stroke<0 and h<=.005 then
-            stroke=0
-            machine.toast(armed and "C600   Reverse slowly" or "C600   Saddle down")
-        elseif g<.006 and stroke>0 and h>=.915 then
-            holdReverse=armed and raw<-.03
-            armed,stroke=false,0
-            if not seated then machine.toast("C600   Saddle up - no seated trailer detected") end
+        elseif stroke<0 then
+            if armed then channel("pf_halt") end
+            -- S closes the plunger first. Wait for confirmation before
+            -- lowering. A moving truck never queues an unlock for later.
+            if connected then
+                if g<.005 and speed<.18 then channel("pf_free") end
+            elseif g<.006 and h<=.005 then
+                stroke=0
+                machine.toast(armed and "C600   Reverse slowly" or "C600   Saddle down")
+            end
+        else
+            if armed then
+                channel("pf_park")
+                channel("pf_halt")
+                if not connected then
+                    if seated and speed<.18 and g<.005 then
+                        if channel("pf_lock")~=1 then
+                            cancel()
+                            machine.toast("C600   No lock - lower with S and retry")
+                        end
+                    elseif status~=32 and not seated then
+                        cancel()
+                        machine.toast("C600   Outside socket - lower with S")
+                    end
+                end
+            end
+            if stroke>0 and g<.006 and h>=.915 and (not armed or locked) then
+                holdReverse=armed and raw<-.03
+                armed,stroke=false,0
+                if not present then machine.toast("C600   Saddle raised - no lock") end
+            end
         end
     end
-    if not attached and stable>=.16 and stroke==0 and not armed then
+    if not attached and present and stroke==0 and not armed then
         attached=true
-        machine.toast("B16   Pin seated - pull gently / Q E gate / slash spread")
+        machine.toast(not native and "B16   Contact only - no lock" or
+            (link==2 and "B16   Locked - Q E gate / slash spread" or "C600   Trailer locked"))
     end
-    -- No input from an empty or unknown receiver can command the outlet.
-    -- Retract before release and immediately on losing the seated signal.
     local door=0
-    if attached and stroke==0 and not armed then
+    if attached and stroke==0 and not armed and (link==2 or not native) then
         door=belly(dt,g,speed,v)
     elseif g>.004 then door=-1 end
     local lift=stroke
-    if speed>.25 or g>.005 or door>0 then lift=0 end
+    if speed>.25 or g>.005 or door>0 or (stroke<0 and connected) then lift=0 end
     valve(hoist,lift,h,.92,.38,dt)
     valve(gate,door,g,1.86,.58,dt)
     trace=trace-dt
     if trace<=0 then
         trace=(armed or stroke~=0) and .25 or 1
-        print(string.format("C600 v=%.2f saddle=%.3f gate=%.3f lift=%.2f door=%.2f spread=%d forward=%.2f sensor=%s armed=%s attached=%s",
-            speed,h,g,lift,door,spreading and setting or 0,v,tostring(status),tostring(armed),tostring(attached)))
+        print(string.format("C600 v=%.2f saddle=%.3f gate=%.3f lift=%.2f door=%.2f spread=%d forward=%.2f sensor=%s joint=%s armed=%s attached=%s",
+            speed,h,g,lift,door,spreading and setting or 0,v,tostring(status),tostring(link),tostring(armed),tostring(attached)))
     end
 end

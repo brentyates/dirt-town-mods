@@ -531,7 +531,7 @@ int main() {
     world.put(0x15bd4,60u);
     callback(world.addr());
     assert(messages.back().find("PS14 tick=60 clearance_LCR=2.625,3.000,3.375")!=std::string::npos);
-    Buffer context(16),seat(0xe4);
+    Buffer context(24),seat(0xe4);
     context.put(8,machine.addr());
     controls.name(0,"travel");
     def.name(0x888,"speed");
@@ -875,8 +875,100 @@ int main() {
         pose(b,0,{0,.58,0});
         pedal(7,0,0,0);
         assert(request("pf_hreg")==33);
-        bed.name(8,"delivered_sc_g14");
+        // Walk the actual lever / site / update adapter, using local
+        // allocations for the live roster and a spy for Jolt. mac_fifth.py
+        // separately runs the four retail routines against isolated bodies.
+        assert(request("pf_link")==-1);
+        Buffer worldRef(48),engine(64),sys(0x480),access(16),pool(24),table(16);
+        Buffer saddle(160),chassis(160);
+        context.put(16,worldRef.addr());
+        worldRef.put(0x28,engine.addr());
+        engine.put(0x38,sys.addr());
+        sys.put(0x1a0,access.addr());
+        access.put(8,pool.addr());
+        pool.put(0,size_t(2));
+        pool.put(16,table.addr());
+        table.put(0,saddle.addr());
+        table.put(8,chassis.addr());
+        roster.put(0,current);
+        roster.put(8,bed.addr());
+        t.put(0xe0,0x1000000u);
+        b.put(0,0x1000001u);
+        saddle.put(0x80,0x1000000u);
+        chassis.put(0x80,0x1000001u);
+        saddle.put(0,Point{0,2.14,5});
+        chassis.put(0,Point{0,1.85,-.58});
+        for (auto* item:{&saddle,&chassis}) {
+            item->put(0x2c,1.f);
+            item->put(0x88,uint8_t(2));
+            item->put(0x58,item->addr());
+        }
+        static int active=0,calls=0;
+        static Address system=0;
+        system=sys.addr();
+        hitch::physics={
+            [](Address s,float dt,int n,Address alloc,Address jobs) -> uint32_t {
+                assert(s==system && dt>0 && n==1 && alloc==4 && jobs==7);
+                calls+=active;
+                return 0;
+            },
+            [](const hitch::PointSettings* settings,Address a,Address b) -> Address {
+                assert(a!=b && !active && settings->enabled==1 && !settings->space);
+                assert(std::abs(settings->a.y+.04)<.0001 && std::abs(settings->b.z-5.58)<.001);
+                return 123;
+            },
+            [](Address m,Address* joint,int count) {
+                assert(m==system+0x350 && *joint==123 && count==1 && !active);
+                ++active;
+            },
+            [](Address m,Address* joint,int count) {
+                assert(m==system+0x350 && *joint==123 && count==1 && active==1);
+                --active;
+            }
+        };
+        auto advance=[&]() {
+            assert(updatePhysics(system,1.f/60,1,4,7)==0 && !active);
+        };
+        owners.put(4,1);
         pedal(8,0,0,0);
+        advance();
+        assert(request("pf_link")==-1 && request("pf_lock")==0);
+        owners.put(4,0);
+        pedal(9,0,0,0);
+        assert(request("pf_link")==0 && request("pf_lock")==1 && request("pf_link")==3);
+        assert(request("pf_park")==0);
+        advance();
+        pedal(10,1,0,1);
+        assert(calls==1 && request("pf_link")==2 && prairie_pin_v4(world.addr(),current)==2);
+        // The old optical test now fails. No S, no release.
+        pose(b,0,{0,1.1,-1.63});
+        pedal(11,1,1,0);
+        advance();
+        assert(request("pf_link")==2 && calls==2);
+        current=0;
+        world.put(0x15bd4,12u);
+        callback(world.addr());
+        advance();
+        assert(calls==3);
+        current=truck.addr();
+        pedal(13,0,0,0);
+        assert(request("pf_link")==2 && request("pf_free")==0);
+        advance();
+        assert(calls==3 && request("pf_link")==0);
+        pose(b,0,{0,.58,0});
+        bed.name(8,"delivered_sc_fw_deck");
+        b.bytes.resize(0xe0);
+        bed.rows(0x12f8,b);
+        pedal(14,0,0,0);
+        assert(request("pf_lock")==1);
+        advance();
+        assert(request("pf_link")==1 && calls==4);
+        chassis.put(0x80,0x2000001u);
+        advance();
+        assert(request("pf_link")==0 && calls==4);
+        hitch::physics={};
+        bed.name(8,"delivered_sc_g14");
+        pedal(15,0,0,0);
         assert(request("pf_hreg")==30);
         ::roster.clear();
         std::cout<<"C600 Mac receiver recognition, reverse assist and manual escape passed\n";

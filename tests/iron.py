@@ -54,7 +54,12 @@ def check(root):
     # Trailer rests on the lowered bearing plate. Check remaining pin overlap.
     plate_top=plate['at'][1]+plate['box'][1]
     assert pin-plate_top+bottom(stop)-bottom(lip)>.24
-    assert plate_top+fifth['max']-bottom(stop)>.57
+    bearing=saddle['origin'][1]-.04
+    assert bearing+fifth['max']-bottom(stop)>.57
+    # At 7 degrees in any direction the rigid plate must clear the neck.
+    radius=(plate['box'][0]**2+plate['box'][2]**2)**.5
+    assert plate_top+radius*tan(radians(7))<bearing
+    assert plate_top+fifth['max']-bottom(stop)>.51
     assert min(map(bottom,guides))>1.26
     assert pin+fifth['max']>bottom(lip)+.25
     # On pickup the follower rises with the neck from first bearing
@@ -62,7 +67,7 @@ def check(root):
     rod_top=rod['shape'][0]['at'][1]+rod['shape'][0]['box'][1]
     for i in range(93):
         travel=i/100
-        rise=max(0,plate_top+travel-bottom(stop))
+        rise=max(0,bearing+travel-bottom(stop))
         assert bottom(sector['shape'][1])+rise-rod_top-travel>.45
     floor,_,end,_,side,*_=hopper['shape']
     gate,head=sector['shape']
