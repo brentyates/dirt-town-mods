@@ -144,41 +144,64 @@ local function blade(dt,travel)
 end
 
 local swing=machine.ram("slew_rear")
-local assist=false
+local assist,rearTrace=false,0
+local transport=75
 local function rear(dt,travel)
+    local a,yaw=machine.joint("stinger.raise"),machine.joint("stinger.swing")
+    local hand,side=machine.lever("rear"),machine.lever("swing")
     if machine.pressed("groom") then
         grooming=not grooming
-        local a=machine.joint("stinger.swing")
-        assist=grooming and usable(a) and abs(a)<.5
+        assist=grooming and usable(yaw) and abs(yaw)<.5
         if type(machine.toast)=="function" then
             pcall(machine.toast,grooming and "PB600   Finisher float" or "PB600   Finisher manual")
         end
     end
-    if abs(machine.lever("rear"))>.06 then grooming=false end
-    if not grooming then backing=false return end
-    if abs(machine.lever("swing"))>.06 then assist=false end
+    local manual=abs(hand)>.06
+    if manual then grooming=false end
+    if abs(side)>.06 then assist=false end
     local v=machine.forward_speed()
-    if not usable(v) then return end
-    if travel<-.08 or v<-.12 then backing=true
-    elseif travel>.08 and v>=-.03 then backing=false end
-    if backing then
-        local a=machine.joint("stinger.raise")
-        if usable(a) then
-            local raise=a<7.96 and clamp((8-a)*.3,0,1) or 0
-            drag:ask(limit(raise,a,-4,22,13,dt),1)
+    if not grooming then backing=false
+    elseif travel<-.08 or (usable(v) and v<-.12) then backing=true
+    elseif travel>.08 and usable(v) and v>=-.03 then backing=false end
+    if not usable(a) or not usable(yaw) then
+        -- Keep the native manual lowering path available on a lost reading.
+        if hand>=0 then drag:ask(0,1) end
+        swing:ask(0,1)
+        return
+    end
+
+    -- Bring the stinger between the deck rails before lifting through
+    -- them. Wait for measured centring even if the swing ram is blocked.
+    local up=backing or hand>.06
+    local centre=a>15 or (up and a>=4)
+    if centre then
+        swing:ask(clamp(-yaw*.65,-1,1),1)
+    elseif grooming and not backing and assist and travel>.1 and usable(v) and v>.15
+           and not machine.braking() and not pumpBusy() then
+        local steer=machine.lever("steering")
+        if usable(steer) then
+            local target=4*steer*clamp((v-.15)/.85,0,1)
+            swing:ask(clamp((target-yaw)*.35,-.65,.65),1)
         end
-    else
-        drag:float()
-        if assist and travel>.1 and v>.15 and not machine.braking() and not pumpBusy() then
-            local a=machine.joint("stinger.swing")
-            local steer=machine.lever("steering")
-            if usable(a) and usable(steer) then
-                -- Positive steering turns right. A trailing tool yaws
-                -- left relative to the chassis. Fade in over walking speed.
-                local target=4*steer*clamp((v-.15)/.85,0,1)
-                swing:ask(clamp((target-a)*.35,-.65,.65),1)
-            end
-        end
+    end
+    local top=abs(yaw)>1 and 15 or transport
+    if manual or backing then
+        local command=backing and 1 or hand
+        if command>0 and a>=top-.04 then command=0 end
+        drag:ask(limit(command,a,-4,top,13,dt),1)
+    elseif grooming then
+        -- Float from working height only. Meter the heavy tool down from
+        -- transport height before handing it back to terrain contact.
+        if not usable(v) then drag:ask(0,1)
+        elseif a>8 then drag:ask(-clamp((a-6)*.25,0,1),1)
+        else drag:float() end
+    end
+    rearTrace=rearTrace-dt
+    if rearTrace<=0 and (manual or grooming or a>15) and type(print)=="function" then
+        rearTrace=1
+        print(string.format("PB600-rear lift=%.2f swing=%.2f hand=%.2f mode=%s",
+            a,yaw,hand,backing and "reverse" or (grooming and "float" or "manual"))
+            ..hydraulicTrace("stinger.raise"))
     end
 end
 

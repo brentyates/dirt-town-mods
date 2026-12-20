@@ -159,7 +159,7 @@ child = "finisher"
 at = [0,0.9926,-2.1587]
 axes = [
  { name = "swing", axis = [0,1,0], min_deg = -12, max_deg = 12 },
- { name = "raise", axis = [1,0,0], min_deg = -4, max_deg = 22 }
+ { name = "raise", axis = [1,0,0], min_deg = -4, max_deg = 75 }
 ]
 
 [[joint]]
@@ -283,7 +283,7 @@ key = "Left Shift + E / Left Shift + D"
 [[control]]
 name = "rear"
 kind = "axis"
-label = "Finisher height"
+label = "Stinger lift (centres for transport)"
 ends = ["lower","raise"]
 key = "I / K"
 

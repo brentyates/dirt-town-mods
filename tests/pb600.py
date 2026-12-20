@@ -82,6 +82,37 @@ for i in range(163):
         assert .68<span/dist(pin(a),pin(b))<1.30, (a,angle,span)
 assert -.08<min(heights)<-.068 and max(heights)>.87
 print('PB600 square blade travel (m)',min(heights),max(heights))
+# Follow the actual hinge and the mesh's two cylinder anchors. Check the
+# whole travel even at maximum yaw, beyond the controller's transport window.
+stinger=next(j for j in item['joint'] if j['name']=='stinger')
+yaw,raise_axis=stinger['axes']
+assert raise_axis['axis']==[1,0,0] and (raise_axis['min_deg'],raise_axis['max_deg'])==(-4,75)
+assert next(r for r in item['ram'] if r['joint']=='stinger.raise')['rate_deg']==13
+_,py,pz=stinger['at']
+def rear(point,pitch,swing):
+    x,y,z=point
+    a,b=radians(pitch),radians(swing)
+    y,z=(y-py)*cos(a)-(z-pz)*sin(a),(z-pz)*cos(a)+(y-py)*sin(a)
+    return x*cos(b)+z*sin(b),py+y,pz+z*cos(b)-x*sin(b)
+
+for side in ('left','right'):
+    name='tiller_lift_'+side
+    base,eye=pin(name+'b'),pin(name+'r')
+    neutral=dist(base,eye)
+    for swing in range(yaw['min_deg'],yaw['max_deg']+1):
+        last=0
+        for pitch in range(-4,76):
+            span=dist(base,rear(eye,pitch,swing))
+            assert last<span and .8<span/neutral<1.50,(side,swing,pitch,span)
+            last=span
+finisher=next(b for b in bodies if b['name']=='finisher')
+def clearance(deg):
+    return min(rear((0,y+dy,z+dz),deg,0)[1]
+               for s in finisher['shape'] if s.get('grains')
+               for _,y,z in [s['at']] for _,h,d in [s['box']]
+               for dy in (-h,h) for dz in (-d,d))
+assert .72<clearance(22)<.73 and 2.11<clearance(75)<2.12
+print('PB600 lowest centre tool corner at 22 and 75 degrees (m)',clearance(22),clearance(75))
 track,=item['track_pair']
 assert abs(2*track['x']+track['width']-4.2)<.001
 path=rig['path']['points']

@@ -41,7 +41,7 @@ The model comes from a private 1:7 simulator export. Keep the source geometry, c
 
 Run `python3 verify.py` from the checkout root to build and check all available vehicles. The packager invokes Blender when the model needs rebuilding. It checks `BLENDER`, then the executable search path, then the standard Mac application path. The converter uses Blender's Python and NumPy. The local build used Blender 5.2.1.
 
-To force a new conversion, run `blender -b -t 6 --python-exit-code 1 -P models/pb600.py` and then `python3 verify.py`. The converter writes `pb600.mesh`, `snowcat_rig.toml`, `sc_pb600.jpg` and front and rear previews (`PB600.jpg` and `PB600-rear.jpg`) under the ignored `build/models` directory. The three package assets can be reused without the original export. With neither the export nor cached assets, verification still exercises the PB600 controller and builds the other vehicles.
+To force a new conversion, run `blender -b -t 6 --python-exit-code 1 -P models/pb600.py` and then `python3 verify.py`. The converter writes `pb600.mesh`, `snowcat_rig.toml`, `sc_pb600.jpg` and local previews (`PB600.jpg`, `PB600-rear.jpg` and `PB600-transport.jpg`) under the ignored `build/models` directory. The three package assets can be reused without the original export. With neither the export nor cached assets, verification still exercises the PB600 controller and builds the other vehicles.
 
 ## Prairie Iron
 

@@ -47,7 +47,7 @@ Use **Left Shift + /** for terrain smoothing on the D9, G14, PS14 or PB600 with 
 | Prairie-Rockhound-R30-v5-Mac | Tracked rock picker with a 3 m comb, manual sweeper and a high-dump hopper |
 | Prairie-Channel-T320-v12-Mac | 1 m chain trencher with progressive digging, stall relief, cross-levelling and left discharge |
 | Prairie-D9-v22-Mac | High-drive crawler with semi-U blade, automatic bite reduction and compact rear counterweight |
-| PistenBully-600-Select-v10-Mac | [Local build](models/README.md#pistenbully-600-select) from the private simulator model with folding blade wings, grade hold and a passive rear finisher |
+| PistenBully-600-Select-v11-Mac | [Local build](models/README.md#pistenbully-600-select) from the private simulator model with folding blade wings, grade hold and a passive rear finisher |
 | Prairie-Breaker-M800-v14-Mac | Tracked forestry mulcher with a 2.3 m drum, push frame, automatic head height and three speed ranges |
 | Prairie-Line-G14-v17-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
 | Prairie-PS14-v33-Mac | Scraper with powered cross-levelling, a hydraulic paddle elevator, [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
@@ -173,9 +173,11 @@ During a steering-only pivot, AUTO holds blade height and pauses automatic tilt.
 Blade reset, bite relief and three ranges work with a regular Steam launch too. See the [comparison with the stock dozer](docs/engineering.md#d9-v22-compared-with-the-stock-dozer).
 
 
-### PistenBully 600 Select v10
+### PistenBully 600 Select v11
 
-Install the generated `sc_pb600` folder. For a first pass, press **1**, drive with the arrows and lower the blade with **S**. Press **N** to float the rear finisher. It lifts when backing up and stays up until you drive forward again. Starting float with the finisher centred enables gentle swing assistance in forward turns. J/L takes over until you re-engage float with the finisher centred. The speed ranges and grade hold work through the vehicle's own controls.
+Install the generated `sc_pb600` folder. For a first pass, press **1**, drive with the arrows and lower the blade with **S**. Hold **I** for about six seconds to raise the stinger to the [75° transport position](docs/engineering.md#pb600-v11-rear-transport). Release it to hold any intermediate height. **K** lowers it. The stinger centres as it rises and swing is locked above 15°.
+
+Press **N** to float the rear finisher. Reversing raises it to transport height and it stays up until you drive forward again. It lowers under power to 8° before floating. Starting float with the finisher centred enables gentle swing assistance in forward turns. J/L takes over until you re-engage float with the finisher centred. The speed ranges and grade hold work through the vehicle's own controls.
 
 | Default keys | Action |
 | --- | --- |

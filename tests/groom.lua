@@ -54,6 +54,8 @@ for _,hz in ipairs({30,60,120}) do
       s.pin=s.pin+(asks.hoist or 0)*14*dt
       s.roll=s.roll+(asks.roll or 0)*8*dt
       if type(asks.lift_rear)=='number' then s.angle=s.angle+asks.lift_rear*13*dt end
+      if asks.slew_rear and not s.jam then s.swingPin=(s.swingPin or 0)+asks.slew_rear*9*dt end
+      assert(s.angle>=-4.0001 and s.angle<=75.0001)
       assert(s.pin>=-16.2501 and s.pin<=24.2501 and math.abs(s.roll)<=7.5001)
     end
   end
@@ -129,9 +131,21 @@ for _,hz in ipairs({30,60,120}) do
   s.swingPin,s.steering=3,0;run();assert(asks.slew_rear<0)
   s.swing=1;run();assert(not asks.slew_rear)
   s.swing=0;run();assert(not asks.slew_rear)
-  s.travel=-1;run(1.5);assert(s.angle>7.95 and s.angle<=8)
+  -- A stalled swing cannot let the lift pull across the rear deck.
+  s.swingPin=12;s.jam=true;s.travel=-1;run(3)
+  assert(s.angle>14.95 and s.angle<=15 and asks.slew_rear<0)
+  s.jam=false;run(1.6)
+  assert(math.abs(s.swingPin)<1 and s.angle>15)
+  run(5);assert(s.angle>74.95 and s.angle<=75)
   s.travel=0;s.v=0;run();assert(asks.lift_rear==0)
-  s.travel=1;run();assert(asks.lift_rear=='float')
+  s.travel=1;run(2);assert(s.angle>48 and asks.lift_rear<0)
+  s.travel=-1;run(.6);assert(s.angle>55 and asks.lift_rear>0)
+  s.travel=1;run(5);assert(asks.lift_rear=='float' and s.angle<=8)
+  -- Manual takeover, holding, clearance lockout, and full descent.
+  s.swingPin=-11;s.rear=1;run(7);assert(s.angle>74.95 and math.abs(s.swingPin)<.1)
+  s.swing=1;s.rear=0;run(.4);assert(not asks.lift_rear and math.abs(asks.slew_rear)<.01)
+  s.swing=0;s.rear=-1;run(7);assert(s.angle< -3.99)
+  s.rear=0;s.press=true;run();assert(asks.lift_rear=='float')
   s.rear=1;run();s.rear=0;run();assert(not asks.lift_rear)
   s.press=true;run();s.seat=false;run();asks.level=nil;assert(not next(asks))
   s.seat=true;run();assert(not asks.lift_rear)

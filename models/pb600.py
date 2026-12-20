@@ -5,6 +5,7 @@ from functools import lru_cache
 import json
 import os
 import struct
+import tomllib
 import sys
 import bpy
 import numpy as np
@@ -53,6 +54,7 @@ paints={'red_body':'D51D16','silver':'BBC4C6','light_grey':'AEB4BB','black':'252
 # Keep original indices, split normals, fine detail and pivots. Positions are
 # relative to the moving DIGM part. Draw the same geometry at rest for review.
 source_groups=set()
+rear_objects=[]
 def add(filename,offset=(0,0,0),sign=scale):
     origin=np.asarray(t.pins[-1])
     basis=np.asarray(struct.unpack_from('<4f',t.parts[-1],48))
@@ -85,6 +87,8 @@ def add(filename,offset=(0,0,0),sign=scale):
         mesh.materials.append(t.materials[col])
         obj=bpy.data.objects.new(filename,mesh)
         t.scene.collection.objects.link(obj)
+        if t.parts[-1].startswith(b'finisher'):
+            rear_objects.append(obj)
 
 roots={}
 def assembly(name,origin,*names):
@@ -112,8 +116,11 @@ def cylinder(name,parent,child):
     actuator=actuators[name]
     u,v=[V(world(actuator[k]['world'])) for k in ('eye_a','eye_b')]
     length=(v-u).length
-    for suffix,base,p,q,l,r,color in [('b',parent,u,v,.62,.0035*actuator['body_diameter_mm'],t.black),
-                                     ('r',child,v,u,.68,.0035*actuator['rod_diameter_mm'],t.rim)]:
+    # Keep the original clevises. The extended lift needs longer overlapping
+    # sleeves to cover the stroke at transport height, including yaw.
+    barrel,rod=(.78,.75) if name.startswith('tiller_lift_') else (.62,.68)
+    for suffix,base,p,q,l,r,color in [('b',parent,u,v,barrel,.0035*actuator['body_diameter_mm'],t.black),
+                                     ('r',child,v,u,rod,.0035*actuator['rod_diameter_mm'],t.rim)]:
         z=(q-p).normalized()
         ref=t.X if abs(z.x)<.92 else t.Y
         x=ref.cross(z).normalized()
@@ -243,4 +250,34 @@ cam.location=(-10.65,13.75,7.1)
 cam.rotation_euler=(V((0,.63,1.17))-cam.location).to_track_quat('-Z','Y').to_euler()
 t.scene.render.resolution_percentage=100
 t.scene.render.filepath=str(t.out.resolve()/'PB600-rear.jpg')
+bpy.ops.render.render(write_still=True)
+
+
+# Private side view at the actual upper stop. Rotate each cylinder half
+# around its own eye to follow the moving linkage without stretching it.
+spec=tomllib.loads(Path('src/sc_pb600/pb600.toml').read_text())
+joint=next(j for j in spec['joint'] if j['name']=='stinger')
+angle=next(a['max_deg'] for a in joint['axes'] if a['name']=='raise')
+def scene_point(p):
+    return V((p[0],-p[2],p[1]))
+
+centre=scene_point(joint['at'])
+turn=Matrix.Rotation(angle*pi/180,4,'X')
+raised=Matrix.Translation(centre)@turn@Matrix.Translation(-centre)
+for ob in rear_objects:
+    ob.matrix_world=raised@ob.matrix_world
+for ob in t.scene.objects:
+    name=ob.name.split('.')[0]
+    if name.startswith('finisher_') and name.endswith(('leftb','leftr','rightb','rightr')):
+        ob.matrix_world=raised@ob.matrix_world
+    if name.startswith('tiller_lift_'):
+        ram=actuators[name[:-1]]
+        u,v=[scene_point(world(ram[k]['world'])) for k in ('eye_a','eye_b')]
+        end=raised@v
+        rotation=(v-u).rotation_difference(end-u).to_matrix().to_4x4()
+        a,b=(u,u) if name.endswith('b') else (v,end)
+        ob.matrix_world=Matrix.Translation(b)@rotation@Matrix.Translation(-a)@ob.matrix_world
+cam.location=(-14.3,6.9,4.6)
+cam.rotation_euler=(V((0,-.45,1.6))-cam.location).to_track_quat('-Z','Y').to_euler()
+t.scene.render.filepath=str(t.out.resolve()/'PB600-transport.jpg')
 bpy.ops.render.render(write_still=True)
