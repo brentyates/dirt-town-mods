@@ -220,7 +220,7 @@ def trailer():
         plate(s*.94,.135,[(2.01,1.39),(3.32,1.39),(5.4,1.74),(5.4,1.99),(2.84,1.99)],green)
         beam(s*.94,(3.30,1.40),(5.38,1.75),.19,.064,shadow)
         box(s*.59,1.84,5,.34,.24,1.08,steel2)
-        tube((s*.508,1.59,4.677),(s*.902,1.59,5.703),.101,yellow,8)
+        tube((s*.508,1.62,4.677),(s*.902,1.62,5.703),.101,yellow,8)
         box(s*1.01,1.87,5,.025,.208,.15,yellow)
         box(s*.689,1.84,5.495,.115,.21,.122,brass)
         # Two braced square drop legs, pads and cross shaft.
@@ -256,9 +256,9 @@ def trailer():
     # Receiver sleeve guides the inner rod when the saddle is raised.
     upright(0,5,1.92,2.30,.176,steel,16)
     upright(0,5,2.22,2.31,.196,steel2,16)
-    box(0,1.865,5.41,.84,.19,.26,steel)
+    box(0,1.845,5.47,.84,.23,.22,steel)
     box(0,1.84,4.51,.84,.24,.18,steel)
-    box(0,1.59,4.68,1.14,.26,.16,steel2)
+    box(0,1.62,4.68,1.14,.20,.16,steel2)
     box(0,1.969,5,1.53,.06,.72,steel2)
     for z in (-5.26,-3.51,-2.23,2.51,3.5):box(0,1.50,z,2.36,.21,.117,steel2)
     box(0,1.82,-5.26,2.50,.49,.15,green)
@@ -334,7 +334,7 @@ def trailer():
         plate(x,.074,[(-.43,.53),(.43,.53),(.31,1.14),(0,1.47),(-.31,1.14)],green)
         hub(x,1.1,0,.071,.105,brass,10)
     box(0,2.46,5,2.68,.145,.18,shadow)
-    box(0,2.46,5,1.10,.19,1.04,steel)
+    box(0,2.46,5,1.10,.19,1.20,steel)
     part('sector',(0,3.24,0))
     return wheels(bed)
 
@@ -354,10 +354,10 @@ for obj in list(scene.objects):
 finish(second,'trailer.toml','b16.mesh','B16.jpg','sc_b16.jpg',(12.2,11.3,6.82),(0,-.25,1.68))
 for ob in tractor_objects:
     ob.hide_render=False
-    if ob.name.split('.')[0] in ('saddle','pushrod'): ob.location.z=.68
+    if ob.name.split('.')[0] in ('saddle','pushrod'): ob.location.z=.92
 for ob in trailer_objects:
-    tilt=t.Matrix.Rotation(-.041,4,'X')
-    ob.matrix_world=t.Matrix.Translation((0,7.10,.16)) @ tilt
+    tilt=t.Matrix.Rotation(-.064,4,'X')
+    ob.matrix_world=t.Matrix.Translation((0,7.00,.25)) @ tilt
 cam=scene.camera
 bpy.ops.object.light_add(type='AREA',location=(5,9,8))
 fill=bpy.context.object

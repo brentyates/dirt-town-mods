@@ -43,7 +43,7 @@ Use **Left Shift + /** for terrain smoothing on the D9, G14, PS14 or PB600 with 
 | ZIP in `dist/` | Contents |
 | --- | --- |
 | Prairie-Dig-B410-v1-Mac | 4×4 backhoe loader with parallel lift, stabilizers and folding rear arm |
-| Prairie-Iron-C600-B16-v2-Mac | Separate C600 6×6 gravel tractor and B16 tridem belly dump with adjustable road spreading |
+| Prairie-Iron-C600-B16-v3-Mac | Separate C600 6×6 gravel tractor and B16 tridem belly dump with adjustable road spreading |
 | Prairie-Rockhound-R30-v5-Mac | Tracked rock picker with a 3 m comb, manual sweeper and a high-dump hopper |
 | Prairie-Channel-T320-v12-Mac | 1 m chain trencher with progressive digging, stall relief, cross-levelling and left discharge |
 | Prairie-D9-v22-Mac | High-drive crawler with semi-U blade, automatic bite reduction and compact rear counterweight |
@@ -77,11 +77,13 @@ Reach out with **E**, lower with **K**, then draw in with **Q** while curling wi
 
 Order **both** machines at the station. Drive the C600. Use a clear, level pad and line up straight. The B16 has a small auxiliary drive for station delivery. Use the tractor for hauling.
 
-1. Stop and tap **S**. Wait for the gate plunger to retract and the fifth wheel to lower. Reverse slowly under the narrow end of the trailer. Align the two amber bands in side view. With the optional [Mac guide](docs/engineering.md#c600-alignment-guide), watch the pin dot approach the socket ring and stop on **Aligned**. Hold **Space**, tap **W** and wait about two seconds. Check both landing pads are up and pull forward gently to see whether the trailer follows. If it stays put, stop and tap **S** before lining up again.
+1. With the updated Mac fleet and hitch plugins, **tap W once** at rest and back slowly toward the narrow end of the trailer. Steer the pin dot into the ring. The assist limits reverse input nearby, brakes in the pickup window and lifts the saddle. Release reverse at the stop. Wait for **Pin seated**, then ease forward. **B16 following** means the socket moved at least 60 cm while the pin stayed seated. No need to hold W or alternate W and S. Tap **S** to cancel, or stop and tap **S** to lower.
 2. Load a small scoop first. Use graded haul roads and broad turns. The physical coupling can come apart on abrupt crests. The game does not report a confirmed lock.
 3. Press **/** to arm road spreading. Start near walking speed, around 3–4 km/h. Try a small load of crushed rock at the default **6/20**. Press **.** to open farther if the strip is thin or broken, or **,** to reduce flow if it piles up. The numbers adjust the gate opening. No setting has been calibrated for a specific material.
 4. Spread mode opens farther as you accelerate, starts closing when you stop or back up and limits operation to 4 m/s (14.4 km/h). Allow for hydraulic travel. Press **/** again before the end of a pass to retract fully.
 5. For manual dumping, tap or hold **Q** to open and **E** to close. Either takes over from spread mode. Release to hold the plunger. To uncouple, stop on level ground, tap **S**, wait until the trailer rests on the pads and the saddle is fully down, then pull straight away.
+
+The Controls page has generic trailer bindings. **Q/E**, **/** and **,/.** operate the B16 only while the sensors report it seated. Losing the receiver resets spreading and retracts the plunger. With no recognized receiver, hold **W** at rest for one second for manual lift. Without the fleet plugin, W and S manually cycle the saddle and B16 detection depends on named game contacts. The truck has no universal drawbar adapter.
 
 The tractor has no measurement of gravel flow or finished depth. A second B16 cannot attach behind the first. [Design and test limits](docs/engineering.md#prairie-iron-c600-and-b16).
 

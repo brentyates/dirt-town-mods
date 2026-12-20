@@ -13,10 +13,13 @@ extern "C" {
 void ml_log(const char*, ...) __attribute__((format(printf,1,2)));
 void ml_on_site_step(void (*)(uintptr_t));
 uintptr_t ml_controlled(uintptr_t);
+uintptr_t* ml_machines(uintptr_t,size_t*);
 float ml_ground(uintptr_t,float,float);
 uintptr_t ml_slide();
 int ml_hook(uintptr_t,const uint8_t*,void*,void**);
 }
+
+#include "hitch_site.hpp"
 
 namespace {
 using prairie::supported;
@@ -64,6 +67,8 @@ SurveyHeight surveyHeight=nullptr;
 struct RoadFrame {
     Address site=0,machine=0;
     uint32_t tick=0;
+    prairie::hitch::Guide receiver{};
+    bool tractor=false,approach=false,hold=false,nextApproach=false,nextHold=false,nextSlow=false,slow=false;
     prairie::Profile profile{};
     prairie::Surface surface{};
     prairie::BladeGrade design{};
@@ -125,7 +130,7 @@ void trimTracks(unsigned char* local) {
 }
 
 void mix(Address machine,const void* input) {
-    if (!enabled || reset || !machine || machine!=road.machine || (!road.ranges && !road.tracks && !road.feeding) ||
+    if (!enabled || reset || !machine || machine!=road.machine || (!road.ranges && !road.tracks && !road.feeding && !road.tractor) ||
         !input || road.mixed) {
         originalMix(machine,input);
         return;
@@ -135,7 +140,20 @@ void mix(Address machine,const void* input) {
     alignas(16) unsigned char local[0xe4];
     std::memcpy(local,input,sizeof local);
     std::memcpy(&road.raw,local+pedal,sizeof(float));
-    if (road.feeding) {
+    if (road.tractor) {
+        // Only the next input after an explicit script request. Never add
+        // throttle, steer, suppress a forward escape or release the brake.
+        const bool creep=road.approach && road.receiver.cue!=prairie::hitch::Cue::hidden &&
+                         road.receiver.along<2 && std::abs(road.receiver.side)<1.2;
+        const bool stop=road.hold || (road.approach && road.receiver.pickup) ||
+                        (creep && road.slow);
+        if (road.raw<=0 && road.raw>=-1 && (stop || (creep && road.raw<-.22f))) {
+            const float reverse=stop ? 0.f : -.22f, brake=1.f;
+            std::memcpy(local+pedal,&reverse,4);
+            if (stop) std::memcpy(local+0x58,&brake,4);
+            originalMix(machine,local);
+        } else originalMix(machine,input);
+    } else if (road.feeding) {
         // Slow straight travel briefly while chewing loose wood. Never
         // start motion or change a turn, brake, manual lift or reverse.
         float steer,brake,lift;
@@ -186,7 +204,18 @@ bool lever(Address context,const char* key,size_t n,double* out,uint8_t* toggle)
     const std::string_view name(key,n);
     double value=0;
     float offset=0;
-    if (name=="pf_live") value=road.sampled?23:0;
+    if (road.tractor) {
+        const auto& guide=road.receiver;
+        if (name=="pf_hreg") {
+            // 30 empty, 31 approaching, 32 in range, 33 seated B16.
+            value=guide.seated ? 33 : guide.pickup ? 32 :
+                  guide.cue==prairie::hitch::Cue::hidden ? 30 : 31;
+        } else if (name=="pf_harm") road.nextApproach=true;
+        else if (name=="pf_slow") road.nextSlow=true;
+        else if (name=="pf_halt") road.nextHold=true;
+        else if (name=="pf_hraw") value=road.raw;
+        else return originalLever(context,key,n,out,toggle);
+    } else if (name=="pf_live") value=road.sampled?23:0;
     else if (name=="pf_m800") value=road.mulcher?13:0;
     else if (name=="pf_mtip" && road.mulcher) value=road.head.teeth;
     else if (name=="pf_mski" && road.mulcher) value=road.head.shoes;
@@ -254,6 +283,23 @@ void step(Address site) {
     View view([&](Address from,void* out,size_t n) {
         return from==tick ? reader.copy(from,out,n) : reader(from,out,n);
     });
+    uint32_t hitchTick;
+    if (machine && view.tractor(machine) && reader.copy(tick,&hitchTick,sizeof hitchTick)) {
+        last={};
+        last.stage=Stage::idle;
+        road.machine=machine;
+        road.site=site;
+        road.tractor=true;
+        road.tick=hitchTick;
+        road.receiver=prairie::hitch::closest(site,machine);
+        if (!changed && prior.tractor && prior.site==site && prior.machine==machine &&
+            hitchTick-prior.tick==1) {
+            road.slow=prior.nextSlow;
+            road.hold=prior.nextHold;
+            road.approach=prior.nextApproach;
+        }
+        return;
+    }
     const auto o=view.observe(site,machine);
     static thread_local uint32_t priorTick=0;
     static thread_local m800::Body priorDrum=m800::invalid;

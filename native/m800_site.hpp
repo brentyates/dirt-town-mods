@@ -153,6 +153,11 @@ template<class Read> class View {
 public:
     explicit View(Read copy):read(copy) {}
 
+    bool tractor(Address machine) const {
+        bool match=false;
+        return matches(machine,8,"delivered_sc_c600",match) && match;
+    }
+
     bool soleDriver(Address site,Address machine) const {
         Rows roster,owners;
         int me,slot,owner;

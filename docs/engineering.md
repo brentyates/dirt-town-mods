@@ -1148,6 +1148,8 @@ The early sample keeps discharged grains inside the synthetic 8 m bed. A longer 
 
 ### C600 alignment guide
 
+#### Version 2 history
+
 Prairie Iron v2 keeps both machine IDs. On v1 the last observed fifth-wheel position was 0.587 m, below the 0.63 m spread threshold. Other attempts reached full lift. Those readings alone cannot identify where the pin was. In the level v1 geometry a narrow cap resting on the stop could leave the wider shoulder 30 mm under the rear lip. This is one possible interference during pickup.
 
 The v2 socket is 0.84 × 0.68 m with an underhung stop forward of the rear lip, flared guides and a wider, lower bearing plate. Nominal vertical overlap at the front retaining lip increases from 65 to 150 mm. The gate follower is higher and wider to accommodate the revised bearing height and lateral clearance. Tap W or S at rest for a full stroke. The gate retracts first. Driving, leaving the seat, losing power, manual gate control or timeout cancels a pending stroke. Both models have amber alignment marks.
@@ -1164,6 +1166,18 @@ codesign --force --sign - prairie_hitch.dylib
 ```
 
 Offline coverage includes 840 synthetic guide poses across different headings and slopes, 25 relative yaw angles at the stop and through the opening, and controller tests at 30, 60 and 120 Hz. These check static clearance and command sequencing. The earlier live pickup and tow above were v1 only. The v2 overlay, loading, articulation over crests and retention under drawbar force need in-game tests.
+
+#### Version 3 pickup and trailer controls
+
+The v2 drive recorded 137 guide samples. None showed the aligned prompt. One full-height sample was 1 mm off centre and 35 mm ahead at 2.1° yaw. On another pass the UI called for lowering despite only about 10 cm lateral and 3 cm longitudinal offset at 1.2°. Tip depth was missing from the log. Ten controller samples had at least 0.63 m lift and the highest speed among them was 0.07 m/s. That cannot establish whether the trailer followed. The lift completion toast also required 0.6795 m when the ram often reported 0.679 m.
+
+V3 increases saddle travel from 0.68 to 0.92 m, lengthens the socket by 80 mm and increases nominal seated overlap from 150 to 250 mm. The underhung guides and stop still support the plate. The nominal opening of the spread plunger adjusts by 60 mm to account for the new bearing height. Lift and gate rates and relief pressures are unchanged. The C600 and B16 remain separate station vehicles. The two share only a physical interface. There is no permanent game constraint or support for arbitrary stock trailers.
+
+Rebuild both prairie_fleet (see [Mac scripting](mac-scripting.md)) and prairie_hitch using the same header revision. The sensor projects the pin axis at the lip and 18 cm inside. The approach window accepts 22° yaw and up to 23.5 cm sideways, 16 cm behind or 15 cm ahead at both planes. The guide logs vertical depth and pickup and seating flags. A tap of W arms a 45-second approach. The C600 alone requests one tick at a time of reverse limiting within 2 m, braking for excessive approach speed or pickup, and a brake hold while raising. A positive drive request can always pull away. S cancels and lowers at rest. A stationary long W without a known receiver permits manual lift.
+
+The named B16 profile requires a stable seated reading for 160 ms, including enough pin insertion and lift. Generic bindings remain listed by the game. Inputs for the gate, spreading and settings are ignored off trailer. Loss of seating cancels and retracts. Without the Mac sensor the fallback requires an identified B16 chassis contact on the saddle. The game contact field format still needs a live check. Further trailers need a matching receiver and their own profile. The overlay distinguishes estimated seating from observed receiver travel. Neither signal proves a mechanical lock.
+
+Offline checks cover 1,260 guide poses, including approximate reconstructions of close approaches at assumed heights, 45 relative yaw angles for static clearance, 120 isolated game valve cases, and simulated pickup, cancellation, signal loss and disconnected inputs at 30, 60 and 120 Hz. A synthetic Mac roster exercises the actual fleet input callbacks with reverse, braking, forward escape, stale ticks and an unrelated trailer. No v3 live drive. Confirm braking distance, loaded pin retention, gate travel and unloading on uneven pads before relying on it.
 
 ## Prairie Dig B410
 

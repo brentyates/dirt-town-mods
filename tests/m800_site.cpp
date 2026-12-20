@@ -60,6 +60,11 @@ extern "C" void ml_log(const char* format, ...) {
     va_end(args);
     messages.emplace_back(line);
 }
+static std::vector<uintptr_t> roster;
+extern "C" uintptr_t* ml_machines(uintptr_t,size_t* n) {
+    *n=roster.size();
+    return roster.data();
+}
 extern "C" uintptr_t ml_controlled(uintptr_t) { return current; }
 extern "C" void ml_on_site_step(void (*fn)(uintptr_t)) { callback=fn; }
 #endif
@@ -827,6 +832,55 @@ int main() {
         testLink(world,seat,context,ps?"sc_prairie":"sc_g14",argv[ps?1:2],argv[7]);
     }
 #endif
+    {
+        // Feed the real callback a nearby receiver, then a seated B16.
+        Buffer truck(0x1320),bed(0x1320),t(3*0xe0),b(3*0xe0);
+        truck.name(8,"delivered_sc_c600");
+        bed.name(8,"delivered_sc_b16");
+        truck.rows(0x12f8,t);
+        bed.rows(0x12f8,b);
+        auto pose=[](Buffer& rows,int index,Point p) {
+            rows.put(index*0xe0+0x80,Axis{1,0,0});
+            rows.put(index*0xe0+0xa0,Axis{0,0,1});
+            rows.put(index*0xe0+0xc0,p);
+        };
+        current=truck.addr();
+        context.put(8,current);
+        ::roster={current,bed.addr()};
+        pose(t,0,{0,0,7.10});
+        pose(t,1,{0,1.22,5});
+        pose(b,0,{0,0,-1});
+        auto pedal=[&](uint32_t tick,float travel,float want,float brake) {
+            world.put(0x15bd4,tick);
+            callback(world.addr());
+            seat.put(0x50,travel);
+            seat.put(0x54,.4f);
+            seat.put(0x58,0.f);
+            mix(current,seat.bytes.data());
+            float values[3];
+            std::memcpy(values,received+0x50,sizeof values);
+            assert(values[0]==want && values[1]==.4f && values[2]==brake);
+        };
+        pedal(1,-1,-1,0);
+        assert(request("pf_hreg")==31 && request("pf_harm")==0);
+        pedal(2,-1,-.22f,0);
+        assert(request("pf_harm")==0);
+        pose(b,0,{0,.2,0});
+        pedal(3,-1,0,1);
+        assert(request("pf_hreg")==32 && request("pf_halt")==0);
+        pedal(4,1,1,0);
+        assert(request("pf_halt")==0);
+        pedal(6,-1,-1,0); // stale request
+        pose(t,1,{0,2.14,5});
+        pose(b,0,{0,.58,0});
+        pedal(7,0,0,0);
+        assert(request("pf_hreg")==33);
+        bed.name(8,"delivered_sc_g14");
+        pedal(8,0,0,0);
+        assert(request("pf_hreg")==30);
+        ::roster.clear();
+        std::cout<<"C600 Mac receiver recognition, reverse assist and manual escape passed\n";
+    }
     current=1;
     callback(world.addr()); // inaccessible data must not crash or reuse a target
     assert(messages.back().find("unavailable")!=std::string::npos);

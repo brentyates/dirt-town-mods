@@ -23,6 +23,8 @@ enum class Cue { hidden, lower, straighten, level, centre, reverse, forward, lif
 struct Guide {
     Cue cue=Cue::hidden;
     double side=0,along=0,angle=0,height=0,distance=0;
+    double depth=0;
+    bool pickup=false,seated=false;
     Vec tip{},target{};
 };
 
@@ -32,24 +34,40 @@ inline Guide measure(Frame cab,Frame saddle,Frame bed) {
     if (!cab.valid() || !saddle.valid() || !bed.valid()) return {};
     auto relative=saddle.p-cab.p;
     double h=relative.dot(cab.up())-1.22;
-    if (!(h>=-.06 && h<=.76 && std::abs(relative.dot(cab.forward)+2.10)<.09 &&
+    if (!(h>=-.06 && h<=.98 && std::abs(relative.dot(cab.forward)+2.10)<.09 &&
           std::abs(relative.dot(cab.left))<.09)) return {};
     Vec tip=saddle.p+saddle.up()*.42;
-    Vec target=bed.p+bed.forward*5+bed.up()*1.77;
+    Vec target=bed.p+bed.forward*5+bed.up()*1.73;
     Vec delta=tip-target;
     double side=delta.dot(bed.left), along=delta.dot(bed.forward), vertical=delta.dot(bed.up());
     double angle=std::atan2(cab.forward.dot(bed.left),cab.forward.dot(bed.forward))*57.295779513;
     if (std::abs(side)>4 || along>10 || along<-2 || std::abs(vertical)>2) return {};
+    // Compare both the pin cap and the shaft at the retaining lip. The
+    // tip may move substantially along the bed while lifting on a slope.
+    const Vec axis=saddle.up();
+    const double normal=axis.dot(bed.up());
+    if (!(normal>.90)) return {};
+    auto inOpening=[&](double depth,double width,double rear,double front) {
+        const auto p=delta-axis*((vertical-depth)/normal);
+        const auto x=p.dot(bed.left), z=p.dot(bed.forward);
+        return std::abs(x)<=width && z>=rear && z<=front;
+    };
+    const double yaw=std::abs(angle);
+    const bool pickup=yaw<=22 && vertical>=-.77 && vertical<=.30 &&
+        inOpening(0,.235,-.16,.15) && inOpening(.18,.235,-.16,.15);
+    // A named receiver, enough insertion and a saddle bearing at the
+    // underhung rails. Allow articulation and drawbar take-up in tow.
+    const bool seated=h>.56 && vertical>=.095 && vertical<=.34 && yaw<80 &&
+        inOpening(0,.305,-.205,.26) && inOpening(vertical,.31,-.22,.27);
     Cue cue;
-    bool near=std::abs(side)<=.22 && along>=-.16 && along<=.10 && std::abs(angle)<=12;
-    if (h>.62 && std::abs(side)<.3 && std::abs(along)<.21 && vertical>.02)
-        cue=Cue::check;
-    else if (h>.04) cue=near && h<.62 ? Cue::raising : Cue::lower;
-    else if (std::abs(angle)>12) cue=Cue::straighten;
+    if (seated) cue=Cue::check;
+    else if (pickup) cue=h<.05 ? Cue::lift : Cue::raising;
+    else if (h>.05 && vertical>-.04) cue=Cue::lower;
+    else if (yaw>22) cue=Cue::straighten;
     else if (along<-.16) cue=Cue::forward;
-    else if (std::abs(side)>.22) cue=Cue::centre;
-    else if (along<.65 && (vertical>-.03 || vertical<-.28)) cue=Cue::level;
-    else cue=near ? Cue::lift : Cue::reverse;
-    return {cue,side,along,angle,h,delta.dot(delta),tip,target};
+    else if (std::abs(side)>.235) cue=Cue::centre;
+    else if (along<=.15) cue=Cue::level;
+    else cue=Cue::reverse;
+    return {cue,side,along,angle,h,delta.dot(delta),vertical,pickup,seated,tip,target};
 }
 } // namespace prairie::hitch

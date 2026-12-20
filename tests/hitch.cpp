@@ -31,14 +31,22 @@ int main() {
         check(.4,.3,0,0,0,Cue::centre);
         check(0,-.3,0,0,0,Cue::forward);
         check(0,0,0,0,.5,Cue::straighten);
-        check(0,0,0,.12,0,Cue::level);
-        check(0,0,0,-.2,0,Cue::level);
+        check(0,0,0,.12,0,Cue::lift);
+        check(0,0,0,-.2,0,Cue::lift);
         check(.2,-.105,0,0,.15,Cue::lift);
         check(0,0,.4,-.1,0,Cue::raising);
-        check(0,0,.68,-.4,0,Cue::check);
+        check(0,0,.92,-.58,0,Cue::check);
         check(0,.5,.68,0,0,Cue::lower);
-        check(0,0,.68,-.6,0,Cue::lower);
+        check(0,0,.68,-.6,0,Cue::raising);
         check(0,0,1,0,0,Cue::hidden);
+        // Replay the three close approaches with bracketed vertical errors.
+        check(.074,-.027,.001,0,.344,Cue::lift);
+        check(.047,-.146,.001,-.32,-.037,Cue::lift);
+        check(-.101,-.029,.679,-.595,.021,Cue::raising);
+        check(-.101,-.029,.92,-.595,.021,Cue::check);
+        check(.1,.2,.92,-.58,.47,Cue::check);
+        check(.55,.0,.92,-.58,0,Cue::lower);
+        check(.01,.0,0,-.86,0,Cue::level);
         assert(measure(b,{},b).cue==Cue::hidden);
     }
     std::printf("C600 guide passed %d synthetic pose cases\n",cases);

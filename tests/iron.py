@@ -24,7 +24,7 @@ def check(root):
     base,hopper,sector=bed['body']
     _,saddle,rod=truck['body']
     fifth,outlet=truck['joint']
-    assert (fifth['max'],outlet['max'])==(.68,1.86)
+    assert (fifth['max'],outlet['max'])==(.92,1.86)
     # Check vertical clearances in the level, unloaded nominal pose.
     pin=max(s['at'][1]+s['box'][1] for s in saddle['shape'])
     cheek,_,lip,_,stop,*guides=base['shape'][-7:]
@@ -36,28 +36,34 @@ def check(root):
     rear=base['shape'][-4]
     back_limit=stop['at'][2]+stop['box'][2]
     half_gap=cheek['at'][0]-cheek['box'][0]
-    assert half_gap>=.419 and bottom(lip)-pin>.12 and pin-bottom(stop)>.17
+    assert half_gap>=.419 and bottom(lip)-pin>.08 and pin-bottom(stop)>.11
     assert back_limit-rear['at'][2]-rear['box'][2]>.15
-    for angle in range(-12,13):
+    for angle in range(-22,23):
         a=radians(angle)
         span=abs(sin(a))+cos(a)
         extent=span*collar['box'][0]
-        assert .22+extent<half_gap
-        for z in (back_limit+cap['box'][2]*span,5,5.10):
+        assert .235+extent<half_gap
+        for z in (back_limit+cap['box'][2]*span,5,5.15):
             assert rear['at'][2]+rear['box'][2]<z-extent
             assert z+extent<lip['at'][2]-lip['box'][2]
-            for side in (-.22,0,.22):
+            for side in (-.235,0,.235):
                 for guide in guides:
                     yaw=radians(guide['rot_deg'][1])
                     gap=abs((side-guide['at'][0])*cos(yaw)-(z-guide['at'][2])*sin(yaw))
                     assert gap>guide['box'][0]+extent
     # Trailer rests on the lowered bearing plate. Check remaining pin overlap.
     plate_top=plate['at'][1]+plate['box'][1]
-    assert pin-plate_top+bottom(stop)-bottom(lip)>.14
-    assert plate_top+fifth['max']-bottom(stop)>.39
+    assert pin-plate_top+bottom(stop)-bottom(lip)>.24
+    assert plate_top+fifth['max']-bottom(stop)>.57
     assert min(map(bottom,guides))>1.26
     assert pin+fifth['max']>bottom(lip)+.25
-    assert bottom(sector['shape'][1])>rod['origin'][1]+fifth['max']
+    # On pickup the follower rises with the neck from first bearing
+    # contact onward. At full lift the trailer is no longer on its feet.
+    rod_top=rod['shape'][0]['at'][1]+rod['shape'][0]['box'][1]
+    for i in range(93):
+        travel=i/100
+        rise=max(0,plate_top+travel-bottom(stop))
+        assert bottom(sector['shape'][1])+rise-rod_top-travel>.45
     floor,_,end,_,side,*_=hopper['shape']
     gate,head=sector['shape']
     assert hopper['grains'] and gate['grains'] and not head.get('grains')

@@ -54,7 +54,7 @@ child = "saddle"
 at = [0,1.22,-2.10]
 axis = [0,1,0]
 min = 0
-max = 0.68
+max = 0.92
 
 [[joint]]
 name = "outlet"
@@ -99,7 +99,7 @@ pad = "B"
 
 [[control]]
 name = "lift"
-label = "Fifth wheel (tap at rest)"
+label = "Hitch assist / release"
 kind = "axis"
 ends = ["lower","raise"]
 key = "W / S"
@@ -107,7 +107,7 @@ pad = "-RS y"
 
 [[control]]
 name = "door"
-label = "Belly gate"
+label = "Trailer auxiliary"
 kind = "axis"
 ends = ["close","open"]
 key = "Q / E"
@@ -116,20 +116,20 @@ pad = "LB + RS y"
 [[control]]
 name = "spread"
 kind = "press"
-label = "Road spread on/off"
+label = "Trailer mode"
 key = "/"
 pad = "X"
 
 [[control]]
 name = "less"
 kind = "press"
-label = "Less gravel"
+label = "Trailer setting -"
 key = ","
 
 [[control]]
 name = "more"
 kind = "press"
-label = "More gravel"
+label = "Trailer setting +"
 key = "."
 
 [[engine]]

@@ -2,6 +2,7 @@
 #include "hitch.hpp"
 #include "mac_build.hpp"
 #include <macloader.h>
+#include "hitch_site.hpp"
 #include <imgui.h>
 #include <algorithm>
 #include <chrono>
@@ -16,82 +17,60 @@ using Addr=uintptr_t;
 std::mutex lock;
 Guide latest;
 double observed=0,checked=0,lastLog=0;
+Vec firstSocket{};
+bool followed=false;
 double now() {
     using namespace std::chrono;
     return duration<double>(steady_clock::now().time_since_epoch()).count();
 }
-template<class T> T read(Addr a) {
-    T value;
-    std::memcpy(&value,reinterpret_cast<const void*>(a),sizeof value);
-    return value;
-}
-bool named(Addr machine,const char* name) {
-    return machine && *reinterpret_cast<const std::string*>(machine+8)==name;
-}
-Addr poses(Addr machine) {
-    const Addr first=read<Addr>(machine+0x12f8),end=read<Addr>(machine+0x1300);
-    return first && end>first && end-first==3*0xe0 ? first : 0;
-}
-Frame body(Addr pose) {
-    struct Axis {float x,y,z;};
-    auto axis=[](Addr a) {
-        auto v=read<Axis>(a);
-        return Vec{v.x,v.y,v.z};
-    };
-    return {read<Vec>(pose+0xc0),axis(pose+0x80),axis(pose+0xa0)};
-}
-Guide closest(Addr site) {
-    auto truck=site ? ml_controlled(site) : 0;
-    if (!named(truck,"delivered_sc_c600")) return {};
-    auto t=poses(truck);
-    if (!t) return {};
-    auto cab=body(t),saddle=body(t+0xe0);
-    size_t count=0;
-    auto roster=ml_machines(site,&count);
-    Guide best;
-    if (!roster || count>4096) return best;
-    for (size_t i=0;i<count;i++) {
-        if (!named(roster[i],"delivered_sc_b16")) continue;
-        auto b=poses(roster[i]);
-        if (!b) continue;
-        auto g=measure(cab,saddle,body(b));
-        if (g.cue!=Cue::hidden && (best.cue==Cue::hidden || g.distance<best.distance)) best=g;
-    }
-    return best;
-}
 void step(Addr site) {
-    auto g=closest(site);
+    auto g=site ? closest(site,ml_controlled(site)) : Guide{};
     const double time=now();
     std::lock_guard<std::mutex> guard(lock);
-    if (g.cue==Cue::check && latest.cue!=Cue::check) checked=time;
+    if (g.seated && (!latest.seated || time-observed>.35)) {
+        checked=time;
+        firstSocket=g.target;
+        followed=false;
+    }
+    if (g.seated && !followed) {
+        const auto moved=g.target-firstSocket;
+        if (moved.x*moved.x+moved.z*moved.z>.36) {
+            followed=true;
+            checked=time;
+            ml_log("C600 B16 receiver travelled 0.6 m with pin seated");
+        }
+    }
     latest=g;
     observed=time;
-    if (g.cue!=Cue::hidden && time-lastLog>1 && (g.cue!=Cue::check || time-checked<5)) {
+    if (g.cue!=Cue::hidden && time-lastLog>.25 && (!g.seated || !followed || time-checked<5)) {
         lastLog=time;
-        ml_log("C600 guide lateral=%.3f along=%.3f yaw=%.1f lift=%.3f cue=%d",
-               g.side,g.along,g.angle,g.height,int(g.cue));
+        ml_log("C600 guide lateral=%.3f along=%.3f yaw=%.1f lift=%.3f depth=%.3f pickup=%d seated=%d cue=%d",
+               g.side,g.along,g.angle,g.height,g.depth,g.pickup,g.seated,int(g.cue));
     }
 }
 void frame() {
     Guide g;
+    bool towing;
     {
         std::lock_guard<std::mutex> guard(lock);
         const double time=now();
         g=latest;
-        if (g.cue==Cue::hidden || time-observed>.35 || (g.cue==Cue::check && time-checked>5)) return;
+        towing=followed;
+        if (g.cue==Cue::hidden || time-observed>.35 || (g.seated && towing && time-checked>4)) return;
     }
     char action[80],detail[96];
     const char* message=nullptr;
     switch (g.cue) {
-        case Cue::lower: message="Stop and tap S to lower"; break;
+        case Cue::lower: message="Outside socket - tap S to reset"; break;
         case Cue::straighten: message="Straighten with the trailer"; break;
-        case Cue::level: message="Check height - use level ground"; break;
+        case Cue::level: message="Reposition on flatter ground"; break;
         case Cue::centre: message="Centre the pin under the neck"; break;
-        case Cue::reverse: std::snprintf(action,sizeof action,"Back up %.2f m",g.along); message=action; break;
+        case Cue::reverse: std::snprintf(action,sizeof action,"W assist  /  Back up %.2f m",g.along); message=action; break;
         case Cue::forward: std::snprintf(action,sizeof action,"Pull forward %.2f m",-g.along); message=action; break;
-        case Cue::lift: message="Aligned - hold Space and tap W"; break;
-        case Cue::raising: message="Hold brake - W up / S down"; break;
-        case Cue::check: message="Check feet - pull gently to test"; break;
+        case Cue::lift: message="In range - W to start if unarmed"; break;
+        case Cue::raising: message="Hold position - S cancels"; break;
+        case Cue::check: message=towing ? "B16 following - Q/E gate, / spread" :
+            (g.height<.91 ? "Pin in socket - finish lifting" : "Pin seated - pull forward gently"); break;
         default: return;
     }
     std::snprintf(detail,sizeof detail,"Pin %.0f cm %s  /  %.0f deg  /  Lift %.0f cm",
@@ -134,6 +113,6 @@ ML_MOD_START(const char*) {
     }
     ml_on_site_step(step);
     ml_on_frame(frame);
-    ml_log("Prairie hitch ready for C600 and B16 v2");
+    ml_log("Prairie hitch ready for C600 and B16 v3");
 }
 ML_MOD_SWITCHED(int) { reset(); }
