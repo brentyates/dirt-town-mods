@@ -1152,6 +1152,22 @@ New and fully raised correspond to zero degrees. Positive rotation about the loc
 
 ## Prairie Iron C600 and B16
 
+### Version 7 native coupling and clearance
+
+In the v6 drive the game coupled the B16 with the eye 0.47 m from the pin. All 89 guide samples suggested either straightening or pulling forward. The guide's 24° heading cutoff was tighter than the game's pickup test. Version 7 removes the entire guide, including the landing-leg warning, projection, logging and search for nearby trailers. The operator checks the feet at the trailer. Only the built-in **T** control requests coupling and release.
+
+The [C600 saddle](C600-fifth-wheel.jpg) has a flared throat, dropped horns, bolted pedestals, trunnion caps and a release handle. The [B16 kingpin](B16-kingpin.jpg) has a 50.8 mm neck and a retaining flange under the skid plate. The [SAF-Holland FW35 design bulletin](https://literature1.safholland.com/sites/damedit/literature/XL-FW10080MB_en-US.pdf) informed the throat and grease grooves. The jaw and handle are fixed visual details. Dirt Town supplies the joint and its angular limits. Both items keep their body counts, IDs and 1.65 m mating height.
+
+The truck formerly had no collision surface above its frame at the saddle. Two new truck shapes provide a sloping approach and raised support. Their top stays 10 cm below the nominal rub face to avoid a second hard stop during articulation. The native eye accepts a horizontal error up to 82 cm, previously 70 cm. The vertical tolerance stays 44 cm. A taller forward crossmember clears the truck fenders. The skid shape matches the longer bearing face. Neither the kingpin nor the throat uses a second locking collider.
+
+**Spreading.** The Mac Fleet plugin reads the existing game link and checks the reciprocal carrier, B16 ID, four-body layout and driver before processing any outlet input. Manual flow and **T** take priority. The spread script skips the plugin calls when idle. The B16 gate uses the same speed compensation, 20 settings and one-tick request expiry as v6. The truck runs entirely on the game's normal input when unhitched or towing other trailers.
+
+**Offline evidence.** The CF5E3BC2 selector accepted 117 of the same 625 synthetic approaches that yielded 81 accepts on v5–6. An additional angled approach around 51° was accepted. The selector accepted 81 cm and rejected 83 cm horizontal displacement. A 45 cm height mismatch returned distinct high and low codes. This measures the capture envelope only. The packaged mesh tests check the throat, stepped pin and bearing faces, worst-case saddle clearance at 8° pitch, and landing shoe clearance from the rear bumper. The gate sensor has 1,140 relative-angle cases plus invalid poses.
+
+**Installation.** All nine packages passed the offline suite. Precision spreading and manual takeover passed at 30, 60 and 120 Hz. The installed v7 files and signed Fleet library matched the builds. The old guide and previous installation are backed up outside the active mod folders.
+
+**Pending in game.** Try an offset pickup, watch the nose over the lead-in, retract the feet, turn tightly and cross a crest. Check precision spreading with a load and release with the legs supporting the trailer. No live test was run for v7.
+
 ### Version 5 on Steam build 27535554
 
 The [December 20 update](https://steamdb.info/patchnotes/27535554/) added towed mod items and hydraulics supplied by the carrier. The [Volvo VNX and Nooteboom](https://steamcommunity.com/sharedfiles/filedetails/?id=3860083170) describe separate delivery and coupling with T. The [HD20 gooseneck](https://steamcommunity.com/sharedfiles/filedetails/?id=3860190512) uses landing legs and a cab hydraulic control. The [Pilbara pack](https://steamcommunity.com/sharedfiles/filedetails/?id=3860059698) distinguishes tractor/semi geometry from rear drawbar configurations. Those are published usage descriptions. No third-party content was imported.
@@ -1160,7 +1176,7 @@ The C600 has a fixed fifth wheel above its tandem. Its native `[[hitch]]` drives
 
 The previous B16 spawned with a 0.948 m lift in one session. That observation is about placement. It does not measure clearance under load. On the new nominal level pose the closed gate clears 0.755 m, up from 0.515 m. Retracted pads clear 0.85 m. `tests/iron.py` checks the box corners over a symmetric 8° crest on each side with 12 cm reserved for sag. It also checks all ten wheel pivots against the right-first wheel order in the installed rig reader. A stripe on the outer hub marks a revolution. Each dual pair shares one wheel transform.
 
-Mac Fleet only adds rear outlet input when the native link points to the identified B16, the trailer reports this carrier, the local owner check passes and the driver leaves the lever neutral. The request expires after a tick. Gate feedback measures rotation relative to the trailer, so pitch and bank cancel. The separate alignment guide uses the game link for confirmation and the slider pose for the legs-down warning. Basic coupling, braking and Q/E do not need either plugin.
+Mac Fleet only adds rear outlet input when the native link points to the identified B16, the trailer reports this carrier, the local owner check passes and the driver leaves the lever neutral. The request expires after a tick. Gate feedback measures rotation relative to the trailer, so pitch and bank cancel. The now-retired v5 guide used the game link for confirmation and the slider pose for the legs-down warning. Basic coupling, braking and Q/E do not need either plugin.
 
 **Offline checks.** The CF5E3BC2 fixture runs the actual selection routine at image offset `0x3f4408` and the game's trailer accessors on synthetic poses. Of 625 approaches, 81 were inside both reach tolerances and the heading limit. All decisions matched. The occupied trailer was excluded and became eligible again after clearing the test link. This checks selection and state queries only. Geometry, gate response at 30/60/120 Hz, manual priority and lost-link cases have separate tests.
 
@@ -1191,50 +1207,7 @@ The isolated Mac Metal fixture drops 66 loose grains on the packaged slopes at f
 
 The early sample keeps discharged grains inside the synthetic 8 m bed. A longer exploratory run at partial opening exceeded that boundary. The fixture uses installed grain kernels, prescribed geometry and synthetic particles. The background game did not haul a live load. Test actual crushed rock, metering on grades, loaded braking, gate closing under pressure, tight turns and long hauls before relying on uniform coverage.
 
-### C600 alignment guide
-
-#### Version 2 history
-
-Prairie Iron v2 keeps both machine IDs. On v1 the last observed fifth-wheel position was 0.587 m, below the 0.63 m spread threshold. Other attempts reached full lift. Those readings alone cannot identify where the pin was. In the level v1 geometry a narrow cap resting on the stop could leave the wider shoulder 30 mm under the rear lip. This is one possible interference during pickup.
-
-The v2 socket is 0.84 × 0.68 m with an underhung stop forward of the rear lip, flared guides and a wider, lower bearing plate. Nominal vertical overlap at the front retaining lip increases from 65 to 150 mm. The gate follower is higher and wider to accommodate the revised bearing height and lateral clearance. Tap W or S at rest for a full stroke. The gate retracts first. Driving, leaving the seat, losing power, manual gate control or timeout cancels a pending stroke. Both models have amber alignment marks.
-
-The optional Mac plugin reads the controlled C600 saddle and nearby B16 chassis frames on the supported build. It projects the pin onto the nearest receiver's axes and draws a dot and ring in the world view. The text reports the pin's position relative to the trailer. A green prompt requires a lowered saddle, within 22 cm laterally, from 16 cm behind to 10 cm ahead of centre, within 12° heading and an acceptable approach height. The guide cannot sense load or a mechanical lock. Confirm pickup by watching both feet and the trailer on a gentle pull. No placement calls, steering inputs or changes to saves. The overlay times out when measurements stop.
-
-Build on Apple Silicon with DIRT_TOWN_MAC_SDK set to the patched macloader 0.12.0 SDK root. With the game closed, install the signed library under the loader's mods/prairie_hitch directory.
-
-```sh
-c++ -std=c++17 -O2 -fvisibility=hidden -dynamiclib -undefined dynamic_lookup \
-  -I"$DIRT_TOWN_MAC_SDK/include" -I"$DIRT_TOWN_MAC_SDK/third_party/imgui" \
-  native/hitch_guide.cpp -o prairie_hitch.dylib
-codesign --force --sign - prairie_hitch.dylib
-```
-
-Offline coverage includes 840 synthetic guide poses across different headings and slopes, 25 relative yaw angles at the stop and through the opening, and controller tests at 30, 60 and 120 Hz. These check static clearance and command sequencing. The earlier live pickup and tow above were v1 only. The v2 overlay, loading, articulation over crests and retention under drawbar force need in-game tests.
-
-#### Version 3 pickup and trailer controls
-
-The v2 drive recorded 137 guide samples. None showed the aligned prompt. One full-height sample was 1 mm off centre and 35 mm ahead at 2.1° yaw. On another pass the UI called for lowering despite only about 10 cm lateral and 3 cm longitudinal offset at 1.2°. Tip depth was missing from the log. Ten controller samples had at least 0.63 m lift and the highest speed among them was 0.07 m/s. That cannot establish whether the trailer followed. The lift completion toast also required 0.6795 m when the ram often reported 0.679 m.
-
-V3 increases saddle travel from 0.68 to 0.92 m, lengthens the socket by 80 mm and increases nominal seated overlap from 150 to 250 mm. The underhung guides and stop still support the plate. The nominal opening of the spread plunger adjusts by 60 mm to account for the new bearing height. Lift and gate rates and relief pressures are unchanged. The C600 and B16 remain separate station vehicles. The two share only a physical interface. There is no permanent game constraint or support for arbitrary stock trailers.
-
-Rebuild both prairie_fleet (see [Mac scripting](mac-scripting.md)) and prairie_hitch using the same header revision. The sensor projects the pin axis at the lip and 18 cm inside. The approach window accepts 22° yaw and up to 23.5 cm sideways, 16 cm behind or 15 cm ahead at both planes. The guide logs vertical depth and pickup and seating flags. A tap of W arms a 45-second approach. The C600 alone requests one tick at a time of reverse limiting within 2 m, braking for excessive approach speed or pickup, and a brake hold while raising. A positive drive request can always pull away. S cancels and lowers at rest. A stationary long W without a known receiver permits manual lift.
-
-The named B16 profile requires a stable seated reading for 160 ms, including enough pin insertion and lift. Generic bindings remain listed by the game. Inputs for the gate, spreading and settings are ignored off trailer. Loss of seating cancels and retracts. Without the Mac sensor the fallback requires an identified B16 chassis contact on the saddle. The game contact field format still needs a live check. Further trailers need a matching receiver and their own profile. The overlay distinguishes estimated seating from observed receiver travel. Neither signal proves a mechanical lock.
-
-Offline checks cover 1,260 guide poses, including approximate reconstructions of close approaches at assumed heights, 45 relative yaw angles for static clearance, 120 isolated game valve cases, and simulated pickup, cancellation, signal loss and disconnected inputs at 30, 60 and 120 Hz. A synthetic Mac roster exercises the actual fleet input callbacks with reverse, braking, forward escape, stale ticks and an unrelated trailer. No v3 live drive. Confirm braking distance, loaded pin retention, gate travel and unloading on uneven pads before relying on it.
-
-### C600 v4 locking fifth wheel
-
-V3 lost two hitches despite constant saddle heights of 0.783 and 0.718 m. One turn reduced pin overlap from 205 mm to negative 22 mm. The other ended at negative 33 mm. Forward input could interrupt the lift, and a drop below 95 mm falsely disabled the auxiliary circuit even when the receiver recovered. V4 uses those geometric checks for pickup only. Forward input can cancel the approach until lifting begins. During the lift the truck holds the brake.
-
-On the supported Mac build, **W** arms pickup. The plug-in checks the local driver, the current pair and the two dynamic body IDs. A Jolt PointConstraint joins the saddle to the trailer neck. It pulls the two centres together at up to 0.65 m/s during take-up, then holds translation while leaving rotation free. The saddle's collision plate clears the bearing through 7° of tilt. The visual plate, gate follower, lift travel and hydraulic rates are unchanged. The guide reads the same pin state as the controls. Confirmation requires a successful update and less than 50 mm between the solved anchors after take-up. The gate waits for lift completion. **S** at rest retracts the plunger before unlocking and lowering.
-
-**Trailer contract.** The B16 has the belly circuit. New tow-only items can use an ID of `sc_fw_` followed by 1–6 characters, for example `sc_fw_deck`. Use the standard receiver on the first dynamic body, bearing at local (0, 1.52, 5.00) m, lip 0.21 m above it and the B16 mouth and backing-stop clearances. The trailer may have a different body count. Register a different socket offset or body index in [receiver](../native/hitch_site.hpp). Other IDs and stock drawbars remain independent.
-
-**Lifetime.** [The v4 adapter](https://github.com/brentyates/dirt-town-mods/blob/3ab4d87/native/fifth_wheel.hpp) uses the D2C66119 arm64 build's checked update entry and point-constraint factory and manager routines. It appends the joint immediately before each physics update and removes it after the solver returns. The manager owns the sole reference. Only the pairing and anchor data persist between ticks. This costs a small allocation per locked pair per update and gives up warm starting across ticks. Switching seats or losing alignment does not release a pin. Site or body replacement, unloading, a failed two-second closure, or an anchor jump of at least 0.8 m invalidates the pair. A map reload needs **W** again. Use solo sites only.
-
-**Offline evidence.** [The ARM64 fixture](../tests/mac_fifth.py) ran the installed factory, manager, velocity and position solves and removal for 252 synthetic combinations of seven yaw angles, six insertion depths, three pitch angles and two masses. With 10 position iterations the worst residual was 30.4 mm. The second mass is a single 24 t test body. The allocator, final destruction and mutex are stubs. The callback fixture checks seat changes, stale IDs, a second trailer profile and explicit release. Lua and Luau exercise the controls at 30, 60 and 120 Hz. Still to test in game are live hook registration, actual approach and brake timing, loaded turns over crests, plunger contact and release on the landing feet. No game launch or save edits for v4.
+The earlier v2–3 alignment experiments and v4 Mac point joint predated native towing. Their build instructions and alternative controls are retired. The earlier implementation remains in Git history.
 
 ## Prairie Dig B410
 
@@ -1260,7 +1233,7 @@ On 20 December 2026 the installed Apple Silicon executable had UUID `CF5E3BC2-DA
 
 The local loader is based on [macloader 0.12.0 at 86a41f0](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-/commit/86a41f0af7a5f9aab62ff656ec6b18db2330e10c). The local port selects the new layout by full UUID and updates site, camera, translation, UI, terrain and machine access. The app refreshes its library on launch, so both the app bundle and the installed library must match. The build script and patch stay outside the repo under `Dirt Town/mod-backups/mac-CF5E3BC2-*/local-loader-source` in Application Support, alongside the previous installation. Replacing the app with an upstream release requires checking its build support first.
 
-The four Prairie libraries share the CF5E3BC2 guard. Fleet uses the revised seat and lever callbacks, survey groups, terrain, track inputs, wood load queue and physics entry points. At the time of the loader port the v4 guide and fifth wheel used the same pose reader. Prairie Iron v5 supersedes this coupling path. Switch checks seat ownership and camera routines. The playtest driver and station helper use the revised roster, controls and order layout. The driver remains dormant on a normal launch.
+Fleet, Switch and the playtest bridge share the CF5E3BC2 guard. Fleet uses the revised seat and lever callbacks, survey groups, terrain, track inputs, wood load queue and physics entry points. Prairie Iron v5 moved coupling to the game. Version 7 retired the separate guide plugin. Switch checks seat ownership and camera routines. The playtest driver and station helper use the revised roster, controls and order layout. The driver remains dormant on a normal launch.
 
 **Offline verification** passed for all nine archives with `python3 verify.py --retail`. The CF5E3BC2 fixture ran isolated game code against synthetic inputs for 1,024 terrain cell centres, 84 seat and named control cases, a wood queue append with free capacity and 252 point joint trials. The largest joint residual was 30.4 mm. The legacy D2C66119 physics replay remains specific to that build. Separate checks covered loader UUID rejection, roster selection, hook signatures, exported symbols and signatures of installed files.
 

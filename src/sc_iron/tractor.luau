@@ -21,6 +21,8 @@ function step(dt)
         return
     end
     local toggle=machine.pressed("spread")
+    local more,less=machine.pressed("more"),machine.pressed("less")
+    if not (toggle or more or less or spreading or closing) then return end
     local angle=channel("pf_b16g")
     if not angle or angle < -2 or angle > 20 then
         if toggle or spreading then machine.toast("Spread needs a B16 and Mac fleet plugin") end
@@ -32,7 +34,6 @@ function step(dt)
         cancel()
         return
     end
-    local more,less=machine.pressed("more"),machine.pressed("less")
     if more~=less then
         setting=math.clamp(setting+(more and 1 or -1),1,20)
         display()

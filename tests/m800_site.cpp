@@ -939,13 +939,15 @@ int main() {
             float values[5];
             std::memcpy(values,received+0x50,sizeof values);
             assert(values[0]==-1 && values[1]==.4f && values[2]==.5f && values[3]==0);
-            assert(values[4]==want && request("pf_hand")==hand);
+            assert(values[4]==want);
+            if (road.tractor) assert(request("pf_hand")==hand);
+            else assert(!road.mixed && request("pf_hand")==-999 && untouched());
         };
         input(1,0,0);
-        assert(request("pf_b16g")==-100 && request("pf_ga40")==-999);
+        assert(request("pf_b16g")==-999 && request("pf_ga40")==-999);
         truck.put(0x1158,bed.addr()+0x1a60);
         input(2,0,0);
-        assert(request("pf_b16g")==-100);
+        assert(request("pf_b16g")==-999);
         bed.put(0x1050,current);
         input(3,0,0);
         assert(request("pf_b16g")==0 && request("pf_ga40")==40);
@@ -957,17 +959,21 @@ int main() {
         assert(request("pf_ga40")==40);
         owners.put(4,1);
         input(8,0,0);
-        assert(request("pf_b16g")==-100);
+        assert(request("pf_b16g")==-999);
         owners.put(4,0);
         input(9,0,0);
         assert(request("pf_ga40")==40);
         truck.put(0x1158,Address(0));
         input(10,0,0);
-        assert(request("pf_b16g")==-100);
+        assert(request("pf_b16g")==-999);
         truck.put(0x1158,bed.addr()+0x1a60);
         bed.name(8,"delivered_sc_g14");
         input(11,.7f,.7f);
-        assert(request("pf_b16g")==-100);
+        assert(request("pf_b16g")==-999);
+        bed.name(8,"delivered_sc_b16");
+        bed.put(0x1d88,Address(3)); // wrong trailer layout
+        input(12,0,0);
+        assert(request("pf_b16g")==-999);
         ::roster.clear();
         std::cout<<"C600 native tow, B16 outlet, driver priority and disconnection passed\n";
     }

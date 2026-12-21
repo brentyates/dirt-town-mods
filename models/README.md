@@ -45,7 +45,7 @@ To force a new conversion, run `blender -b -t 6 --python-exit-code 1 -P models/p
 
 ## Prairie Iron
 
-Run `blender -b -t 6 --python-exit-code 1 -P models/iron.py` from the repository root. Inspect `C600.jpg`, `B16.jpg` and the coupled `Iron.jpg` in `build/models`. Promote both meshes, both rig TOMLs and the two `sc_*.jpg` station cards to `src/sc_iron` together. Copy `Iron.jpg` to `docs`. The C600 has one rigid frame and six wheels. The B16 has four frames (chassis, bin, sector and landing gear) and four wheels. Both rigs list the right wheel first. Model the trailer around the hopper and use the generator’s 3.49 m translation to put the simulation origin below the tandem. The preview aligns the kingpin with the fixed plate at 1.65 m. Keep the live gate sweep clear of both the throat and the landing shoes.
+Run `blender -b -t 6 --python-exit-code 1 -P models/iron.py` from the repository root. Inspect `C600.jpg`, `B16.jpg`, `C600-fifth-wheel.jpg`, `B16-kingpin.jpg` and the coupled `Iron.jpg` in `build/models`. Promote both meshes, both rig TOMLs and the two `sc_*.jpg` station cards to `src/sc_iron` together. Copy `Iron.jpg` and both hitch detail views to `docs`. The C600 has one rigid frame and six wheels. The B16 has four frames (chassis, bin, sector and landing gear) and four wheels. Both rigs list the right wheel first. Model the trailer around the hopper and use the generator’s 3.49 m translation to put the simulation origin below the tandem. The preview aligns the kingpin with the fixed plate at 1.65 m. Keep the live gate sweep clear of both the throat and the landing shoes.
 
 ## Prairie Dig B410
 

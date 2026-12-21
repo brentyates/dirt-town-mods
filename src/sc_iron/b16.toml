@@ -4,7 +4,7 @@ name = "Prairie Iron B16 - belly dump"
 # forward from it. Reach is the local capture tolerance, not drawbar length.
 [tow_eye]
 eye = [0,1.65,8.49]
-reach = 0.70
+reach = 0.82
 reach_y = 0.44
 draw_rate = 0.6
 yaw_max_deg = 72
@@ -30,7 +30,7 @@ shape = [
  {box=[0.11,0.34,0.11],at=[-0.91,1.30,5.99]},
  {box=[0.14,0.14,1.14],at=[0.62,1.83,7.38]},
  {box=[0.14,0.14,1.14],at=[-0.62,1.83,7.38]},
- {box=[0.78,0.06,0.49],at=[0,1.71,8.49]}
+ {box=[0.74,0.052,0.57],at=[0,1.702,8.49]}
 ]
 
 # The load stays granular. No virtual bed spans the outlet.

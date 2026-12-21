@@ -333,10 +333,10 @@ def main():
             subprocess.run(['c++','-std=c++17','-O2','-Wall','-Wextra','-Werror',TESTS/'playtest.cpp',
                             '-o',gate],check=True)
             run_native_test(gate)
-            hitch=Path(temp)/'hitch'
-            subprocess.run(['c++','-std=c++17','-O2','-Wall','-Wextra','-Werror',TESTS/'hitch.cpp',
-                            '-o',hitch],check=True)
-            run_native_test(hitch)
+            gate_test=Path(temp)/'b16'
+            subprocess.run(['c++','-std=c++17','-O2','-Wall','-Wextra','-Werror',TESTS/'b16.cpp',
+                            '-o',gate_test],check=True)
+            run_native_test(gate_test)
     if sys.platform=='darwin' and os.uname().machine=='arm64' and shutil.which('c++'):
         sdk=os.environ.get('DIRT_TOWN_MAC_SDK')
         if sdk:
@@ -349,8 +349,6 @@ def main():
                 run_native_test(probe)
                 subprocess.run([*flags,'-fvisibility=hidden','-dynamiclib','-undefined','dynamic_lookup',
                                 ROOT/'native/quick_switch.cpp','-o',Path(temp)/'prairie_switch.dylib'],check=True)
-                subprocess.run([*flags,'-fvisibility=hidden','-dynamiclib','-undefined','dynamic_lookup',
-                                ROOT/'native/hitch_guide.cpp','-o',Path(temp)/'prairie_hitch.dylib'],check=True)
                 subprocess.run(['sh',ROOT/'playtest/build.sh',temp],check=True)
                 if os.environ.get('PRAIRIE_TEST_SOCKET')=='1':
                     host=Path(temp)/'playtest-host'

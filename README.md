@@ -43,7 +43,7 @@ Use **Left Shift + /** for terrain smoothing on the D9, G14, PS14 or PB600 with 
 | ZIP in `dist/` | Contents |
 | --- | --- |
 | Prairie-Dig-B410-v2-Mac | 4×4 backhoe loader with parallel lift, stabilizers and folding rear arm |
-| Prairie-Iron-C600-B16-v6-Mac | Separate C600 6×6 gravel tractor and B16 tandem belly dump with native coupling, trailer brakes and adjustable road spreading |
+| Prairie-Iron-C600-B16-v7-Mac | Separate C600 6×6 gravel tractor and B16 tandem belly dump with native coupling, trailer brakes and adjustable road spreading |
 | Prairie-Rockhound-R30-v5-Mac | Tracked rock picker with a 3 m comb, manual sweeper and a high-dump hopper |
 | Prairie-Channel-T320-v12-Mac | 1 m chain trencher with progressive digging, stall relief, cross-levelling and left discharge |
 | Prairie-D9-v22-Mac | High-drive crawler with semi-U blade, automatic bite reduction and compact rear counterweight |
@@ -81,15 +81,15 @@ Reach out with **E**, lower with **K**, then draw in with **Q** while curling wi
 
 ### Prairie Iron C600 and B16
 
-Order the C600 and B16 separately at the station on Steam build 27535554. Drive the C600 with the arrows and **Space** for brakes. The B16 has no driver seat. The game now couples the vehicles and operates the trailer brakes and hydraulic circuit. Install matching v5 Fleet and Hitch plugins for the optional Mac spread controller and alignment display.
+Order the C600 and B16 separately at the station on Steam build 27535554. Drive the C600 with the arrows and **Space** for brakes. The B16 has no driver seat. The game now couples the vehicles and operates the trailer brakes and hydraulic circuit. The optional Mac Fleet plugin adds precision spreading. Remove the old `prairie_hitch` folder from the loader’s mods directory if upgrading manually.
 
-1. Back the slotted fifth wheel under the downward kingpin. The amber marks line up in side view. Stop on level ground and tap **T** once. Wait for confirmation. **W/S** no longer operate a saddle.
+1. Back the slotted fifth wheel under the downward kingpin. The amber marks line up in side view. Stop on level ground and tap **T** once. Dirt Town handles the lock and release. There is no extra alignment prompt or legs-down warning.
 2. Check the landing legs. If extended, get out and operate the **Trailer jack** control by the left crank until both feet retract. Adjust the same legs if the nose is too high or too low to couple.
 3. Hold **Q** to open the B16 gate or **E** to close it. Release to hold. These work the native rear outlet on any compatible hydraulic trailer. Hitch height and neck clearance still have to fit the truck.
 4. For automatic B16 spreading on Mac, press **/** and drive forward. Try 3–4 km/h at the default **6/20**. Use **,** and **.** to decrease and increase the opening. The target varies with speed. Stopping, reversing or exceeding 4 m/s commands closure. Allow time for the gate to move. Press **/** again to close and cancel. Either manual direction takes over immediately.
 5. Before dropping a trailer, fully close the gate, park on level ground, extend the legs to support the nose and tap **T**. Pull forward only after release.
 
-The automatic setting controls gate angle. Road thickness depends on load, material, speed and soil. See [the v5 design and test limits](docs/engineering.md#prairie-iron-c600-and-b16).
+The automatic setting controls gate angle. Road thickness depends on load, material, speed and soil. See the [fifth wheel](docs/C600-fifth-wheel.jpg), [kingpin](docs/B16-kingpin.jpg) and [v7 test results](docs/engineering.md#prairie-iron-c600-and-b16).
 
 ### Prairie Rockhound R30 v5
 

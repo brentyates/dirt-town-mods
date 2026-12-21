@@ -104,6 +104,91 @@ def chassis(axles):
                 upright(s*.59,z+off,y,y+.24,.024,rim)
             plate_bar((s*.45,y+.40,z-.31),(s*.71,y,z+.03),.044,steel)
 
+def fifth_wheel():
+    _,y,z=truck['hitch'][0]['at']
+    # Station along the truck, throat radius, outer radius, drop at the horn.
+    # Split the casting into convex strips so the open slot is real geometry.
+    sections=[(-.94,.343,.466,.365),(-.85,.302,.50,.30),(-.64,.205,.505,.151),
+              (-.42,.124,.512,.038),(-.29,.089,.524,0),(-.12,.051,.54,0),
+              (0,.042,.54,0),(.024,.037,.54,0),(.044,0,.536,0),
+              (.16,0,.512,0),(.268,0,.459,0),(.36,0,.371,0),
+              (.423,0,.266,0),(.462,0,.138,0),(.474,0,.038,0)]
+    for s in sides:
+        # Bolted mounting angles, triangulated pedestals and trunnion caps.
+        box(s*.46,1.17,z,.218,.067,1.31,steel)
+        box(s*.555,1.087,z,.028,.153,1.31,steel2)
+        for j in range(6):
+            hub(s*.575,1.076,z-.54+j*.216,.026,.028,rim,6)
+        for j in (-.568,-.395,.395,.568):
+            upright(s*.46,z+j,1.20,1.226,.029,rim,6)
+        for x in (.345,.452):
+            plate(s*x,.052,[(z-.36,1.198),(z-.107,1.478),(z+.107,1.478),
+                             (z+.36,1.198)],steel2)
+        box(s*.397,1.224,z,.19,.053,.712,steel2)
+        hub(s*.4,1.448,z,.106,.244,coal,24)
+        hub(s*.52,1.448,z,.083,.038,steel,20)
+        hub(s*.548,1.448,z,.054,.024,rim,16)
+        hub(s*.566,1.448,z,.029,.022,steel2,6)
+        box(s*.397,1.513,z,.152,.108,.276,coal)
+        def strip(row):
+            dz,inner,outer,drop=row
+            h=y-drop
+            return [V((s*x,u,z+dz)) for x,u in [
+                (inner,h-.014 if inner else h-.003),(inner+.008 if inner else 0,h),(outer-.012,h),
+                (outer,h-.012),(outer,h-.074),(outer-.014,h-.095),(inner,h-.095)]]
+        for a,b in zip(sections,sections[1:]):
+            t.prism(strip(a),strip(b),'3A4144')
+        # Cast ribs under the horns, polished leading edges, inset grease grooves.
+        for x in (.364,.431):
+            plate(s*x,.035,[(z-.90,1.205),(z-.65,1.40),(z-.32,1.555),
+                             (z-.10,1.555),(z-.38,1.43),(z-.76,1.218)],coal)
+        for a,b in zip(sections[:6],sections[1:7]):
+            def edge(row):
+                dz,inside,_,drop=row
+                return (s*(inside+.013),y-drop-.006,z+dz)
+            tube(edge(a),edge(b),.008,rim,8)
+        for radius in (.222,.409):
+            arc=[(s*radius*cos(radians(i)),y-.005,z+radius*sin(radians(i)))
+                 for i in range(-39,79,9)]
+            for a,b in zip(arc,arc[1:]): tube(a,b,.007,black,6)
+        for a in (-28,12,51):
+            def groove(r):
+                return (s*r*cos(radians(a)),y-.005,z+r*sin(radians(a)))
+            tube(groove(.134),groove(.47),.007,black,6)
+        # Recessed lock mechanism below the throat and matching pin neck.
+        box(s*.099,y-.069,z-.003,.138,.04,.133,steel)
+        upright(s*.115,z+.018,y-.097,y-.041,.022,coal,10)
+    # Tail cross tube and the two mounting saddles carry the back of the casting.
+    hub(0,1.195,z-.978,.044,.983,steel)
+    # Manual release handle on driver's side, clear of the tyres.
+    tube((.21,1.51,z-.164),(.703,1.51,z-.164),.015,chrome)
+    tube((.703,1.51,z-.164),(.781,1.49,z-.274),.015,steel)
+    tube((.781,1.49,z-.347),(.781,1.49,z-.207),.024,yellow)
+    for s in sides:
+        # Steel lead rails from frame height into the two dropped horns.
+        beam(s*.43,(z-1.36,1.15),(z-.906,1.245),.159,.058,steel)
+        plate(s*.43,.043,[(z-1.34,1.12),(z-.881,1.12),(z-.881,1.23)],steel2)
+
+def kingpin():
+    _,y,eye=bed['tow_eye']['eye']
+    z=eye-axle_offset
+    # Wide, chamfered skid plate with a welded support frame, bearing face
+    # flush with the saddle. The stepped pin sits below that plane.
+    outline=[(-.745,-.49),(-.65,-.58),(.65,-.58),(.745,-.49),
+             (.745,.45),(.621,.58),(-.621,.58),(-.745,.45)]
+    t.prism(*[[V((x,h,z+dz)) for x,dz in outline] for h in (y,y+.041)],steel)
+    for dz in (-.46,-.18,.18,.46):
+        box(0,y+.087,z+dz,1.33,.10,.058,steel2)
+    for s in sides:
+        box(s*.666,y+.087,z,.065,.106,.883,shadow)
+        for dz in (-.40,-.24,.24,.40):
+            upright(s*.619,z+dz,y-.006,y+.011,.018,rim,8)
+    upright(0,z,y-.002,y+.008,.127,steel2,24)
+    upright(0,z,y-.039,y,.037,steel,24)
+    upright(0,z,y-.088,y-.039,.0254,chrome,24)
+    upright(0,z,y-.108,y-.088,.0365,steel,24)
+    upright(0,z,y-.112,y-.108,.033,rim,24)
+
 def tractor():
     chassis(truck['axle'])
     for s in sides:
@@ -189,8 +274,8 @@ def tractor():
         box(s*1.402,2.608,1.131,.173,.492,.105,coal)
         box(s*1.402,2.608,1.073,.14,.438,.015,chrome)
         for z in (-1.51,-2.93):
-            box(s*1.04,1.363,z,.555,.055,1.25,steel)
-            for i in (-1,1):beam(s*1.04,(z+i*.603,1.37),(z+i*.735,1.11),.556,.053,steel)
+            box(s*.967,1.334,z,.685,.055,1.25,steel)
+            for i in (-1,1):beam(s*.967,(z+i*.603,1.34),(z+i*.724,1.11),.685,.053,steel)
         box(s*1.04,.69,-3.63,.526,.918,.058,black)
         box(s*.77,.99,-3.732,.396,.12,.075,red)
     upright(.78,.72,3.18,3.25,.118,black)
@@ -198,31 +283,21 @@ def tractor():
     box(0,1.53,-.53,1.73,.632,.365,steel2)
     for j in range(-3,4):box(j*.217,1.65,-.74,.115,.13,.04,brass if not j%2 else red)
     box(0,1.11,-2.10,1.12,.13,1.13,coal)
-    for s in sides: upright(s*.344,-2.1,.395,1.155,.131,steel,12)
     for s in sides:
         plate_bar((s*.12,2.41,1.61),(s*.65,2.64,1.57),.016,black)
         plate_bar((s*.36,2.59,1.582),(s*.91,2.69,1.565),.021,black)
         upright(s*1.134,-.059,1.50,2.44,.023,chrome)
         for y in (1.50,2.44):hub(s*1.092,y,-.059,.021,.132,chrome)
         for z in (-1.51,-2.93):
-            box(s*1.31,1.359,z,.034,.069,1.16,steel2)
-            for i in (-1,1):hub(s*1.34,1.36,z+i*.46,.034,.02,orange)
+            box(s*1.31,1.328,z,.034,.069,1.16,steel2)
+            for dz in (-.438,.438):
+                hub(s*.891,1.302,z+dz,.023,.837,steel)
+                plate_bar((s*.501,1.08,z+dz),(s*.632,1.302,z+dz),.033,steel)
+            for i in (-1,1):hub(s*1.34,1.33,z+i*.46,.034,.02,orange)
         # The two amber bands line up in a side view at pickup.
-        box(s*1.314,1.36,-2.10,.042,.09,.15,yellow)
-    # Frame-mounted fifth wheel. Twin swept horns open towards the tail.
-    box(0,1.19,-2.10,1.37,.114,1.35,steel)
-    for s in sides:
-        box(s*.455,1.36,-2.10,.171,.32,.795,steel2)
-        hub(s*.55,1.455,-2.1,.113,.224,steel)
-        hub(s*.655,1.455,-2.1,.061,.038,brass)
-        box(s*.366,1.584,-2.00,.56,.132,.76,coal)
-        beam(s*.478,(-2.38,1.584),(-2.875,1.478),.337,.125,coal)
-        for j in range(4):
-            upright(s*.596,-2.59+j*.322,1.247,1.283,.036,chrome,8)
-        upright(s*.45,-2.01,1.643,1.652,.105,steel2,16)
-    box(0,1.58,-1.72,.38,.133,.212,coal)
-    plate_bar((.51,1.488,-2.2),(.862,1.488,-2.2),.024,steel)
-    plate_bar((.862,1.488,-2.2),(.862,1.488,-2.38),.032,yellow)
+        box(s*1.31,1.33,-2.22,.034,.066,.29,steel2)
+        box(s*1.333,1.33,truck['hitch'][0]['at'][2],.024,.066,.094,yellow)
+    fifth_wheel()
     part('truck')
     return wheels(truck)
 
@@ -266,14 +341,10 @@ def trailer():
     hub(0,1.05,2.5,.035,2.33,steel)
     beam(1.17,(2.50,1.05),(2.29,.85),.035,.039,rim)
     hub(1.21,.85,2.29,.031,.14,black)
-    # Downward-facing kingpin and flat rubbing plate at the hitch plane.
-    box(0,1.71,5,1.56,.12,.98,steel)
-    upright(0,5,1.595,1.65,.088,steel2,16)
-    upright(0,5,1.51,1.595,.048,chrome,16)
-    upright(0,5,1.46,1.51,.076,brass,16)
-    for x in (-.57,.57):
-        for z in (4.68,5.32):upright(x,z,1.64,1.66,.031,chrome,8)
-    for z in (-5.26,-3.51,-2.23,2.51,3.5):box(0,1.50,z,2.36,.21,.117,steel2)
+    kingpin()
+    # The forward crossmember runs on top of the gooseneck over the drives.
+    box(0,1.832,3.50,1.995,.195,.117,steel2)
+    for z in (-5.26,-3.51,-2.23,2.51):box(0,1.50,z,2.36,.21,.117,steel2)
     box(0,1.82,-5.26,2.50,.49,.15,green)
     box(0,.86,-5.42,2.44,.28,.26,shadow)
     box(0,.486,-5.41,2.43,.126,.148,steel)
@@ -370,7 +441,7 @@ for ob in tractor_objects:
     ob.hide_render=False
 
 for ob in trailer_objects:
-    ob.location.y=7.10+axle_offset
+    ob.location.y=bed['tow_eye']['eye'][2]-truck['hitch'][0]['at'][2]
 cam=scene.camera
 bpy.ops.object.light_add(type='AREA',location=(5,9,8))
 fill=bpy.context.object
@@ -381,4 +452,27 @@ cam.location=(18.4,-14.4,6.26)
 cam.rotation_euler=(V((0,3.36,1.49))-cam.location).to_track_quat('-Z','Y').to_euler()
 scene.render.resolution_percentage=125
 scene.render.filepath=str(t.out.resolve()/'Iron.jpg')
+bpy.ops.render.render(write_still=True)
+
+# Detail view from the tail with the trailer clear of the saddle.
+for ob in trailer_objects: ob.hide_render=True
+cam.location=(1.91,4.84,3.84)
+cam.data.lens=55
+cam.rotation_euler=(V((0,2.29,1.46))-cam.location).to_track_quat('-Z','Y').to_euler()
+scene.render.resolution_percentage=100
+scene.render.filepath=str(t.out.resolve()/'C600-fifth-wheel.jpg')
+bpy.ops.render.render(write_still=True)
+
+for ob in tractor_objects: ob.hide_render=True
+for ob in trailer_objects:
+    ob.hide_render=False
+    ob.location.y=0
+bpy.ops.object.light_add(type='AREA',location=(1.6,-9.1,.35))
+key=bpy.context.object
+key.data.energy=84
+key.data.size=1.5
+key.rotation_euler=(V((0,-bed['tow_eye']['eye'][2],1.645))-key.location).to_track_quat('-Z','Y').to_euler()
+cam.location=(1.25,-10.01,.51)
+cam.rotation_euler=(V((0,-bed['tow_eye']['eye'][2],1.645))-cam.location).to_track_quat('-Z','Y').to_euler()
+scene.render.filepath=str(t.out.resolve()/'B16-kingpin.jpg')
 bpy.ops.render.render(write_still=True)

@@ -1,9 +1,22 @@
 """Native fifth wheel, running gear, crest clearance and gate geometry."""
-from math import cos, radians, sin, tan
+from math import cos, hypot, radians, sin, tan
 from pathlib import Path
 import struct
 import sys
 import tomllib
+
+
+def root_points(mesh):
+    # DIGM groups carry the base vertex for their local index buffer.
+    np,ng,nv,ni=struct.unpack_from('<4I',mesh,8)
+    groups=24+64*np
+    verts=groups+20*ng
+    indices=verts+28*nv
+    for i in range(ng):
+        part,_,start,size,base=struct.unpack_from('<5I',mesh,groups+20*i)
+        if part==0:
+            for n in set(struct.unpack_from(f'<{size}I',mesh,indices+4*start)):
+                yield struct.unpack_from('<3f',mesh,verts+28*(base+n))
 
 
 def check(root):
@@ -12,11 +25,13 @@ def check(root):
     items={v['id']:read(v['file']) for v in read('mod.toml')['item']}
     assert set(items)=={'sc_c600','sc_b16'}
     truck,bed=items['sc_c600'],items['sc_b16']
+    points={}
     for name,item in items.items():
         assert (root/(name+'.jpg')).is_file()
         frames={f['body']:f['at'] for f in item['model']['frames']}
         assert frames=={b['name']:b.get('origin',[0,0,0]) for b in item['body']}
         mesh=(root/item['model']['file']).read_bytes()
+        points[name]=list(root_points(mesh))
         parts={}
         for i in range(struct.unpack_from('<I',mesh,8)[0]):
             part,parent,*xyz=struct.unpack_from('<32si3f',mesh,24+i*64)
@@ -41,6 +56,23 @@ def check(root):
     eye=bed['tow_eye']
     assert eye['eye']==[0,1.65,8.49] and eye['like'] in hitch['takes']
     assert 0<eye['reach']<=2 and 0<eye['reach_y']<=2
+    _,height,pivot=hitch['at']
+    _,skid,pin=eye['eye']
+    assert height==skid and eye['reach']==.82 and eye['reach_y']==.44
+    assert truck['axle'][2]['z']<pivot<truck['axle'][1]['z']
+    # Check the exported contact faces, open V, neck and retaining flange.
+    cab=points['sc_c600']
+    trailer=points['sc_b16']
+    for sign in (-1,1):
+        assert any(abs(x-sign*.528)<.001 and abs(y-height)<.001 and abs(z-pivot)<.001
+                   for x,y,z in cab)
+        assert any(abs(x-sign*.343)<.001 and abs(z-pivot+.94)<.001 for x,y,z in cab)
+        assert any(abs(x-sign*.745)<.001 and abs(y-skid)<.001 and abs(z-pin)<.51
+                   for x,y,z in trailer)
+    for depth,radius in ((.039,.037),(.088,.0254),(.108,.0365)):
+        assert any(abs(hypot(x,z-pin)-radius)<.0001 and abs(y-skid+depth)<.0001
+                   for x,y,z in trailer)
+    assert not any(abs(x)<.0254 and pivot-.9<z<=pivot and height-.09<y<=height for x,y,z in cab)
     assert not {'seat','engine','road_drive','wheel_drive','hitch'} & bed.keys()
     lead,rear=bed['axle']
     beam,=bed['bogie']
@@ -65,6 +97,22 @@ def check(root):
         for h in (-dy,dy):
             for l in (-dz,dz):
                 yield y+h*cos(a)-l*sin(a),z+h*sin(a)+l*cos(a)
+    # The two raised truck shapes must leave room for the skid at the
+    # nominal pickup height and through moderate pitch at varying yaw.
+    saddle,ramp=truck['body'][0]['shape'][-2:]
+    assert ramp['rot_deg'][0]<0 and min(z for _,z in corners(ramp))<pivot-.9
+    assert min(y for y,_ in corners(saddle))<=1.13+.001
+    assert abs(max(y for y,_ in corners(saddle))-height+.1)<.001
+    for shape in (saddle,ramp):
+        for y,z in corners(shape):
+            # Project the worst horizontal radius regardless of yaw.
+            assert y+hypot(shape['box'][0],z-pivot)*tan(radians(8))<skid
+    rub=base['shape'][-1]
+    assert rub['at'][2]==pin and abs(rub['at'][1]-rub['box'][1]-skid)<1e-6
+    # Even at full yaw the landing shoes must swing outside the rear bumper.
+    bumper=truck['body'][0]['shape'][5]
+    tail=hypot(bumper['box'][0],pivot-bumper['at'][2]+bumper['box'][2])
+    assert all(pin-s['at'][2]-s['box'][2]>tail+.25 for s in legs['shape'])
     feet=min(y for s in legs['shape'] for y,z in corners(s))
     assert .84<=feet<jack['max']-.25
     # Static pitched road between axle line and fifth wheel. This does

@@ -155,6 +155,8 @@ class Current(Retail):
         self.put(pose+0x60,'3d',0,0,0)
         self.put(context+8,'Q',truck)
         tx,ty,tz=rig['hitch'][0]['at']
+        separation=row['eye'][2]-tz
+        assert tx==row['eye'][0] and ty==row['eye'][1]
         count=accepted=0
         for yaw in (0,20,50,65,90):
             a=math.radians(yaw)
@@ -162,7 +164,7 @@ class Current(Retail):
             for x in (-.75,-.45,0,.45,.75):
                 for z in (-.75,-.4,0,.4,.75):
                     for y in (-.5,-.3,0,.3,.5):
-                        self.put(pin,'3d',tx+x,ty+y,10.59+tz+z)
+                        self.put(pin,'3d',tx+x,ty+y,separation+tz+z)
                         self.cpu.reg_write(arm.UC_ARM64_REG_X8,output)
                         self.call(0x3f4408,roster,pin,*direction,0)
                         code,candidate=self.read(output,'I4xQ')
@@ -171,7 +173,19 @@ class Current(Retail):
                         if good: assert candidate==interface
                         accepted+=good
                         count+=1
-        self.put(pin,'3d',0,ty,10.59+tz)
+        # Replay a diagonal approach near the last guide sample, then
+        # straddle the radial and vertical cutoffs independently.
+        for x,z,y,yaw,expected in [(-.11,-.402,.154,-51.3,1),
+                                   (.81,0,0,0,1),(.83,0,0,0,0),
+                                   (0,.81,.43,0,1),(0,.81,.45,0,4),
+                                   (0,.81,-.45,0,3)]:
+            a=math.radians(yaw)
+            direction=struct.unpack('<QQ',struct.pack('<4f',math.sin(a),0,math.cos(a),0))
+            self.put(pin,'3d',tx+x,ty+y,separation+tz+z)
+            self.cpu.reg_write(arm.UC_ARM64_REG_X8,output)
+            self.call(0x3f4408,roster,pin,*direction,0)
+            assert self.read(output,'I')[0]==expected,(x,z,y,yaw,expected,self.read(output,'I'))
+        self.put(pin,'3d',tx,ty,separation+tz)
         for coupled in (False,True,False):
             self.put(truck+0x1158,'Q',interface if coupled else 0)
             self.put(bed+0x1050,'Q',truck if coupled else 0)

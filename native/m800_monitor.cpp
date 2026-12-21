@@ -19,8 +19,8 @@ uintptr_t ml_slide();
 int ml_hook(uintptr_t,const uint8_t*,void*,void**);
 }
 
-#include "hitch_site.hpp"
-namespace hitch=prairie::hitch;
+#include "b16_site.hpp"
+namespace b16=prairie::b16;
 
 namespace {
 using prairie::supported;
@@ -190,7 +190,7 @@ void mix(Address machine,const void* input) {
         float connect;
         std::memcpy(&connect,local+0x5c,4);
         if (road.spool && std::abs(road.manual)<.001f && connect==0 && road.towLink &&
-            hitch::tow(machine)==road.towLink && road.gateDegrees>=-2) {
+            b16::tow(machine)==road.towLink && road.gateDegrees>=-2) {
             std::memcpy(local+0x60,&road.spool,4);
             originalMix(machine,local);
         } else originalMix(machine,input);
@@ -324,21 +324,19 @@ void step(Address site) {
     View view([&](Address from,void* out,size_t n) {
         return from==tick ? reader.copy(from,out,n) : reader(from,out,n);
     });
-    uint32_t hitchTick;
-    if (machine && view.tractor(machine) && reader.copy(tick,&hitchTick,sizeof hitchTick)) {
+    if (machine && view.tractor(machine)) {
         last={};
         last.stage=Stage::idle;
+        // Leave ordinary driving and every other trailer entirely native.
+        const auto p=b16::gatePoses(site,machine);
+        if (!p || !view.soleDriver(site,machine) || !reader.copy(tick,&road.tick,sizeof road.tick)) return;
         road.machine=machine;
         road.site=site;
         road.tractor=true;
-        road.tick=hitchTick;
-        if (auto trailer=hitch::belly(site,machine); trailer && view.soleDriver(site,machine)) {
-            const auto p=hitch::poses(trailer,3);
-            road.gateDegrees=hitch::gateDegrees(hitch::body(p),hitch::body(p+2*0x100));
-            road.towLink=hitch::tow(machine);
-            if (!changed && prior.tractor && prior.site==site && prior.machine==machine &&
-                prior.towLink==road.towLink && hitchTick-prior.tick==1) road.spool=prior.nextSpool;
-        }
+        road.gateDegrees=b16::gateDegrees(b16::body(p),b16::body(p+2*0x100));
+        road.towLink=b16::tow(machine);
+        if (!changed && prior.tractor && prior.site==site && prior.machine==machine &&
+            prior.towLink==road.towLink && road.tick-prior.tick==1) road.spool=prior.nextSpool;
         return;
     }
     // Independent of grade sampling, wood contact and tools. The R30 has
