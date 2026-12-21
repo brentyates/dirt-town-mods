@@ -15,6 +15,8 @@ import tomllib
 from zipfile import ZipFile
 
 from build import ROOT, build
+sys.path.insert(0,str(ROOT/'models'))
+from separate import overlaps
 
 TESTS = ROOT / 'tests'
 
@@ -39,6 +41,8 @@ def check_mesh(path):
             corner,=struct.unpack_from('<I',raw,tables+groups*20+vertices*28+start*4)
             glazing.append(max(raw[tables+groups*20+(base+corner)*28+24:][:3]))
     assert all(c>=96 for c in glazing), f'{path.name}: glass colours look linear rather than sRGB'
+    clashes=overlaps(raw)[2]
+    assert not clashes, f'{path.name}: {len(clashes)} overlapping faces would flicker, run models/separate.py'
     return parts
 
 

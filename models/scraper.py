@@ -1,6 +1,8 @@
 """Generate the vehicle mesh with Blender 4.3 in background mode. Units are metres."""
 from pathlib import Path
-import bpy, math, struct
+import bpy, math, struct, sys
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from separate import separate
 from mathutils import Vector
 from collections import defaultdict
 
@@ -533,4 +535,5 @@ with (out/'prairie.mesh').open('wb') as f:
     f.write(struct.pack('<4s5I',b'DIGM',2,len(parts),len(ranges),len(verts),len(idx)))
     f.write(b''.join(parts+ranges+verts))
     f.write(struct.pack('<%dI'%len(idx),*idx))
+separate(out/'prairie.mesh')
 print(len(parts),'parts',len(idx)//3,'triangles')

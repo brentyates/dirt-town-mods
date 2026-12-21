@@ -6,6 +6,7 @@ import struct
 import bpy
 from mathutils import Vector as V, Matrix, Quaternion
 from mathutils.geometry import tessellate_polygon
+from separate import separate
 
 out = Path('build/models')
 out.mkdir(exist_ok=True, parents=True)
@@ -142,6 +143,7 @@ def finish(rig, rig_file, mesh_file, photo, thumbnail, camera, target):
         f.write(struct.pack('<4s5I',b'DIGM',2,len(parts),len(groups),len(vertices),len(indices)))
         f.write(b''.join(parts+groups+vertices))
         f.write(struct.pack(f'<{len(indices)}I',*indices))
+    separate(out/mesh_file)
     print(len(parts),'parts',len(indices)//3,'triangles',flush=True)
 
     # Station photograph from the same mesh. No texture or asset dependencies.

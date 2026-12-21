@@ -49,7 +49,9 @@ Dirt Town shows mesh colour bytes directly as sRGB. The generators converted eac
 * G14 and PS14 meshes were recoloured in place because their generators need a font missing from this Mac.
 * `verify.py` rejects glass dark enough to indicate linear bytes.
 
-**Reversed panels.** The shared `prism` helper assumed convex outlines, so notched plates got reversed or overlapping faces. It now triangulates them correctly. This repairs the B410 rear fenders, loader arms and boom, the T320 cutter cups and the M800 hood plate. D9, R30, C600 and B16 output was byte-identical with the new helper. The D9 hood and belly plate and a B16 hopper corner were also moved a few millimetres off surfaces they shared. The T320 mesh now matches the thinner bar in its vehicle file. Small same-depth strips remain on the T320, R30, C600 and B16.
+**Reversed panels.** The shared `prism` helper assumed convex outlines, so notched plates got reversed or overlapping faces. It now triangulates them correctly. This repairs the B410 rear fenders, loader arms and boom, the T320 cutter cups and the M800 hood plate. D9, R30, C600 and B16 output was byte-identical with the new helper. The D9 hood and belly plate and a B16 hopper corner were also moved a few millimetres off surfaces they shared. The T320 mesh now matches the thinner bar in its vehicle file.
+
+**Flicker.** Two colours at the same depth on one surface flicker in game. `models/separate.py` now runs on every generated mesh and lifts the smaller of two overlapping faces 2.5 mm clear, more where the faces are slightly tilted. At the bottom of a part the larger face sinks into the body instead, so cutting edges keep their exact height. It covers moving parts in their rest position. It stops above 15 mm so a real modelling error gets fixed in the source, as with the R30 box side that sloped through the floor. Collision shapes are unchanged. `verify.py` rejects any mesh with visible-size overlaps. The G14 and PS14 meshes were processed in place for the font reason above.
 
 **Pending in game.** Compare each machine with its station picture after a restart. Check the view through the brighter glass.
 

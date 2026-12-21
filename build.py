@@ -30,7 +30,7 @@ def pb_assets():
     # The RC simulator's assets are local to their owner. Never fetch or
     # publish the model. A checkout without those files builds the rest.
     source=Path(os.getenv('PB600_MODELS',Path.home()/'projects/pistenbully/sim/assets/models'))
-    inputs=[ROOT/'models/pb600.py',ROOT/'models/tracked.py',source/'rig.json',*source.glob('*.glb')]
+    inputs=[ROOT/'models/pb600.py',ROOT/'models/tracked.py',ROOT/'models/separate.py',source/'rig.json',*source.glob('*.glb')]
     outputs=[PB_CACHE/name for name in PB_FILES]
     complete=all(f.is_file() for f in outputs)
     if not (source/'rig.json').is_file():
