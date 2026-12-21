@@ -3,6 +3,7 @@ from pathlib import Path
 import math
 import struct
 import sys
+import tomllib
 from unicorn import UC_HOOK_CODE
 from mac_controls import BASE, Retail, arm
 from mac_game import SITE, CELLS, MACHINE
@@ -15,6 +16,7 @@ class Current(Retail):
         (0x1786c0,0x1788b4),(0x17b6f8,0x17b738),(0x1346000,0x1347000),
         (0x8bc700,0x8bc870),(0x6340b0,0x6342b8),
         (0x15c660,0x15c9dc),(0x17c008,0x17c1e0),
+        (0x27f610,0x27f964), # paired hydrostatic motor demand
         (0x2cc788,0x2cc8d0),(0x13702e8,0x13702f0),
         (0x1151000,0x1152000))
     def __init__(self,path):
@@ -69,6 +71,50 @@ class Current(Retail):
                 expected=[i/10,-i/10,.75,float(i>0)][j]
                 assert math.isclose(value,expected,abs_tol=1e-6),(i,name,value,expected)
         print('Retail seat mixer and named lever passed 84 axis, brake and toggle cases')
+        # Confirm the live selector's two outputs and automatic restoration
+        # after a one-frame reverse share override. No change to the seat.
+        self.put(spec+0xdb0,'B',1)
+        self.put(spec+0xda8,'i',4)
+        self.put(spec+0x128,'3Q',key,3,3)
+        src=Path(__file__).resolve().parents[1]/'src'
+        for model,low,work in [('d9',.72,.94),('t320',.64,.88),('pb600',.435,.65),
+                               ('m800',.74,.96),('r30',.72,.94)]:
+            item=tomllib.loads((src/('sc_'+model)/(model+'.toml')).read_text())
+            positions=item['control'][3]['positions']
+            self.put(key,'3f',*positions)
+            for index,value in enumerate(positions):
+                self.put(MACHINE+0xae4,'f',value)
+                for demand in (-1,-1,0,1):
+                    self.put(seat+0x50,'3f',demand,.2,0)
+                    self.call(0x15c660,MACHINE,seat)
+                    share,position=self.read(channels+16,'2f')
+                    assert abs(share-value)<1e-6 and position==index
+                    if demand<0:
+                        self.put(channels+16,'f',(low,work,1)[index])
+                        assert self.read(MACHINE+0xae4,'f')==(share,)
+                        assert self.read(channels+20,'f')==(position,)
+                    self.motor_targets(item,demand,self.read(channels+16,'f')[0])
+        print('Retail seat mixer restored 15 track selections, 60 paired motor targets passed')
+
+    def motor_targets(self,item,demand,share):
+        # Steady state at full available power. The fixture supplies the
+        # settled range and pedal, bypassing stroke history and soil forces.
+        belts,grip,params,speed=0x68000,0x68200,0x68300,0x68400
+        drive,=item['hydrostatic_drive']
+        track,=item['track_pair']
+        self.put(belts,'240x')
+        self.put(params,'224x')
+        self.put(speed,'ff',0,0)
+        self.put(grip,'ff',track['longitudinal_friction'],track['lateral_friction'])
+        self.put(params+0x6c,'fff',drive['rimpull'],item['engine'][0]['power'],drive['top_speed'])
+        self.put(params+0x8c,'ff',drive['turn_speed'],drive['pivot_speed'])
+        for brake in (0,1):
+            for i,v in enumerate((demand,demand,brake,share,0,1,1)):
+                self.cpu.reg_write(arm.UC_ARM64_REG_S0+i,int.from_bytes(struct.pack('<f',v),'little'))
+            self.call(0x27f610,belts,grip,params,speed,0)
+            expected=demand*share*drive['top_speed']*(1-brake)
+            for offset in (0x44,0xbc):
+                assert abs(self.read(belts+offset,'f')[0]-expected)<1e-5
 
     def wood(self):
         queue,row,storage=0x73000,0x73100,0x73200
@@ -81,7 +127,6 @@ class Current(Retail):
 
     def hitch(self,root):
         """Execute the installed trailer selector and its own eye/pose accessors."""
-        import tomllib
         rig=tomllib.loads((root/'c600.toml').read_text())
         trailer=tomllib.loads((root/'b16.toml').read_text())
         row=trailer['tow_eye']

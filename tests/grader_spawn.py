@@ -33,7 +33,7 @@ def check(folder):
     for ratios in (drive['gear_ratios'],reverse):
         assert all(1 < a/b < 1.7 for a,b in zip(ratios,ratios[1:]))
     assert 4.0 < speed/drive['gear_ratios'][0] < 4.3
-    assert 5.8 < -speed/reverse[0] < 6.0
+    assert 10.2 < -speed/reverse[0] < 10.4
     assert 30 < -speed/reverse[-1] < 31
     print(f'G14 nominal reverse speeds at rated RPM (km/h): {[-round(speed/r,2) for r in reverse]}')
     assert len(d['axle']) == 3

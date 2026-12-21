@@ -34,6 +34,26 @@ def check_mesh(path):
     return parts
 
 
+def check_reverse(item, model):
+    if 'hydrostatic_drive' in item:
+        assert [c['name'] for c in item['control'][:4]] == ['travel','steering','brake','speed']
+        speed=item['control'][3]
+        assert speed['kind']=='select' and len(speed['positions'])==3 and speed['positions'][-1]==1
+        assert item['hydrostatic_drive'][0]['range']=={'share':'speed.value'}
+        return
+    drive,=item.get('road_drive') or item['wheel_drive']
+    ratios=drive['reverse_ratios']
+    assert all(r<0 for r in ratios) and all(1<a/b<1.7 for a,b in zip(ratios,ratios[1:]))
+    scale=math.tau*.06*item['engine'][0]['rated_rpm']*item['wheels']['radius']/drive['differential_ratio']
+    speeds=[round(-scale/r,1) for r in ratios]
+    assert speeds=={
+        'sc_c600':[8.9,13.0], 'sc_b410':[9.4,13.8,19.6],
+        'sc_line14':[10.3,12.9,16.5,20.6,25.0,30.5], 'sc_ps14':[11.3,16.0],
+    }[model], (model,speeds)
+    assert speeds[-1]<3.6*drive.get('max_speed',drive.get('top_speed'))
+    print(model,'nominal reverse km/h at rated RPM',speeds)
+
+
 def check_mod(base):
     def read(file):
         return tomllib.loads((base/file).read_text())
@@ -44,6 +64,7 @@ def check_mod(base):
         if 'tow_eye' in d:
             assert not any(k in d for k in ('seat','engine','engine_voice','wheel_drive','road_drive'))
         else:
+            check_reverse(d,item['id'])
             voice, = d['engine_voice']
             assert voice['engine']==d['engine'][0]['name']
             assert 0<voice['gain']<=.16 and 0<=voice['turbo']<=.1
@@ -278,7 +299,7 @@ def main():
                 drive, = ps['wheel_drive']
                 assert drive['axles'] == [a['name'] for a in ps['axle']] == ['front','back']
                 assert drive['gear_ratios'][1:] == [5.75,3.54,2.25,1.46,1.0]
-                assert drive['reverse_ratios'] == [-5.75,-3.54] and drive['top_speed'] == 11.1
+                assert drive['top_speed'] == 11.1
                 assert drive['rimpull'] == 205000 and ps['engine'][0]['power'] == 284000
                 first = (math.tau * ps['wheels']['radius'] * ps['engine'][0]['rated_rpm'] * .06
                          / (drive['gear_ratios'][0] * drive['differential_ratio']))

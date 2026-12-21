@@ -396,7 +396,7 @@ engine_torque = 430
 torque_curve = [0.82,1.0,0.79]
 engine_inertia = 1.54
 gear_ratios = [10.2,6.3,3.6,1.96,1.1]
-reverse_ratios = [-9.7,-5.3,-3.1]
+reverse_ratios = [-4.6, -3.15, -2.22]
 differential_ratio = 11.3
 
 [[recovery]]

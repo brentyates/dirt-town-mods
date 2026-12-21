@@ -55,8 +55,8 @@ struct Reader {
 
 std::atomic<bool> enabled{true}, reset{true};
 // SDK callbacks for this build's named lever reader and seat input mixer.
-// The original callbacks own all game state. Only pass a local copy of
-// the driver's input for pedal, track or rear outlet assistance.
+// Pedal, steering and outlet changes use a local copy of the seat input.
+// Reverse uses the mixer output because range is absent from that input.
 using Lever=bool (*)(Address,const char*,size_t,double*,uint8_t*);
 using Mix=void (*)(Address,const void*);
 Lever originalLever=nullptr;
@@ -85,6 +85,7 @@ struct RoadFrame {
     bool grader=false;
     float steerStep=0, previousTurn=0, turn=0;
     bool tracks=false;
+    ReturnRange reverse{};
     float steer=0, brake=0, lock=0, dead=0, previousPedal=0;
     int pending=0, applied=0; // left positive, right negative, 5% steps
     TrackLoads loads{};
@@ -132,8 +133,47 @@ void trimTracks(unsigned char* local) {
     road.applied=steps;
 }
 
+// Called immediately after the original seat mixer. It just wrote two
+// floats at this location and rebuilds both on every call. Leave the
+// driver's range (machine + 0xae4) and the position channel untouched.
+void returnStroke(Address machine,const void* input) {
+    auto& range=road.reverse;
+    if (range.channel<0) return;
+    const auto ticks=range.ticks;
+    range.ticks=0;
+    float brake;
+    std::memcpy(&brake,static_cast<const unsigned char*>(input)+0x58,4);
+    if (!(road.raw>=-1 && road.raw<-.6f && brake==0)) return;
+    const auto* car=reinterpret_cast<const unsigned char*>(machine);
+    Address def,signals;
+    int channel;
+    std::memcpy(&def,car+0x1d70,8);
+    if (!def) return;
+    std::memcpy(&channel,reinterpret_cast<const void*>(def+0xda8),4);
+    std::memcpy(&signals,car+0x1e50,8);
+    if (!signals || channel!=range.channel || *reinterpret_cast<const uint8_t*>(def+0xdb0)!=1) return;
+    auto* output=reinterpret_cast<void*>(signals+4*channel);
+    float selected,pair[2];
+    std::memcpy(&selected,car+0xae4,4);
+    std::memcpy(pair,output,sizeof pair);
+    if (pair[0]!=selected || !(selected>0 && selected<1) ||
+        (pair[1]!=0 && pair[1]!=1)) return;
+    const float target=pair[1]==0 ? range.low : range.work;
+    if (target<=selected) return;
+    // 60 Hz. Keep taps and light analogue input precise, then ease in.
+    range.ticks=std::min(72u,ticks+1);
+    if (range.ticks<=18) return;
+    const float t=(range.ticks-18)/54.f;
+    const float pedal=std::min(1.f,(-road.raw-.6f)/.4f);
+    const float share=selected+(target-selected)*pedal*t*t*(3-2*t);
+    std::memcpy(output,&share,4);
+    if (range.ticks==72 && ticks!=72)
+        ml_log("Fleet reverse tick=%u range=%.0f share=%.3f -> %.3f",road.tick,pair[1]+1,selected,share);
+}
+
 void mix(Address machine,const void* input) {
-    if (!enabled || reset || !machine || machine!=road.machine || (!road.ranges && !road.tracks && !road.feeding && !road.tractor) ||
+    if (!enabled || reset || !machine || machine!=road.machine ||
+        (!road.ranges && !road.tracks && !road.feeding && !road.tractor && road.reverse.channel<0) ||
         !input || road.mixed) {
         originalMix(machine,input);
         return;
@@ -174,7 +214,7 @@ void mix(Address machine,const void* input) {
     } else if (road.tracks) {
         trimTracks(local);
         originalMix(machine,road.applied ? local : input);
-    } else {
+    } else if (road.ranges) {
         bool changed=road.raw>road.cap && road.raw<=1;
         if (changed) std::memcpy(local+pedal,&road.cap,sizeof(float));
         if (road.grader && road.steerStep>0 && road.raw>0 && road.raw<=1) {
@@ -191,7 +231,8 @@ void mix(Address machine,const void* input) {
             }
         }
         originalMix(machine,changed ? local : input);
-    }
+    } else originalMix(machine,input);
+    returnStroke(machine,input);
     road.cap=1;
 }
 
@@ -299,6 +340,21 @@ void step(Address site) {
                 prior.towLink==road.towLink && hitchTick-prior.tick==1) road.spool=prior.nextSpool;
         }
         return;
+    }
+    // Independent of grade sampling, wood contact and tools. The R30 has
+    // no grade edge. A gap, seat switch or disabled plugin ends a return.
+    if (machine && originalMix) {
+        auto range=view.returnRange(machine);
+        uint32_t now;
+        if (range.channel>=0 && reader.copy(tick,&now,sizeof now) && view.soleDriver(site,machine)) {
+            if (!changed && prior.mixed && prior.site==site && prior.machine==machine &&
+                now-prior.tick==1 && range.channel==prior.reverse.channel)
+                range.ticks=prior.reverse.ticks;
+            road.machine=machine;
+            road.site=site;
+            road.tick=now;
+            road.reverse=range;
+        }
     }
     const auto o=view.observe(site,machine);
     static thread_local uint32_t priorTick=0;

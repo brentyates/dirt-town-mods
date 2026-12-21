@@ -26,6 +26,12 @@ struct Observation {
     bool powered() const { return running && engaged && std::abs(speed)>90; }
 };
 
+struct ReturnRange {
+    int channel=-1;
+    float low=0,work=0;
+    unsigned ticks=0;
+};
+
 // A rotating cutter shears fibres even on a horizontal hit. Model this
 // for the wood damage calculation alone. 48 kNm / 450 mm tip radius,
 // limited by the measured speed and by the actual contact. No chassis force.
@@ -201,7 +207,7 @@ public:
             vector_at(site,0x1510+32*group,24,1024,marks) && marks.count>0;
     }
 
-    // These two manifests put travel first. The select is stored separately.
+    // The select is stored separately from travel and the other seat axes.
     bool hasRanges(Address machine) const {
         Address def;
         Rows controls;
@@ -245,6 +251,35 @@ public:
             t>=0 && s>=0 && t!=s && t==throttleChannel && s==steerChannel &&
             get(machine,0x1e68,lock) && lock>=0 && lock<=.4f &&
             get(machine,0x1e6c,dead) && dead>=0 && dead<=.35f;
+    }
+
+    // CF5E3BC2 publishes the hydrostat share and zero-based range number
+    // together. Only accept the known three-position tracked seats.
+    ReturnRange returnRange(Address machine) const {
+        struct Model { std::string_view id; float low,work; };
+        static constexpr Model models[]={
+            {"delivered_sc_d9",.72f,.94f},
+            {"delivered_sc_r30",.72f,.94f},
+            {"delivered_sc_breaker800",.74f,.96f},
+            {"delivered_sc_t320",.64f,.88f},
+            {"delivered_sc_pb600",.435f,.65f},
+        };
+        for (const auto& model:models) {
+            bool match=false;
+            if (!matches(machine,8,model.id,match)) return {};
+            if (!match) continue;
+            float lock,dead,values[3];
+            Address def;
+            Rows positions;
+            int channel;
+            if (!trackMixer(machine,lock,dead) || !get(machine,0x1d70,def) ||
+                !vector_at(def,0x128,4,3,positions) || positions.count!=3 ||
+                !get(positions.first,0,values) || !(values[0]>0 && values[0]<values[1] &&
+                    values[1]<1 && values[2]==1) ||
+                !get(def,0xda8,channel) || channel<0 || channel>=32) return {};
+            return {channel,model.low,model.work,0};
+        }
+        return {};
     }
 
     // Last completed solve. +0x54 is signed longitudinal impulse / dt,

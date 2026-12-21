@@ -12,6 +12,33 @@ Review every grading technique or defect for both the Prairie Cut PS14 and Prair
 - Compare previous and new ZIP contents and preserve vehicle IDs. Build one archive per vehicle on main. Run the manual controls, bail and auto-eject checks against the same PS14 ZIP. Use commits for rollback.
 - Verify on an expendable site in the game when available. Check raised and lowered targets, grade changes on actual slopes, changing load, manual takeover, cab controls and saving/reloading. Report simulator-only results as such.
 
+## Fleet reverse
+
+The C600 v5 log showed the delivered rig in use but gave no speed trace. The numbers below are transmission targets. The B16 rolls with the tractor. No trailer, steering, forward gearing, power, brake, grade controller or player configuration changed.
+
+| Wheeled vehicle | Earlier first reverse | New first reverse | Highest reverse |
+| --- | ---: | ---: | ---: |
+| C600 v6 | 3.6 | 8.9 | 13.0 |
+| B410 v2 | 4.5 | 9.4 | 19.6 |
+| G14 v18 | 5.9 | 10.3 | 30.5 |
+| PS14 v34 | 7.0 | 11.3 | 16.0 |
+
+Nominal km/h at rated RPM uses wheel circumference × RPM × 0.06 divided by differential and absolute gear ratios. The game's shift decisions, slip and load determine actual speed. Each first gear now gives less mechanical advantage. At peak engine torque the ideal first-reverse force before grip and losses is 191 kN on C600, 36 kN on B410 and 70 kN on G14. PS14 retains its separate 205 kN wheel-drive rimpull setting. Both wheeled grade machines retain their forward-only pedal caps.
+
+| Tracked vehicle | Range 1 forward → held reverse | Range 2 forward → held reverse | Range 3 both ways |
+| --- | ---: | ---: | ---: |
+| D9 | 3.8 → 8.4 | 6.6 → 10.9 | 11.6 |
+| R30 | 3.2 → 6.7 | 5.6 → 8.8 | 9.4 |
+| M800 | 2.7 → 5.5 | 5.6 → 7.2 | 7.5 |
+| T320 | 0.45 → 5.8 | 1.26 → 7.9 | 9.0 |
+| PistenBully 600 | 4.0 → 10.0 | 8.0 → 15.0 | 23.0 |
+
+Nominal km/h at full pedal. On CF5E3BC2 the Mac fleet plugin checks the local driver, delivered ID, running engine, track mixer and range selector. After 18 uninterrupted ticks above 60% reverse demand, it eases the hydrostat share up over 54 ticks in proportion to pedal travel. It changes only the transient share after the game mixes the seat. The seat selection and position channel stay intact. The original mixer refreshes the share every tick. Braking, changing direction, leaving the seat or missing a tick cancels the ramp. Existing D9 differential trim and M800 forward feed control still run. The T320's reverse stow logic stays in its controller.
+
+**Offline checks.** Compared all four wheeled packages against their predecessors. Only manifests and vehicle TOMLs changed. The native plugin fixture checks ramps, taps, steering, brake priority, input gaps and ownership. The current retail ARM64 mixer restored all 15 range selections. The retail hydrostatic routine checked both motor targets for 60 steady inputs with brakes off and on. Those tests supply settled stroke, full available power and no soil load.
+
+**In-game checks pending.** Measure a flat return and loaded uphill start, especially with a full B16. Check fifth-wheel alignment at low speed, T320 boom clearance during stow, D9 backdrag and return to the selected forward range. The fleet log records the requested share at the end of each completed ramp.
+
 ## Mac playtest bridge
 
 [Operating guide and route syntax](../playtest/README.md). The Apple Silicon driver is a separate Mac loader plugin. On 19 December 2026 the locally installed library matched the build and all 18 required loader and ImGui symbols were present. The ordinary game and mod launcher leave the plugin dormant. The test launcher creates a private directory and passes it to the child. The bridge uses a nonblocking Unix datagram socket and no system key or mouse events.

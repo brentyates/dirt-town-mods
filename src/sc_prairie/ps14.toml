@@ -469,7 +469,7 @@ shuttle_brake = 0.7
 # Lower loading gear near the power/rimpull crossover. Retain the five
 # original forward ratios for the transition from cutting to hauling.
 gear_ratios = [8.0,5.75,3.54,2.25,1.46,1.0]
-reverse_ratios = [-5.75,-3.54]
+reverse_ratios = [-3.55, -2.5]
 differential_ratio = 19
 
 [[recovery]]

@@ -159,6 +159,8 @@ The `D9 motion` line reports average horizontal sideways speed in m/s and change
 
 ## Speed ranges
 
+**Tracked reverse on CF5E3BC2.** The [fleet return speeds](engineering.md#fleet-reverse) use the existing seat mixer hook. After the mixer writes the current share and position, the plugin adjusts the share for sustained reverse on the five tracked seats. The game rebuilds the pair before processing each new input. When porting the plugin, verify that refresh and the motor targets in `tests/mac_cf5e.py` before enabling this feature on another build. Earlier tests of seat input alone do not cover the output layout.
+
 The M800 connects `speed.value` to the tracked transmission's `range.share`. The native number keys select nominal limits of 2.7, 5.6 and 7.5 km/h in v2. The player's v1 run confirmed that the tracked package loaded. Keep Speed was on. Actual travel speed by range was not logged in v1.
 
 A native `select` control exposes a share of top speed and a position. The tracked `hydrostatic_drive` accepts a range signal. The PS14 `wheel_drive` and G14 `road_drive` accept throttle and brake signals but have no corresponding range input in this build. Their automatic gear ratios are static. The step API reads throttle and speed and cannot command a drive speed. The available filter mixes throttle and steering into left and right track commands. Connecting the selector directly to throttle would replace the operator’s signed travel input. PS14 v25 and G14 v10 use the game's three-position select and the optional plugin to limit forward pedal demand instead. Keep Speed is a separate game setting and its behaviour needs a field check.

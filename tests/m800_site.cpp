@@ -809,6 +809,67 @@ int main() {
     }
     std::cout<<"D9 independent mixer outputs, driver priority and stale input checks passed\n";
     {
+        // Supply the same two fresh outputs checked in mac_cf5e.py.
+        Buffer positions(12);
+        def.rows(0x128,positions,4);
+        def.put(0xda8,9);
+        struct Tracked { const char* id; float low,work,back1,back2; };
+        const Tracked fleet[]={
+            {"delivered_sc_d9",.327586f,.568966f,.72f,.94f},
+            {"delivered_sc_t320",.05f,.14f,.64f,.88f},
+            {"delivered_sc_pb600",.174f,.348f,.435f,.65f},
+            {"delivered_sc_breaker800",.36f,.75f,.74f,.96f},
+            {"delivered_sc_r30",.34f,.60f,.72f,.94f},
+        };
+        for (auto m:fleet) {
+            machine.name(8,m.id);
+            positions.put(0,m.low);
+            positions.put(4,m.work);
+            positions.put(8,1.f);
+            for (int i=0;i<3;++i) {
+                float selected=i==0?m.low:i==1?m.work:1;
+                float target=i==0?m.back1:i==1?m.back2:1;
+                machine.put(0xae4,selected);
+                auto stepShare=[&](float gas,float steer=0,float brake=0) {
+                    levers.put(36,selected);
+                    levers.put(40,float(i));
+                    drive(gas,steer,brake);
+                    float pair[2],saved;
+                    std::memcpy(pair,levers.bytes.data()+36,8);
+                    std::memcpy(&saved,machine.bytes.data()+0xae4,4);
+                    assert(untouched() && saved==selected && pair[1]==i);
+                    return pair[0];
+                };
+                float last=selected;
+                for (int tick=1;tick<=80;++tick) {
+                    auto v=stepShare(-1,.25f);
+                    if (tick<=18) assert(v==selected);
+                    assert(v>=last && v<=target+1e-6f);
+                    last=v;
+                }
+                assert(std::abs(last-target)<1e-6f);
+                assert(stepShare(-1,0,.5f)==selected && stepShare(-1)==selected);
+                for (int j=0;j<25;++j) assert(stepShare(-.5f)==selected);
+                assert(stepShare(1)==selected && stepShare(0,-1)==selected);
+                for (int j=0;j<25;++j) stepShare(-1);
+                ++seq;
+                assert(stepShare(-1)==selected);
+                assert(stepShare(0)==selected);
+            }
+        }
+        owners.put(4,1);
+        drive(-1);
+        assert(road.reverse.channel==-1);
+        owners.put(4,0);
+        machine.name(8,"delivered_sc_unknown");
+        drive(-1);
+        assert(road.reverse.channel==-1);
+        machine.name(8,"delivered_sc_d9");
+        def.put(0x130,Address{});
+        def.put(0x128,Address{});
+        std::cout<<"Tracked reverse, precision taps, cancellation and seat priority passed\n";
+    }
+    {
         Buffer belts(0xf0);
         machine.rows(0xf98,belts,0x78);
         belts.put(0x64,240000.f);
