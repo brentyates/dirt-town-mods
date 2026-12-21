@@ -9,8 +9,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from tracked import (X, part, box, plate, prism, hub, tube, logo, rail, finish,
                      black, steel, steel2, coal, rim, window, white, red, orange)
 
-# Match the PS14's linear vertex colours after tracked.rgb conversion.
-gold, ochre, shadow = 'EAD51C','D6BF1C','B7A01C'
+gold, ochre, shadow = 'D2AA03','AB8503','795A03'
 track, wear = '383738','B8B8AA'
 light = 'DAF5FF'
 rig=[]

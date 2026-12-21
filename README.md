@@ -42,15 +42,15 @@ Use **Left Shift + /** for terrain smoothing on the D9, G14, PS14 or PB600 with 
 
 | ZIP in `dist/` | Contents |
 | --- | --- |
-| Prairie-Dig-B410-v2-Mac | 4×4 backhoe loader with parallel lift, stabilizers and folding rear arm |
+| Prairie-Dig-B410-v3-Mac | 4×4 backhoe loader with parallel lift, stabilizers and folding rear arm |
 | Prairie-Iron-C600-B16-v8-Mac | Separate C600 6×6 gravel tractor and B16 tandem belly dump with native coupling, trailer brakes and adjustable road spreading |
-| Prairie-Rockhound-R30-v5-Mac | Tracked rock picker with a 3 m comb, manual sweeper and a high-dump hopper |
-| Prairie-Channel-T320-v12-Mac | 1 m chain trencher with progressive digging, stall relief, cross-levelling and left discharge |
-| Prairie-D9-v22-Mac | High-drive crawler with semi-U blade, automatic bite reduction and compact rear counterweight |
-| PistenBully-600-Select-v11-Mac | [Local build](models/README.md#pistenbully-600-select) from the private simulator model with folding blade wings, grade hold and a passive rear finisher |
-| Prairie-Breaker-M800-v14-Mac | Tracked forestry mulcher with a 2.3 m drum, push frame, automatic head height and three speed ranges |
-| Prairie-Line-G14-v18-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
-| Prairie-PS14-v34-Mac | Scraper with powered cross-levelling, a hydraulic paddle elevator, [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
+| Prairie-Rockhound-R30-v6-Mac | Tracked rock picker with a 3 m comb, manual sweeper and a high-dump hopper |
+| Prairie-Channel-T320-v13-Mac | 1 m chain trencher with progressive digging, stall relief, cross-levelling and left discharge |
+| Prairie-D9-v23-Mac | High-drive crawler with semi-U blade, automatic bite reduction and compact rear counterweight |
+| PistenBully-600-Select-v12-Mac | [Local build](models/README.md#pistenbully-600-select) from the private simulator model with folding blade wings, grade hold and a passive rear finisher |
+| Prairie-Breaker-M800-v15-Mac | Tracked forestry mulcher with a 2.3 m drum, push frame, automatic head height and three speed ranges |
+| Prairie-Line-G14-v19-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
+| Prairie-PS14-v35-Mac | Scraper with powered cross-levelling, a hydraulic paddle elevator, [intelligent loading](docs/PS14-loading.md), [hydraulic bail](docs/PS14-push-pull.md), native grade hold, manual ejector and [auto-eject](docs/PS14-auto-eject.md) |
 
 Quit Dirt Town, back up your profile, and move previous copies of the same mods outside the active Mods folder. Extract the ZIPs you want and copy their `sc_*` folders into the directory shown on the game's Mods page. Each folder should have a `mod.toml` directly inside. Keep this Git checkout separate from the live Mods folder. Buy the vehicles at the trailer in-game.
 

@@ -39,6 +39,18 @@ Nominal km/h at full pedal. On CF5E3BC2 the Mac fleet plugin checks the local dr
 
 **In-game checks pending.** Measure a flat return and loaded uphill start, especially with a full B16. Check fifth-wheel alignment at low speed, T320 boom clearance during stow, D9 backdrag and return to the selected forward range. The fleet log records the requested share at the end of each completed ramp.
 
+## Fleet colours
+
+Dirt Town shows mesh colour bytes directly as sRGB. The generators converted each colour to linear first, which turned greys, tracks and glass nearly black. All generators now store the hex colour as written, so previews and the game use the same values.
+
+* The yellow families on the D9, T320, G14 and PS14 had already been raised to compensate. Their shipped values are unchanged and are now written directly in the palettes. The PS14's separate repaint step is gone.
+* Every other colour now matches its original palette. The B410 moves from burnt orange to its intended amber. Reds on the R30, M800 and PB600 are brighter.
+* Triangles, normals, pivots and wheel rigs of the seven checked-in meshes match the previous versions exactly. The PB600 was regenerated from the same private export.
+* G14, PS14 and T320 meshes were recoloured in place. The first two need a font missing from this Mac. The T320 generator's output differs from its shipped mesh by up to 3 mm, a mismatch that predates this change.
+* `verify.py` rejects glass dark enough to indicate linear bytes.
+
+**Pending in game.** Compare each machine with its station picture after a restart. Check the view through the brighter glass.
+
 ## Mac playtest bridge
 
 [Operating guide and route syntax](../playtest/README.md). The Apple Silicon driver is a separate Mac loader plugin. On 19 December 2026 the locally installed library matched the build and all 18 required loader and ImGui symbols were present. The ordinary game and mod launcher leave the plugin dormant. The test launcher creates a private directory and passes it to the child. The bridge uses a nonblocking Unix datagram socket and no system key or mouse events.
@@ -1158,7 +1170,7 @@ New and fully raised correspond to zero degrees. Positive rotation about the loc
 
 **Trailer shape.** The full-length skirts are gone. The tub follows the usual belly dump profile, with both floors sloping to the cross gate, a visible gooseneck and an open subframe over the tandem. The hopper mouth grows from 5.73 to 7.60 m and the rail drops from 3.49 to 3.31 m. Struck volume stays 24.5 m³. Floor slope, throat, gate, gate pivot, hydraulic rate and empty mass are unchanged, so the spreading settings keep the same opening. The rear bumper moved 37 cm forward. One cross gate is retained, as on Midland cross-gate trailers. It is not a double clamshell.
 
-**Truck appearance.** The C600 has real glass, an open cab with controls and seats, a windshield that leans back and open front wheel arches. The old driver view was blocked by painted panels. Dirt Town displays mesh colour bytes directly as sRGB, while the shared generator stores linear values. `srgb_bytes` corrects this for the C600 and B16. The other vehicles still appear darker in game than in their previews.
+**Truck appearance.** The C600 has real glass, an open cab with controls and seats, a windshield that leans back and open front wheel arches. The old driver view was blocked by painted panels. Dirt Town displays mesh colour bytes directly as sRGB, while the shared generator stores linear values. This was corrected for the C600 and B16 first. See [fleet colours](#fleet-colours) for the other machines.
 
 **Offline checks.** `tests/iron.py` covers glass, sight lines, wheel arches, colours, the rollover estimate, hopper volume, crest clearance and gate opening. The CF5E3BC2 axle roll routine passed 132 free and sprung cases. The isolated grain kernels gave these counts through the gate, of 66 grains, after 123 ticks.
 

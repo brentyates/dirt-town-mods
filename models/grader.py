@@ -81,7 +81,7 @@ def part(name,pivot):
             nx,ny,nz=tri.normal
             for k in tri.vertices:
                 x,y,z=me.vertices[k].co
-                groups[col].append(struct.pack('<6f4B',x-px,z-py,-y-pz,nx,nz,-ny,*linear(col),255))
+                groups[col].append(struct.pack('<6f4B',x-px,z-py,-y-pz,nx,nz,-ny,*bytes.fromhex(col),255))
         ev.to_mesh_clear()
     for col,vs in groups.items():
         unique={}
@@ -162,7 +162,7 @@ def grate(x,y,z,w,h,c,n):
 def flange(x,y,z,r,c):
     hub(x,y,z,r,.057,c,12)
     hub(x+math.copysign(.043,x),y,z,.59*r,.037,M,10)
-Y='EBD126';H='F9E34A';M='CFB11B';W='9F8122';D='1D2226';K='303437'; F='414748';G='626B6E';A='B8C1BE';chrome='DCE3DE';R='C93724';glass='456775'; lamp='FFF3CE';amber='F88920'
+Y='D4A305';H='F2C411';M='9F7003';W='583804';D='1D2226';K='303437'; F='414748';G='626B6E';A='B8C1BE';chrome='DCE3DE';R='C93724';glass='456775'; lamp='FFF3CE';amber='F88920'
 def rail3(points,c=K,r=.022):
     tube(points,r,c,8)
 def stud(x,y,z,r=.025):

@@ -93,7 +93,7 @@ def part(name,pivot):
             nx,ny,nz=tri.normal
             for k in tri.vertices:
                 x,y,z=me.vertices[k].co
-                groups[col].append(struct.pack('<6f4B',x-px,z-py,-y-pz,nx,nz,-ny,*linear(col),255))
+                groups[col].append(struct.pack('<6f4B',x-px,z-py,-y-pz,nx,nz,-ny,*bytes.fromhex(col),255))
         ev.to_mesh_clear()
     for col,vs in groups.items():
         unique={}
@@ -124,7 +124,7 @@ def rail(x,y,z,w):
     for v in (-1,0,1):post(x,z+v*w/2,y,y+.96,.026,och)
 from math import radians as rad, atan2, sqrt
 # Powder coat, castings, undercarriage, rubber and glass.
-Y='DDA129'; H='EDB53B'; M='C48B22'; W='A76F21'; K='23272B'; D='171B1E'; F='353A3D'
+Y='D2A903'; H='EFC809'; M='AB8503'; W='795A03'; K='23272B'; D='171B1E'; F='353A3D'
 G='62686A'; A='BFC6BE'; R='B73925'; T='F3DC99'; glass='476574'; tire='363532'
 def plate(x,zy,w,c,b=0):
     # Profile in side elevation, swept across the width
@@ -339,7 +339,7 @@ box(0,.643,-2.011,2.897,.019,3.122,'95744B')
 for s in [-1,1]:
     cheek=[(.043,.482),(.041,.789),(-.072,1.21),(-.029,1.94),(-.253,2.283),(-.57,2.361),(-2.943,2.378),(-3.427,2.481),(-3.676,2.459),(-3.781,2.32),(-3.766,.711),(-3.416,.531),(-1.84,.469)]
     plate(s*1.498,cheek,.119,Y,.014)
-    plate(s*1.432,[(-.115,.655),(-.174,1.974),(-.51,2.265),(-3.607,2.289),(-3.679,.657)],.016,'AD7D34')
+    plate(s*1.432,[(-.115,.655),(-.174,1.974),(-.51,2.265),(-3.607,2.289),(-3.679,.657)],.016,'826606')
     strap(s*1.496,[(-.506,2.36),(-2.993,2.381)],.159,.061,H)
     for j in range(5):
         hub(1.563*s,.864,-(.702,1.14,1.578,2.016,2.788)[j],.027,.014,W,6)
@@ -534,28 +534,3 @@ with (out/'prairie.mesh').open('wb') as f:
     f.write(b''.join(parts+ranges+verts))
     f.write(struct.pack('<%dI'%len(idx),*idx))
 print(len(parts),'parts',len(idx)//3,'triangles')
-from pathlib import Path
-from collections import Counter
-import struct
-dst=out
-paint={
- (184,91,6):(210,169,3),
- (141,66,4):(171,133,3),
- (99,41,4):(121,90,3),
- (216,118,11):(239,200,9),
- (107,52,9):(130,102,6)
-}
-data=bytearray((dst/'prairie.mesh').read_bytes())
-magic,version,n,r,v,ni=struct.unpack_from('<4s5I',data)
-assert (magic,version,n)==(b'DIGM',2,37)
-off=24+64*n+20*r
-assert len(data)==off+v*28+ni*4
-hits=Counter()
-for i in range(off+24,off+28*v,28):
-    col=tuple(data[i:i+3])
-    if col in paint:
-        hits[col]+=1
-        data[i:i+3]=bytes(paint[col])
-assert len(hits)==5
-print(hits,sum(hits.values()))
-(dst/'prairie.mesh').write_bytes(data)

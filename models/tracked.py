@@ -16,7 +16,6 @@ red, darkred, white, orange = 'D72E25','90241F','E8E7DB','FF9116'
 parts, groups, vertices, indices, pins = [], [], [], [], []
 materials = {}
 faces = defaultdict(list)
-srgb_bytes = False
 X,Y,Z = V((1,0,0)),V((0,1,0)),V((0,0,1))
 def rgb(c):
     return [((int(c[i:i+2],16)/255+.055)/1.055)**2.4 for i in (0,2,4)]
@@ -31,7 +30,7 @@ def part(name, origin=(0,0,0), parent=-1, basis=None):
     pins.append(o)
     for paint,tris in faces.items():
         col=rgb(paint)
-        stored=bytes.fromhex(paint) if srgb_bytes else [round(v*255) for v in col]
+        stored=bytes.fromhex(paint)
         if paint not in materials:
             m=bpy.data.materials.new(paint)
             m.diffuse_color=(*col,1)

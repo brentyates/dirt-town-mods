@@ -31,6 +31,14 @@ def check_mesh(path):
         name = name.rstrip(b'\0').decode()
         assert name and name not in parts and -1<=parent<i
         parts[name] = parent
+    tables=24+n*64
+    glazing=[]
+    for i in range(groups):
+        _,material,start,_,base=struct.unpack_from('<5I',raw,tables+i*20)
+        if material==5:
+            corner,=struct.unpack_from('<I',raw,tables+groups*20+vertices*28+start*4)
+            glazing.append(max(raw[tables+groups*20+(base+corner)*28+24:][:3]))
+    assert all(c>=96 for c in glazing), f'{path.name}: glass colours look linear rather than sRGB'
     return parts
 
 

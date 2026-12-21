@@ -7,7 +7,6 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 import tracked as t
 from tracked import (V,bpy,scene,box,hub,tube,part,plate,logo,finish,
                      black,steel,steel2,rim,trim,coal,white,red,orange,window)
-t.srgb_bytes=True
 folder=Path('src/sc_iron')
 def spec(name):
     return tomllib.loads((folder/(name+'.toml')).read_text())

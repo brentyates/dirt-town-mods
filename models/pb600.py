@@ -65,7 +65,7 @@ def add(filename,offset=(0,0,0),sign=scale):
         normals=norm*(sign/7)
         packed=np.empty(len(xyz),dtype=[('v','<f4',3),('n','<f4',3),('c','u1',4)])
         packed['v'],packed['n']=xyz,normals
-        packed['c']=[*(round(v*255) for v in t.rgb(col)),255]
+        packed['c']=[*bytes.fromhex(col),255]
         source_groups.add(len(t.groups))
         t.groups.append(struct.pack('<5I',len(t.parts)-1,5 if paint=='glass' else 10,
                                     len(t.indices),tris.size,len(t.vertices)))
