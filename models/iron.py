@@ -433,7 +433,7 @@ def trailer():
     trailer_part('legs',(0,.91,2.5))
     for s in sides: box(s*.91,2.235,2.50,.25,.19,.25,ivory)
     for sh in bed['body'][1]['shape'][:4]:
-        box(*sh['at'][:2],sh['at'][2]-axle_offset,2.36,*(2*d for d in sh['box'][1:]),ivory,radians(sh.get('rot_deg',[0])[0]))
+        box(*sh['at'][:2],sh['at'][2]-axle_offset,2.36 if 'rot_deg' in sh else 2.35,*(2*d for d in sh['box'][1:]),ivory,radians(sh.get('rot_deg',[0])[0]))
     for end in sides:
         box(0,3.255,end*3.90,2.55,.14,.17,green)
         for x in (-.75,-.25,.25,.75): beam(x,(end*.62,.969),(end*3.80,2.82),.07,.07,edge)

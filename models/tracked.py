@@ -5,6 +5,7 @@ from collections import defaultdict
 import struct
 import bpy
 from mathutils import Vector as V, Matrix, Quaternion
+from mathutils.geometry import tessellate_polygon
 
 out = Path('build/models')
 out.mkdir(exist_ok=True, parents=True)
@@ -63,8 +64,25 @@ def part(name, origin=(0,0,0), parent=-1, basis=None):
         mesh.materials.append(materials[paint])
     faces.clear()
 
+def notched(ring):
+    normal=sum((ring[i-1].cross(ring[i]) for i in range(len(ring))),V())
+    if normal.length<1e-9: return False
+    normal.normalize()
+    edges=[(ring[i]-ring[i-1]).normalized() for i in range(len(ring))]
+    return any(edges[i-1].cross(edges[i]).dot(normal)<-1e-3 for i in range(len(ring)))
+
 def prism(a,b,c):
     n=len(a)
+    if notched(a) or notched(b):
+        def area(ring): return sum((ring[i-1].cross(ring[i]) for i in range(n)),V())
+        if area(a).dot(sum(b,V())-sum(a,V()))<0: a,b=a[::-1],b[::-1]
+        for ring,out in ((a,-area(a)),(b,area(b))):
+            for i,j,k in tessellate_polygon([ring]):
+                p,q,r=ring[i],ring[j],ring[k]
+                faces[c].append((p,q,r) if (q-p).cross(r-p).dot(out)>0 else (p,r,q))
+        for i in range(n):
+            faces[c].extend([(a[i-1],a[i],b[i]),(a[i-1],b[i],b[i-1])])
+        return
     mid=(sum(a,V())+sum(b,V()))/(2*n)
     def face(poly):
         q,r,s=poly[:3]

@@ -45,9 +45,11 @@ Dirt Town shows mesh colour bytes directly as sRGB. The generators converted eac
 
 * The yellow families on the D9, T320, G14 and PS14 had already been raised to compensate. Their shipped values are unchanged and are now written directly in the palettes. The PS14's separate repaint step is gone.
 * Every other colour now matches its original palette. The B410 moves from burnt orange to its intended amber. Reds on the R30, M800 and PB600 are brighter.
-* Triangles, normals, pivots and wheel rigs of the seven checked-in meshes match the previous versions exactly. The PB600 was regenerated from the same private export.
-* G14, PS14 and T320 meshes were recoloured in place. The first two need a font missing from this Mac. The T320 generator's output differs from its shipped mesh by up to 3 mm, a mismatch that predates this change.
+* Triangles, normals, pivots and wheel rigs of the seven checked-in meshes matched the previous versions exactly at that step. The PB600 was regenerated from the same private export.
+* G14 and PS14 meshes were recoloured in place because their generators need a font missing from this Mac.
 * `verify.py` rejects glass dark enough to indicate linear bytes.
+
+**Reversed panels.** The shared `prism` helper assumed convex outlines, so notched plates got reversed or overlapping faces. It now triangulates them correctly. This repairs the B410 rear fenders, loader arms and boom, the T320 cutter cups and the M800 hood plate. D9, R30, C600 and B16 output was byte-identical with the new helper. The D9 hood and belly plate and a B16 hopper corner were also moved a few millimetres off surfaces they shared. The T320 mesh now matches the thinner bar in its vehicle file. Small same-depth strips remain on the T320, R30, C600 and B16.
 
 **Pending in game.** Compare each machine with its station picture after a restart. Check the view through the brighter glass.
 

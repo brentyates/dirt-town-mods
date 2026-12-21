@@ -36,7 +36,7 @@ def studs(x,y,z,r,size,count,c):
 # Belly, bevelled track trucks, equalizer bar, saddle and rear drive cases.
 plate(0,1.54,[(-2.33,1.44),(-2.25,.81),(-1.67,.459),(1.85,.459),
               (2.41,.88),(2.41,1.54),(.48,1.89),(-1.15,1.98)],ochre)
-box(0,.49,0,1.53,.062,3.33,steel2)
+box(0,.494,0,1.53,.064,3.33,steel2)
 box(0,1.42,-1.62,1.61,1.37,1.37,gold)
 for s,_ in sides:
     x=1.125*s
@@ -67,7 +67,7 @@ for s,_ in sides:
         hub(s*.9,1.57+.16*j,2.339,.022,.05,steel2,6)
 
 # Long tapered hood, service doors, fine louvres and recessed radiator.
-plate(0,1.54,[(.02,1.5),(2.415,1.2),(2.415,2.50),(2.27,2.62),
+plate(0,1.55,[(.02,1.5),(2.415,1.2),(2.415,2.50),(2.27,2.62),
               (.49,2.772),(.02,2.772)],gold)
 plate(0,1.598,[(.08,2.76),(2.28,2.60),(2.22,2.678),(.41,2.855),(.08,2.855)],sun)
 box(0,1.85,2.44,1.49,1.33,.106,black)
