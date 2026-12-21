@@ -19,6 +19,60 @@ def root_points(mesh):
                 yield struct.unpack_from('<3f',mesh,verts+28*(base+n))
 
 
+def triangles(mesh,parts=(0,)):
+    np,ng,nv,ni=struct.unpack_from('<4I',mesh,8)
+    groups=24+64*np
+    verts=groups+20*ng
+    indices=verts+28*nv
+    for i in range(ng):
+        part,material,start,size,base=struct.unpack_from('<5I',mesh,groups+20*i)
+        if part not in parts: continue
+        ids=struct.unpack_from(f'<{size}I',mesh,indices+4*start)
+        color=tuple(mesh[verts+28*(base+ids[0])+24:][:3])
+        pts=[struct.unpack_from('<3f',mesh,verts+28*(base+n)) for n in ids]
+        for j in range(0,size,3): yield material,color,pts[j:j+3]
+
+
+def hit(origin,ray,tri):
+    a,b,c=tri
+    e=[q-p for p,q in zip(a,b)]
+    f=[q-p for p,q in zip(a,c)]
+    cross=lambda u,v:(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])
+    dot=lambda u,v:sum(x*y for x,y in zip(u,v))
+    h=cross(ray,f)
+    d=dot(e,h)
+    if abs(d)<1e-9: return None
+    s=[q-p for p,q in zip(a,origin)]
+    u=dot(s,h)/d
+    q=cross(s,e)
+    v=dot(ray,q)/d
+    if u<0 or v<0 or u+v>1: return None
+    far=dot(f,q)/d
+    return far if far>1e-4 else None
+
+
+def rollover(truck):
+    body=truck['body'][0]
+    wheel=truck['wheels']
+    front,*rear=truck['axle']
+    give=front['oscillate']
+    tail=sum(a['z'] for a in rear)/2
+    wheels=2*wheel['mass']*3
+    total=body['mass']+wheels
+    _,y,z=body['center_of_mass']
+    high=(body['mass']*y+wheels*wheel['radius'])/total
+    mid=(body['mass']*z+2*wheel['mass']*sum(a['z'] for a in truck['axle']))/total
+    share=(mid-tail)/(front['z']-tail)
+    best=0
+    for i in range(20*give['roll_max_deg']+1):
+        lean=radians(i/20)
+        a,b=give.get('roll_spring_from_deg',8),give.get('roll_spring_to_deg',15)
+        held=min(1,lean*give.get('roll_spring',0)*min(1,max(0,(i/20-a)/(b-a))))
+        side=((1-share+held*share)*front['track']/2-high*lean)/(high-share*give['pivot_y']*(1-held))
+        best=max(best,side)
+    return best
+
+
 def check(root):
     def read(path):
         return tomllib.loads((root/path).read_text())
@@ -46,6 +100,25 @@ def check(root):
         for part,pos in frames.items():
             assert all(abs(x-y)<1e-5 for x,y in zip(parts[part],pos)),(name,part,parts[part],pos)
         assert set(parts)==set(frames)
+    cabin=list(triangles((root/truck['model']['file']).read_bytes()))
+    assert any(m==5 for m,_,_ in cabin)
+    assert {(0x32,0x65,0x5c),(0xe9,0xd5,0xa3)}<={c for _,c,_ in cabin}
+    eye=truck['seat'][0]['eye']
+    solid=[t for m,_,t in cabin if m!=5]
+    for yaw,pitch,reach in [(0,0,20),(-15,0,20),(-30,0,20),(0,-4,20),(57,-10,2),(-90,-5,2)]:
+        a,b=radians(yaw),radians(pitch)
+        ray=(sin(a)*cos(b),sin(b),cos(a)*cos(b))
+        blocked=[d for t in solid if (d:=hit(eye,ray,t)) and d<reach]
+        assert not blocked,(yaw,pitch,min(blocked))
+    steer=truck['axle'][0]
+    for side in (-1,1):
+        for degrees in range(20,161,10):
+            a=radians(degrees)
+            start=(side*2,steer['y']+.68*sin(a),steer['z']+.68*cos(a))
+            assert not any((d:=hit(start,(-side,0,0),t)) and d<1.2 for t in solid),(side,degrees)
+    tip=rollover(truck)
+    assert .85<tip<truck['wheels']['friction'],tip
+    print(f'C600 steady rollover estimate {tip:.2f} g')
     assert truck['road_drive'][0]['axles']==[a['name'] for a in truck['axle']]
     assert len(truck['body'])==1 and len(truck['seat'])==1
     hitch,=truck['hitch']

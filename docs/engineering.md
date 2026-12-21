@@ -1152,6 +1152,27 @@ New and fully raised correspond to zero degrees. Positive rotation about the loc
 
 ## Prairie Iron C600 and B16
 
+### Version 8 stability, cab and conventional belly dump
+
+**Rollover.** Game logs from December 20–21 record the C600 being righted six times and the B16 four times. The old truck combined a 1.31 m mass centre with a front axle that gave no roll resistance before its 9° stop. The mass centre is now 1.10 m and the front axle has a leaf-spring rate that ramps in between 0.5° and 2°. The kingpin takes up trailer roll at 7° instead of 12°. A quasi-static estimate of the bobtail truck raises the tipping point from 0.59 g to 0.90 g, just under the 0.98 tyre friction. Mass, power, gearing, brakes and steering lock are unchanged.
+
+**Trailer shape.** The full-length skirts are gone. The tub follows the usual belly dump profile, with both floors sloping to the cross gate, a visible gooseneck and an open subframe over the tandem. The hopper mouth grows from 5.73 to 7.60 m and the rail drops from 3.49 to 3.31 m. Struck volume stays 24.5 m³. Floor slope, throat, gate, gate pivot, hydraulic rate and empty mass are unchanged, so the spreading settings keep the same opening. The rear bumper moved 37 cm forward. One cross gate is retained, as on Midland cross-gate trailers. It is not a double clamshell.
+
+**Truck appearance.** The C600 has real glass, an open cab with controls and seats, a windshield that leans back and open front wheel arches. The old driver view was blocked by painted panels. Dirt Town displays mesh colour bytes directly as sRGB, while the shared generator stores linear values. `srgb_bytes` corrects this for the C600 and B16. The other vehicles still appear darker in game than in their previews.
+
+**Offline checks.** `tests/iron.py` covers glass, sight lines, wheel arches, colours, the rollover estimate, hopper volume, crest clearance and gate opening. The CF5E3BC2 axle roll routine passed 132 free and sprung cases. The isolated grain kernels gave these counts through the gate, of 66 grains, after 123 ticks.
+
+| Diameter and hopper | Shut | 6° | 10° | 14.46° |
+| --- | ---: | ---: | ---: | ---: |
+| 10 cm, v7 | 0 | 33 | 66 | 66 |
+| 10 cm, v8 | 0 | 33 | 66 | 66 |
+| 20 cm, v7 | 0 | 0 | 30 | 66 |
+| 20 cm, v8 | 0 | 0 | 22 | 66 |
+
+A separate run started 10 cm grains up to 3.3 m from the gate. All 66 cleared by 240 ticks at 6° and none passed the shut gate. This belly fixture runs only with the older full Mac suite. It was run by hand here because two unrelated soil-slump shaders changed in the current game build. The five grain shaders match.
+
+**Pending in game.** No live test was run for v8. Drive full-lock turns empty and loaded, check glass and paint, load the longer hopper, spread at several settings and cross a crest. Remaining trailer roll with a high load is not covered by the estimate.
+
 ### Version 7 native coupling and clearance
 
 In the v6 drive the game coupled the B16 with the eye 0.47 m from the pin. All 89 guide samples suggested either straightening or pulling forward. The guide's 24° heading cutoff was tighter than the game's pickup test. Version 7 removes the entire guide, including the landing-leg warning, projection, logging and search for nearby trailers. The operator checks the feet at the trailer. Only the built-in **T** control requests coupling and release.
@@ -1213,7 +1234,7 @@ The earlier v2–3 alignment experiments and v4 Mac point joint predated native 
 
 The B410 is an original 4×4 backhoe loader in the size class of a [Deere 310 P](https://www-cm-us.deere.com/en-us/products-solutions/construction-equipment/backhoes/310-p-tier-backhoe-mtdcmvq). It has a 2.32 m front scoop and 0.72 m rear bucket with separate cutting floors. Only the rear bucket specifies a reported cutting face. The front loader holds chassis-relative pitch. The rear elbow follows measured boom angle to keep the wrist clear on a deep pull. Each leg has its own ram and both share the operator lever. Folding leaves the legs alone. Neither machine uses grade control or changes grade sticks.
 
-The packaged B410 weighs 7,833 kg including wheels. The geometry sweep gives 4.21 m maximum depth, 5.63 m ground reach from the tower and 2.35 m lip height at full front dump. These are kinematic limits. The loader cannot clear the B16's 3.49 m top rail at full tip on level ground. Use a raised loading pad or a taller loader.
+The packaged B410 weighs 7,833 kg including wheels. The geometry sweep gives 4.21 m maximum depth, 5.63 m ground reach from the tower and 2.35 m lip height at full front dump. These are kinematic limits. The loader cannot clear the B16's 3.31 m top rail at full tip on level ground. Use a raised loading pad or a taller loader.
 
 Offline tests check frame registration, wheel centres, ram anchors, initial collision box separation, leg contact and the lift and digging envelopes. Lua and Luau simulate lever inputs, blocked joints, folding timeout, manual takeover and invalid readings at 30, 60 and 120 Hz. Isolated Mac game functions passed 480 valve cases and nine tower poses. The Metal fixture runs the game's grain kernels on the two bucket shells with prescribed rotation above a flat bed. It retained 108/108 and 30/30 synthetic grains at 9° and observed all crossing below the bucket after tipping. That excludes the rest of the vehicle and soil cutting. Station delivery, control conflicts, stabilizer sinkage, loaded balance and actual trenching still need live checks.
 

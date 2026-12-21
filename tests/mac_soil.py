@@ -157,7 +157,8 @@ def sieve(exe,directory,env,item):
 
 
 def belly(exe,directory,env,item):
-    _,hopper,sector=item['body']
+    hopper,sector=[next(b for b in item['body'] if b['name']==n) for n in ('bin','sector')]
+    centre=sector['origin'][2]
     gate,=[s for s in sector['shape'] if s.get('grains')]
     assert hopper['grains']
     cases=[]
@@ -165,13 +166,14 @@ def belly(exe,directory,env,item):
         a=math.radians(-deg)
         _,pin,_=sector['origin']
         x,y,z=gate['at']
-        moved=[x,pin+(y-pin)*math.cos(a)-z*math.sin(a),z*math.cos(a)+(y-pin)*math.sin(a)]
+        z-=centre
+        moved=[x,pin+(y-pin)*math.cos(a)-z*math.sin(a),centre+z*math.cos(a)+(y-pin)*math.sin(a)]
         cases.append(f"{radius} {len(hopper['shape'])+1}")
         for sh in [*hopper['shape'],dict(gate,at=moved,rot_deg=[-deg,0,0])]:
             x,y,z=sh['at']
             pitch,yaw,roll=sh.get('rot_deg',[0,0,0])
             assert yaw==roll==0
-            cases.append(' '.join(map(str,[x,y,z+4,*sh['box'],math.radians(pitch)])))
+            cases.append(' '.join(map(str,[x,y,z-centre+4,*sh['box'],math.radians(pitch)])))
     result=subprocess.check_output([exe,directory,'--belly'],input='\n'.join(cases),
                                    text=True,env=env,timeout=100)
     runs=[list(map(int,row.split())) for row in result.splitlines()]

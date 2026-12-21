@@ -43,7 +43,7 @@ Use **Left Shift + /** for terrain smoothing on the D9, G14, PS14 or PB600 with 
 | ZIP in `dist/` | Contents |
 | --- | --- |
 | Prairie-Dig-B410-v2-Mac | 4×4 backhoe loader with parallel lift, stabilizers and folding rear arm |
-| Prairie-Iron-C600-B16-v7-Mac | Separate C600 6×6 gravel tractor and B16 tandem belly dump with native coupling, trailer brakes and adjustable road spreading |
+| Prairie-Iron-C600-B16-v8-Mac | Separate C600 6×6 gravel tractor and B16 tandem belly dump with native coupling, trailer brakes and adjustable road spreading |
 | Prairie-Rockhound-R30-v5-Mac | Tracked rock picker with a 3 m comb, manual sweeper and a high-dump hopper |
 | Prairie-Channel-T320-v12-Mac | 1 m chain trencher with progressive digging, stall relief, cross-levelling and left discharge |
 | Prairie-D9-v22-Mac | High-drive crawler with semi-U blade, automatic bite reduction and compact rear counterweight |
@@ -89,7 +89,7 @@ Order the C600 and B16 separately at the station on Steam build 27535554. Drive 
 4. For automatic B16 spreading on Mac, press **/** and drive forward. Try 3–4 km/h at the default **6/20**. Use **,** and **.** to decrease and increase the opening. The target varies with speed. Stopping, reversing or exceeding 4 m/s commands closure. Allow time for the gate to move. Press **/** again to close and cancel. Either manual direction takes over immediately.
 5. Before dropping a trailer, fully close the gate, park on level ground, extend the legs to support the nose and tap **T**. Pull forward only after release.
 
-The automatic setting controls gate angle. Road thickness depends on load, material, speed and soil. See the [fifth wheel](docs/C600-fifth-wheel.jpg), [kingpin](docs/B16-kingpin.jpg) and [v7 test results](docs/engineering.md#prairie-iron-c600-and-b16).
+The automatic setting controls gate angle. Road thickness depends on load, material, speed and soil. See the [fifth wheel](docs/C600-fifth-wheel.jpg), [kingpin](docs/B16-kingpin.jpg) and [v8 test results](docs/engineering.md#prairie-iron-c600-and-b16).
 
 ### Prairie Rockhound R30 v5
 

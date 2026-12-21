@@ -18,6 +18,7 @@ class Current(Retail):
         (0x15c660,0x15c9dc),(0x17c008,0x17c1e0),
         (0x27f610,0x27f964), # paired hydrostatic motor demand
         (0x2cc788,0x2cc8d0),(0x13702e8,0x13702f0),
+        (0x2dbd4c,0x2dc180),
         (0x1151000,0x1152000))
     def __init__(self,path):
         super().__init__(path)
@@ -30,6 +31,12 @@ class Current(Retail):
             cpu.reg_write(arm.UC_ARM64_REG_PC,cpu.reg_read(arm.UC_ARM64_REG_LR))
         pc=BASE+0x11519a8
         self.cpu.hook_add(UC_HOOK_CODE,compare,begin=pc,end=pc)
+        def arcsine(cpu,pc,size,data):
+            value=math.asin(self.number(arm.UC_ARM64_REG_S0))
+            cpu.reg_write(arm.UC_ARM64_REG_S0,int.from_bytes(struct.pack('<f',value),'little'))
+            cpu.reg_write(arm.UC_ARM64_REG_PC,cpu.reg_read(arm.UC_ARM64_REG_LR))
+        pc=BASE+0x1151474
+        self.cpu.hook_add(UC_HOOK_CODE,arcsine,begin=pc,end=pc)
 
     def terrain(self):
         self.cpu.mem_write(SITE,bytes(0x10000))
@@ -125,6 +132,46 @@ class Current(Retail):
         assert self.read(storage,'I28x3d8xf')==(177,10,12,14,300)
         print('Retail wood queue append passed with preallocated storage')
 
+    def axle_roll(self,root):
+        rig=tomllib.loads((root/'c600.toml').read_text())
+        axle=rig['axle'][0]
+        give=axle['oscillate']
+        carrier,arrays,wheels,pose,pivot,angle,spring=0x60000,0x61000,0x61200,0x61800,0x61900,0x61a00,0x61b00
+        load=6400*9.81
+        self.put(carrier,'4096x')
+        self.put(wheels,'832x')
+        for offset,k in ((0x128,0),(0x140,1),(0x158,2),(0x2a8,3),(0x2c0,4),(0x3e8,5)):
+            self.put(carrier+offset,'Q',arrays+k*32)
+        self.put(arrays,'64f',*[0]*64)
+        self.put(arrays+96,'2f',2e6,2e6)
+        self.put(carrier+0xf80,'Q',wheels)
+        self.put(pivot,'4d',0,0,0,0)
+        count=0
+        for tuned in (False,True):
+            row=(give['roll_spring'],give['roll_spring_from_deg'],give['roll_spring_to_deg']) if tuned else (0,8,15)
+            for degrees in (0,1,2,3,4,5):
+                lean=math.radians(degrees)
+                self.put(spring,'3f',*row)
+                self.put(pose,'12f',math.cos(lean),math.sin(lean),0,0,-math.sin(lean),math.cos(lean),0,0,0,0,1,0)
+                ramp=min(1,max(0,(degrees-row[1])/(row[2]-row[1])))
+                resist=row[0]*lean*ramp
+                for demand in (-.95,-.7,-.4,-.2,-.1,0,.1,.2,.4,.7,.95):
+                    self.put(arrays,'2f',load/2*(1-demand),load/2*(1+demand))
+                    for i,side in enumerate((-1,1)):
+                        self.put(wheels+i*0x1a0+0xe0,'4f',0,1,0,0)
+                        self.put(wheels+i*0x1a0+0x120,'4d',side*axle['track']/2,0,0,0)
+                    self.put(angle,'f',-lean)
+                    for i,value in enumerate((axle['track'],load,give['roll_max_deg'],give['roll_rate'],
+                                              give['roll_friction'],1/60)):
+                        self.cpu.reg_write(arm.UC_ARM64_REG_S0+i,int.from_bytes(struct.pack('<f',value),'little'))
+                    self.call(0x2dbd4c,carrier,0,pose,pivot,angle,spring)
+                    after,=self.read(angle,'f')
+                    left=demand+resist
+                    expected=0 if abs(left)<=give['roll_friction'] else math.copysign(1,left)
+                    assert (after>-lean+1e-7)-(after<-lean-1e-7)==expected,(tuned,degrees,demand,after,left)
+                    count+=1
+        print('Retail axle roll routine passed',count,'free and leaf-sprung cases')
+
     def hitch(self,root):
         """Execute the installed trailer selector and its own eye/pose accessors."""
         rig=tomllib.loads((root/'c600.toml').read_text())
@@ -203,4 +250,6 @@ if __name__=='__main__':
     game.controls()
     game.wood()
     game.terrain()
-    game.hitch(Path(__file__).resolve().parents[1]/'src/sc_iron')
+    root=Path(__file__).resolve().parents[1]/'src/sc_iron'
+    game.axle_roll(root)
+    game.hitch(root)

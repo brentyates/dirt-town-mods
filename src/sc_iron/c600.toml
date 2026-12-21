@@ -7,7 +7,7 @@ step = "tractor.luau"
 name = "truck"
 part = "truck"
 mass = 12000
-center_of_mass = [0,1.31,0.39]
+center_of_mass = [0,1.10,0.39]
 inertia_box = [1.03,1.13,3.34]
 hull = true
 solver = { velocity_steps = 40, position_steps = 8 }
@@ -128,7 +128,7 @@ z = 2.96
 y = 0.61
 track = 2.08
 mount = "tyre"
-oscillate = { pivot_y = 0.72, roll_max_deg = 9, roll_rate = 1.05, roll_friction = 0.045 }
+oscillate = { pivot_y = 0.72, roll_max_deg = 9, roll_rate = 1.05, roll_friction = 0.045, roll_spring = 12, roll_spring_from_deg = 0.5, roll_spring_to_deg = 2.0 }
 
 [[axle]]
 name = "lead"
