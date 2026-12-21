@@ -1,6 +1,7 @@
-"""Checks on the two packaged items. Geometry alone cannot prove a loaded tow."""
+"""Native fifth wheel, running gear, crest clearance and gate geometry."""
 from math import cos, radians, sin, tan
 from pathlib import Path
+import struct
 import sys
 import tomllib
 
@@ -13,87 +14,91 @@ def check(root):
     truck,bed=items['sc_c600'],items['sc_b16']
     for name,item in items.items():
         assert (root/(name+'.jpg')).is_file()
-        assert len(item['seat'])==1 and len(item['axle'])==3
-        assert {f['body']:f['at'] for f in item['model']['frames']}=={
-            b['name']:b.get('origin',[0,0,0]) for b in item['body']}
-        wheels=read(item['model']['rig'])['road_wheel']
-        assert [w['wheel'] for w in wheels]==list(range(6))
-        assert len({w['part'] for w in wheels})==6
+        frames={f['body']:f['at'] for f in item['model']['frames']}
+        assert frames=={b['name']:b.get('origin',[0,0,0]) for b in item['body']}
+        mesh=(root/item['model']['file']).read_bytes()
+        parts={}
+        for i in range(struct.unpack_from('<I',mesh,8)[0]):
+            part,parent,*xyz=struct.unpack_from('<32si3f',mesh,24+i*64)
+            assert parent==-1
+            parts[part.rstrip(b'\0').decode()]=xyz
+        rig=read(item['model']['rig'])['road_wheel']
+        wheels=[(side*a['track']/2,a['y'],a['z']) for a in item['axle'] for side in (-1,1)]
+        assert [r['wheel'] for r in rig]==list(range(len(wheels)))
+        assert len(set(r['part'] for r in rig))==len(wheels)
+        for row,pos in zip(rig,wheels):
+            frames[row['part']]=pos
+        for part,pos in frames.items():
+            assert all(abs(x-y)<1e-5 for x,y in zip(parts[part],pos)),(name,part,parts[part],pos)
+        assert set(parts)==set(frames)
     assert truck['road_drive'][0]['axles']==[a['name'] for a in truck['axle']]
-    assert all(ax['z']<-2 for ax in bed['axle'])
-    base,hopper,sector=bed['body']
-    _,saddle,rod=truck['body']
-    fifth,outlet=truck['joint']
-    assert (fifth['max'],outlet['max'])==(.92,1.86)
-    # Check vertical clearances in the level, unloaded nominal pose.
-    pin=max(s['at'][1]+s['box'][1] for s in saddle['shape'])
-    cheek,_,lip,_,stop,*guides=base['shape'][-7:]
-    bottom=lambda s:s['at'][1]-s['box'][1]
-    assert bottom(stop)<pin<bottom(lip)
-    # At the stop even the narrow cap must leave room for the broader
-    # collar to rise. Include relative yaw and lateral error at pickup.
-    plate,collar,cap=saddle['shape']
-    rear=base['shape'][-4]
-    back_limit=stop['at'][2]+stop['box'][2]
-    half_gap=cheek['at'][0]-cheek['box'][0]
-    assert half_gap>=.419 and bottom(lip)-pin>.08 and pin-bottom(stop)>.11
-    assert back_limit-rear['at'][2]-rear['box'][2]>.15
-    for angle in range(-22,23):
-        a=radians(angle)
-        span=abs(sin(a))+cos(a)
-        extent=span*collar['box'][0]
-        assert .235+extent<half_gap
-        for z in (back_limit+cap['box'][2]*span,5,5.15):
-            assert rear['at'][2]+rear['box'][2]<z-extent
-            assert z+extent<lip['at'][2]-lip['box'][2]
-            for side in (-.235,0,.235):
-                for guide in guides:
-                    yaw=radians(guide['rot_deg'][1])
-                    gap=abs((side-guide['at'][0])*cos(yaw)-(z-guide['at'][2])*sin(yaw))
-                    assert gap>guide['box'][0]+extent
-    # Trailer rests on the lowered bearing plate. Check remaining pin overlap.
-    plate_top=plate['at'][1]+plate['box'][1]
-    assert pin-plate_top+bottom(stop)-bottom(lip)>.24
-    bearing=saddle['origin'][1]-.04
-    assert bearing+fifth['max']-bottom(stop)>.57
-    # At 7 degrees in any direction the rigid plate must clear the neck.
-    radius=(plate['box'][0]**2+plate['box'][2]**2)**.5
-    assert plate_top+radius*tan(radians(7))<bearing
-    assert plate_top+fifth['max']-bottom(stop)>.51
-    assert min(map(bottom,guides))>1.26
-    assert pin+fifth['max']>bottom(lip)+.25
-    # On pickup the follower rises with the neck from first bearing
-    # contact onward. At full lift the trailer is no longer on its feet.
-    rod_top=rod['shape'][0]['at'][1]+rod['shape'][0]['box'][1]
-    for i in range(93):
-        travel=i/100
-        rise=max(0,bearing+travel-bottom(stop))
-        assert bottom(sector['shape'][1])+rise-rod_top-travel>.45
+    assert len(truck['body'])==1 and len(truck['seat'])==1
+    hitch,=truck['hitch']
+    assert hitch['body']=='truck' and hitch['at']==[0,1.65,-2.10]
+    assert [hitch[k] for k in ('couple','brake','outlet')]==['connect.value','brake.value','door.value']
+    assert [(c['name'],c['key']) for c in truck['control'][3:5]]==[('connect','T'),('door','Q / E')]
+    assert .5<=hitch['ask_reach']<=hitch['keep_reach']<=100
+    eye=bed['tow_eye']
+    assert eye['eye']==[0,1.65,8.49] and eye['like'] in hitch['takes']
+    assert 0<eye['reach']<=2 and 0<eye['reach_y']<=2
+    assert not {'seat','engine','road_drive','wheel_drive','hitch'} & bed.keys()
+    lead,rear=bed['axle']
+    beam,=bed['bogie']
+    assert beam['axles']==[lead['name'],rear['name']] and lead['z']==-rear['z']>0
+    assert bed['wheels']['brake_torque']>0
+    for axle in (lead,rear):
+        assert axle['body']=='chassis' and axle['mount']=='tyre' and axle['y']==bed['wheels']['radius']
+    base,hopper,sector,legs=bed['body']
+    _,hinge,jack=bed['joint']
+    assert jack['name']==eye['jack'] and jack['axis']==[0,-1,0] and jack['min']==0
+    assert jack['kind']=='slider' and jack['child']==legs['name'] and jack['parent']==base['name']
+    gate_ram,hand=bed['ram']
+    assert hand['pump']=='hand' and hand['joint']==jack['name'] and hand['ask']=='stand.value'
+    assert bed['panel'][0]['controls']==['stand'] and bed['control'][0]['name']=='stand'
+    assert gate_ram['pump']=='outlets' and gate_ram['joint']==hinge['name'] and 'ask' not in gate_ram
+    assert hinge['kind']=='hinge' and hinge['axis']==[-1,0,0] and hinge['at']==sector['origin']
+    assert hinge['min_deg']==0 and hinge['max_deg']==18 and gate_ram['rate_deg']==10
+    def corners(shape):
+        y,z=shape['at'][1:]
+        dy,dz=shape['box'][1:]
+        a=radians(shape.get('rot_deg',[0])[0])
+        for h in (-dy,dy):
+            for l in (-dz,dz):
+                yield y+h*cos(a)-l*sin(a),z+h*sin(a)+l*cos(a)
+    feet=min(y for s in legs['shape'] for y,z in corners(s))
+    assert .84<=feet<jack['max']-.25
+    # Static pitched road between axle line and fifth wheel. This does
+    # not simulate tyre deflection, soft soil, inertia or load transfer.
+    span=eye['eye'][2]
+    clearance=99
+    for body in bed['body']:
+        for sh in body['shape']:
+            for y,z in corners(sh):
+                if 0<z<span: clearance=min(clearance,y)
+                assert y-.12-min(z,span-z)*tan(radians(8))>0,(body['name'],y,z)
+    assert clearance>.74
     floor,_,end,_,side,*_=hopper['shape']
-    gate,head=sector['shape']
-    assert hopper['grains'] and gate['grains'] and not head.get('grains')
+    gate,=sector['shape']
+    assert hopper['grains'] and gate['grains']
     angle=radians(-floor['rot_deg'][0])
-    z=floor['at'][2]-cos(angle)*floor['box'][2]
+    z=floor['at'][2]-cos(angle)*floor['box'][2]-gate['at'][2]
     y=floor['at'][1]-sin(angle)*floor['box'][2]
     assert abs(y-gate['at'][1]-gate['box'][1])<.015
     assert gate['box'][2]>z+.08 and gate['box'][0]>=side['at'][0]
-    # Relative rotation measured on Flower Hill. Positive travel about -X.
-    swing=radians(14.46)
-    assert sector['origin']==bed['joint'][1]['at']
-    assert bed['joint'][1]['axes'][0]['axis']==[-1,0,0]
     radius=sector['origin'][1]-gate['at'][1]
-    opening=z+radius*sin(swing)-gate['box'][2]*cos(swing)
-    assert opening>.52
-    half=end['at'][2]-end['box'][2]
+    def gap(deg):
+        a=radians(deg)
+        return z+radius*sin(a)-gate['box'][2]*cos(a)
+    assert gap(0)<0<gap(5)<gap(14)<gap(18) and gap(18)>.7
+    half=end['at'][2]-end['box'][2]-gate['at'][2]
     width=2*(side['at'][0]-side['box'][0])
-    # Straight section plus trapezoid between inner floor faces, no heap.
     low=gate['at'][1]+gate['box'][1]
     high=end['at'][1]+end['box'][1]
-    intercept=floor['at'][1]+floor['box'][1]/cos(angle)-floor['at'][2]*tan(angle)
+    intercept=floor['at'][1]+floor['box'][1]/cos(angle)-(floor['at'][2]-gate['at'][2])*tan(angle)
     throat=(low-intercept)/tan(angle)
     volume=width*(2*half*(high-low)-(half-throat)**2*tan(angle))
-    assert 22<volume<30
-    print(f'B16 clear mouth {width:.2f} x {2*half:.2f} m, geometric volume {volume:.1f} m³, nominal gap {opening:.2f} m')
+    assert 21<volume<30
+    print(f'B16 volume {volume:.1f} m³, clearance {clearance:.3f} m, feet {feet:.2f} m, full gate {gap(18):.2f} m')
 
 
 if __name__=='__main__':

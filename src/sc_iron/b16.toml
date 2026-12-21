@@ -1,74 +1,84 @@
 name = "Prairie Iron B16 - belly dump"
 
-# Tridem cross-gate trailer. The tractor raises the landing shoes
-# clear of the surface, so the trailer stays parked when uncoupled.
+# The tandem midpoint is the trailer origin. The neck reaches 8.49 m
+# forward from it. Reach is the local capture tolerance, not drawbar length.
+[tow_eye]
+eye = [0,1.65,8.49]
+reach = 0.70
+reach_y = 0.44
+draw_rate = 0.6
+yaw_max_deg = 72
+pitch_max_deg = 19
+roll_max_deg = 12
+like = "trailer"
+jack = "landing"
+
 [[body]]
 name = "chassis"
 part = "chassis"
-mass = 3620
-center_of_mass = [0,1.27,-0.58]
+mass = 3550
+center_of_mass = [0,1.27,2.91]
 inertia_box = [1.19,0.63,4.45]
 solver = { velocity_steps = 48, position_steps = 10 }
 hull = true
 shape = [
- {box=[0.99,0.145,1.80],at=[0,1.21,-3.56]},
- {box=[1.22,0.14,0.13],at=[0,0.86,-5.42]},
- {box=[0.06,0.155,4.35],at=[1.221,1.52,-0.93]},
- {box=[0.06,0.155,4.35],at=[-1.221,1.52,-0.93]},
- {box=[0.09,0.69,0.09],at=[0.91,0.79,2.50]},
- {box=[0.09,0.69,0.09],at=[-0.91,0.79,2.50]},
- {box=[0.19,0.06,0.22],at=[0.91,0.08,2.50]},
- {box=[0.19,0.06,0.22],at=[-0.91,0.08,2.50]},
- {box=[0.14,0.14,1.14],at=[0.62,1.83,3.89]},
- {box=[0.14,0.14,1.14],at=[-0.62,1.83,3.89]},
- # Receiver and underhung backing stop. Opening 0.84 x 0.76 m.
- {box=[0.17,0.12,0.54],at=[0.59,1.84,5.00]},
- {box=[0.17,0.12,0.54],at=[-0.59,1.84,5.00]},
- {box=[0.42,0.115,0.11],at=[0,1.845,5.47]},
- {box=[0.42,0.12,0.09],at=[0,1.84,4.51]},
- {box=[0.57,0.1,0.08],at=[0,1.62,4.68]},
- {box=[0.075,0.1,0.55],at=[0.705,1.62,5.19],rot_deg=[0,21,0]},
- {box=[0.075,0.1,0.55],at=[-0.705,1.62,5.19],rot_deg=[0,-21,0]}
+ {box=[0.99,0.145,1.80],at=[0,1.21,-0.07]},
+ {box=[1.22,0.14,0.13],at=[0,0.86,-1.93]},
+ {box=[0.06,0.155,4.35],at=[1.221,1.52,2.56]},
+ {box=[0.06,0.155,4.35],at=[-1.221,1.52,2.56]},
+ {box=[0.11,0.34,0.11],at=[0.91,1.30,5.99]},
+ {box=[0.11,0.34,0.11],at=[-0.91,1.30,5.99]},
+ {box=[0.14,0.14,1.14],at=[0.62,1.83,7.38]},
+ {box=[0.14,0.14,1.14],at=[-0.62,1.83,7.38]},
+ {box=[0.78,0.06,0.49],at=[0,1.71,8.49]}
 ]
 
-# Separate grain-contact shell. A locked pin keeps the wheel carrier
-# outside the soil body. No solid box or virtual bed spans the outlet.
+# The load stays granular. No virtual bed spans the outlet.
 [[body]]
 name = "bin"
 part = "bin"
-origin = [0,1.63,0]
+origin = [0,1.63,3.49]
 mass = 2800
 inertia_box = [1.22,1.23,2.9]
 bears = true
 grains = true
 shape = [
- {box=[1.22,0.075,1.53],at=[0,1.44,1.64],rot_deg=[-30.2,0,0]},
- {box=[1.22,0.075,1.53],at=[0,1.44,-1.64],rot_deg=[30.2,0,0]},
- {box=[1.22,0.66,0.075],at=[0,2.83,2.94]},
- {box=[1.22,0.66,0.075],at=[0,2.83,-2.94]},
+ {box=[1.22,0.075,1.53],at=[0,1.68,5.13],rot_deg=[-30.2,0,0]},
+ {box=[1.22,0.075,1.53],at=[0,1.68,1.85],rot_deg=[30.2,0,0]},
+ {box=[1.22,0.54,0.075],at=[0,2.95,6.43]},
+ {box=[1.22,0.54,0.075],at=[0,2.95,0.55]},
  # Successively shorter lower cheeks clear the running gear and legs.
- {box=[0.06,0.67,3.01],at=[1.22,2.82,0]},
- {box=[0.06,0.67,3.01],at=[-1.22,2.82,0]},
- {box=[0.06,0.29,2.99],at=[1.22,1.91,0]},
- {box=[0.06,0.29,2.99],at=[-1.22,1.91,0]},
- {box=[0.06,0.29,2.09],at=[1.22,1.38,0]},
- {box=[0.06,0.29,2.09],at=[-1.22,1.38,0]},
- {box=[0.06,0.24,1.16],at=[1.22,0.88,0]},
- {box=[0.06,0.24,1.16],at=[-1.22,0.88,0]}
+ {box=[0.06,0.55,3.01],at=[1.22,2.94,3.49]},
+ {box=[0.06,0.55,3.01],at=[-1.22,2.94,3.49]},
+ {box=[0.06,0.29,2.99],at=[1.22,2.15,3.49]},
+ {box=[0.06,0.29,2.99],at=[-1.22,2.15,3.49]},
+ {box=[0.06,0.29,2.09],at=[1.22,1.62,3.49]},
+ {box=[0.06,0.29,2.09],at=[-1.22,1.62,3.49]},
+ {box=[0.06,0.24,1.16],at=[1.22,1.12,3.49]},
+ {box=[0.06,0.24,1.16],at=[-1.22,1.12,3.49]}
 ]
 
-# Gravity-return sector gate and crosshead. A tractor-mounted hydraulic
-# pushrod bears on the follower directly above the receiver.
+# An outlet-powered cross gate. The lever holds its position at neutral.
 [[body]]
 name = "sector"
 part = "sector"
-origin = [0,3.24,0]
-mass = 940
-center_of_mass = [0,1.57,1.35]
-inertia_box = [1.35,1.3,2.77]
+origin = [0,3.48,3.49]
+mass = 590
+center_of_mass = [0,1.52,3.49]
+inertia_box = [1.35,1.3,0.48]
+shape = [{box=[1.235,0.075,0.43],at=[0,0.83,3.49],grains=true}]
+
+[[body]]
+name = "legs"
+part = "legs"
+origin = [0,0.91,5.99]
+mass = 234
+inertia_box = [1.1,0.49,0.25]
 shape = [
- {box=[1.235,0.075,0.43],at=[0,0.59,0],grains=true},
- {box=[0.55,0.095,0.60],at=[0,2.46,5.0]}
+ {box=[0.075,0.65,0.075],at=[0.91,1.62,5.99]},
+ {box=[0.075,0.65,0.075],at=[-0.91,1.62,5.99]},
+ {box=[0.19,0.06,0.22],at=[0.91,0.91,5.99]},
+ {box=[0.19,0.06,0.22],at=[-0.91,0.91,5.99]}
 ]
 
 [[joint]]
@@ -76,7 +86,7 @@ name = "mount"
 kind = "articulation"
 parent = "chassis"
 child = "bin"
-at = [0,1.63,0]
+at = [0,1.63,3.49]
 axes = [
  {name="pitch",axis=[1,0,0],min_deg=0,max_deg=0},
  {name="roll",axis=[0,0,1],min_deg=0,max_deg=0}
@@ -84,14 +94,52 @@ axes = [
 
 [[joint]]
 name = "belly"
-kind = "articulation"
+kind = "hinge"
 parent = "chassis"
 child = "sector"
-at = [0,3.24,0]
-axes = [
- {name="open",axis=[-1,0,0],min_deg=0,max_deg=18},
- {name="roll",axis=[0,0,1],min_deg=0,max_deg=0}
-]
+at = [0,3.48,3.49]
+axis = [-1,0,0]
+min_deg = 0
+max_deg = 18
+
+[[joint]]
+name = "landing"
+kind = "slider"
+parent = "chassis"
+child = "legs"
+at = [0,0.91,5.99]
+axis = [0,-1,0]
+min = 0
+max = 1.20
+
+[[ram]]
+name = "gate"
+joint = "belly"
+pump = "outlets"
+rate_deg = 10
+relief = 315000
+
+[[ram]]
+name = "screw"
+joint = "landing"
+pump = "hand"
+ask = "stand.value"
+rate = 0.24
+relief = 260000
+
+[[control]]
+name = "stand"
+label = "Landing legs"
+kind = "axis"
+ends = ["retract","extend"]
+
+[[panel]]
+name = "crank"
+body = "chassis"
+at = [1.22,1.05,5.99]
+reach = 2.0
+reach_up = 2.0
+controls = ["stand"]
 
 [wheels]
 radius = 0.51
@@ -104,19 +152,12 @@ friction = 0.91
 keyed = 0.2
 rolling_resistance = 0.025
 tyre_pressure = 425
-
-[[axle]]
-name = "tag"
-body = "chassis"
-z = -2.25
-y = 0.51
-track = 2.08
-mount = "tyre"
+brake_torque = 14500
 
 [[axle]]
 name = "lead"
 body = "chassis"
-z = -3.49
+z = 0.69
 y = 0.51
 track = 2.08
 mount = "tyre"
@@ -124,7 +165,7 @@ mount = "tyre"
 [[axle]]
 name = "rear"
 body = "chassis"
-z = -4.73
+z = -0.69
 y = 0.51
 track = 2.08
 mount = "tyre"
@@ -138,79 +179,19 @@ rate = 0.85
 [[recovery]]
 body = "chassis"
 side = "front"
-at = [0,1.84,5.55]
+at = [0,1.84,9.04]
 
 [[recovery]]
 body = "chassis"
 side = "rear"
-at = [0,0.86,-5.56]
+at = [0,0.86,-2.07]
 
 [model]
 file = "b16.mesh"
 rig = "trailer.toml"
-frames = [{body="chassis",at=[0,0,0]},{body="bin",at=[0,1.63,0]},{body="sector",at=[0,3.24,0]}]
-
-# A low-power auxiliary drive and operator station keep the trailer
-# orderable independently. Only tow with the tractor.
-[[seat]]
-name = "pendant"
-body = "chassis"
-eye = [1.24,2.79,3.12]
-fov_deg = 85
-chase_focus = { body = "chassis", at = [0,0,0], up = 1.65 }
-chase_distance_scale = 1.45
-
-[[engine]]
-name = "auxiliary"
-seat = "pendant"
-power = 21000
-idle_rpm = 900
-rated_rpm = 2300
-start_s = 1.0
-
-[[control]]
-name = "travel"
-label = "Auxiliary drive (yard only)"
-kind = "axis"
-ends = ["back","ahead"]
-key = "Up / Down"
-pad = "-LS y"
-
-[[control]]
-name = "brake"
-label = "Brake"
-kind = "hold"
-key = "Space"
-pad = "B"
-
-[[wheel_drive]]
-name = "yard"
-engine = "auxiliary"
-axles = ["tag"]
-throttle = "travel.value"
-brake = "brake.value"
-rimpull = 17000
-top_speed = 1.12
-rise_s = 0.65
-brake_rise_s = 0.20
-engine_brake = 0.3
-engine_drag = 1500
-engine_drag_speed = 1.0
-engine_drag_downshift = 0.4
-shuttle_brake = 0.7
-gear_ratios = [14.5]
-reverse_ratios = [-14.5]
-differential_ratio = 8.0
-
-[[engine_voice]]
-name = "sound"
-engine = "auxiliary"
-gain = 0.07
-cylinders = 3
-pipe_m = 0.8
-muffler_m = 0.85
-stack_m = 0.58
-turbo = 0.01
-mode_q = 2.2
-outlet_hz = 950
-fan = 0.025
+frames = [
+ {body="chassis",at=[0,0,0]},
+ {body="bin",at=[0,1.63,3.49]},
+ {body="sector",at=[0,3.48,3.49]},
+ {body="legs",at=[0,0.91,5.99]}
+]

@@ -6,8 +6,8 @@ step = "tractor.luau"
 [[body]]
 name = "truck"
 part = "truck"
-mass = 11600
-center_of_mass = [0,1.31,0.48]
+mass = 12000
+center_of_mass = [0,1.31,0.39]
 inertia_box = [1.03,1.13,3.34]
 hull = true
 solver = { velocity_steps = 40, position_steps = 8 }
@@ -20,52 +20,18 @@ shape = [
  {box=[1.00,0.22,0.12],at=[0,0.95,-3.62]}
 ]
 
-# A lifting fifth wheel. Its collar registers in the B16 receiver.
-[[body]]
-name = "saddle"
-part = "saddle"
-origin = [0,1.22,-2.10]
-mass = 660
-inertia_box = [0.63,0.34,0.48]
-friction = 0.25
-solver = { velocity_steps = 48, position_steps = 10 }
-shape = [
- # Clearance around the pivot so the flat plate cannot fight pitch and roll.
- {box=[0.34,0.04,0.32],at=[0,1.075,-2.10],ground=false},
- {box=[0.135,0.20,0.135],at=[0,1.38,-2.10],ground=false},
- {box=[0.115,0.04,0.115],at=[0,1.60,-2.10],ground=false}
-]
-
-# Independent ejector through the centre of the collar.
-[[body]]
-name = "pushrod"
-part = "pushrod"
-origin = [0,1.56,-2.10]
-mass = 145
-inertia_box = [0.09,0.52,0.09]
-friction = 0.18
-solver = { velocity_steps = 48, position_steps = 10 }
-shape = [{box=[0.09,0.065,0.09],at=[0,1.50,-2.10],ground=false}]
-
-[[joint]]
+# The fixed fifth wheel sits over the walking beam. The game owns the joint.
+[[hitch]]
 name = "fifth"
-kind = "slider"
-parent = "truck"
-child = "saddle"
-at = [0,1.22,-2.10]
-axis = [0,1,0]
-min = 0
-max = 0.92
-
-[[joint]]
-name = "outlet"
-kind = "slider"
-parent = "saddle"
-child = "pushrod"
-at = [0,1.56,-2.10]
-axis = [0,1,0]
-min = 0
-max = 1.86
+body = "truck"
+at = [0,1.65,-2.10]
+ask_reach = 3.0
+keep_reach = 4.5
+couple = "connect.value"
+brake = "brake.value"
+unseated = "whole"
+outlet = "door.value"
+takes = ["trailer","bale_trailer"]
 
 [[seat]]
 name = "cab"
@@ -99,38 +65,37 @@ key = "Space"
 pad = "B"
 
 [[control]]
-name = "lift"
-label = "Lock trailer / release"
-kind = "axis"
-ends = ["lower","raise"]
-key = "W / S"
-pad = "-RS y"
+name = "connect"
+label = "Hitch / unhitch"
+kind = "press"
+key = "T"
+pad = "Y"
 
 [[control]]
 name = "door"
-label = "Trailer auxiliary"
+label = "Rear hydraulics"
 kind = "axis"
 ends = ["close","open"]
 key = "Q / E"
-pad = "LB + RS y"
+pad = "RB + RS y"
 
 [[control]]
 name = "spread"
 kind = "press"
-label = "Trailer mode"
+label = "B16 spread"
 key = "/"
 pad = "X"
 
 [[control]]
 name = "less"
 kind = "press"
-label = "Trailer setting -"
+label = "B16 opening -"
 key = ","
 
 [[control]]
 name = "more"
 kind = "press"
-label = "Trailer setting +"
+label = "B16 opening +"
 key = "."
 
 [[engine]]
@@ -139,24 +104,6 @@ seat = "cab"
 idle_rpm = 650
 rated_rpm = 1950
 start_s = 1.55
-
-[[pump]]
-name = "pto"
-engine = "diesel"
-
-[[ram]]
-name = "hoist"
-joint = "fifth"
-pump = "pto"
-rate = 0.38
-relief = 265000
-
-[[ram]]
-name = "gate"
-joint = "outlet"
-pump = "pto"
-rate = 0.58
-relief = 36000
 
 [wheels]
 radius = 0.61
@@ -251,7 +198,7 @@ fan = 0.025
 [model]
 file = "c600.mesh"
 rig = "tractor.toml"
-frames = [{body="truck",at=[0,0,0]},{body="saddle",at=[0,1.22,-2.10]},{body="pushrod",at=[0,1.56,-2.10]}]
+frames = [{body="truck",at=[0,0,0]}]
 
 [[lamp]]
 part = "truck"

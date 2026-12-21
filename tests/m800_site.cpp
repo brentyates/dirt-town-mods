@@ -848,145 +848,67 @@ int main() {
     }
 #endif
     {
-        // Feed the real callback a nearby receiver, then a seated B16.
-        Buffer truck(0x2000),bed(0x2000),t(3*0x100),b(3*0x100);
+        // Native link, reciprocal carrier and gate pose must all agree.
+        Buffer truck(0x2000),bed(0x2000),b(4*0x100);
         truck.name(8,"delivered_sc_c600");
         bed.name(8,"delivered_sc_b16");
-        truck.rows(0x1d80,t,0x100);
         bed.rows(0x1d80,b,0x100);
-        auto pose=[](Buffer& rows,int index,Point p) {
-            rows.put(index*0x100+0x80,Axis{1,0,0});
-            rows.put(index*0x100+0xa0,Axis{0,0,1});
-            rows.put(index*0x100+0xc0,p);
-        };
+        for (int i : {0,2}) {
+            b.put(i*0x100+0x80,Axis{1,0,0});
+            b.put(i*0x100+0xa0,Axis{0,0,1});
+        }
         current=truck.addr();
         context.put(8,current);
         ::roster={current,bed.addr()};
-        pose(t,0,{0,0,7.10});
-        pose(t,1,{0,1.22,5});
-        pose(b,0,{0,0,-1});
-        auto pedal=[&](uint32_t tick,float travel,float want,float brake) {
-            world.put(0x162fc,tick);
-            callback(world.addr());
-            seat.put(0x50,travel);
-            seat.put(0x54,.4f);
-            seat.put(0x58,0.f);
-            mix(current,seat.bytes.data());
-            float values[3];
-            std::memcpy(values,received+0x50,sizeof values);
-            assert(values[0]==want && values[1]==.4f && values[2]==brake);
-        };
-        pedal(1,-1,-1,0);
-        assert(request("pf_hreg")==31 && request("pf_harm")==0);
-        pedal(2,-1,-.22f,0);
-        assert(request("pf_harm")==0);
-        pose(b,0,{0,.2,0});
-        pedal(3,-1,0,1);
-        assert(request("pf_hreg")==32 && request("pf_halt")==0);
-        pedal(4,1,1,0);
-        assert(request("pf_halt")==0);
-        pedal(6,-1,-1,0); // stale request
-        pose(t,1,{0,2.14,5});
-        pose(b,0,{0,.58,0});
-        pedal(7,0,0,0);
-        assert(request("pf_hreg")==33);
-        // Walk the actual lever / site / update adapter, using local
-        // allocations for the live roster and a spy for Jolt. mac_fifth.py
-        // separately runs the four retail routines against isolated bodies.
-        assert(request("pf_link")==-1);
-        Buffer worldRef(48),engine(64),sys(0x480),access(16),pool(24),table(16);
-        Buffer saddle(160),chassis(160);
-        context.put(16,worldRef.addr());
-        worldRef.put(0x28,engine.addr());
-        engine.put(0x38,sys.addr());
-        sys.put(0x1a0,access.addr());
-        access.put(8,pool.addr());
-        pool.put(0,size_t(2));
-        pool.put(16,table.addr());
-        table.put(0,saddle.addr());
-        table.put(8,chassis.addr());
         roster.put(0,current);
         roster.put(8,bed.addr());
-        t.put(0x100,0x1000000u);
-        b.put(0,0x1000001u);
-        saddle.put(0x80,0x1000000u);
-        chassis.put(0x80,0x1000001u);
-        saddle.put(0,Point{0,2.14,5});
-        chassis.put(0,Point{0,1.85,-.58});
-        for (auto* item:{&saddle,&chassis}) {
-            item->put(0x2c,1.f);
-            item->put(0x88,uint8_t(2));
-            item->put(0x58,item->addr());
-        }
-        static int active=0,calls=0;
-        static Address system=0;
-        system=sys.addr();
-        hitch::physics={
-            [](Address s,float dt,int n,Address alloc,Address jobs) -> uint32_t {
-                assert(s==system && dt>0 && n==1 && alloc==4 && jobs==7);
-                calls+=active;
-                return 0;
-            },
-            [](const hitch::PointSettings* settings,Address a,Address b) -> Address {
-                assert(a!=b && !active && settings->enabled==1 && !settings->space);
-                assert(std::abs(settings->a.y+.04)<.0001 && std::abs(settings->b.z-5.58)<.001);
-                return 123;
-            },
-            [](Address m,Address* joint,int count) {
-                assert(m==system+0x350 && *joint==123 && count==1 && !active);
-                ++active;
-            },
-            [](Address m,Address* joint,int count) {
-                assert(m==system+0x350 && *joint==123 && count==1 && active==1);
-                --active;
-            }
-        };
-        auto advance=[&]() {
-            assert(updatePhysics(system,1.f/60,1,4,7)==0 && !active);
-        };
-        owners.put(4,1);
-        pedal(8,0,0,0);
-        advance();
-        assert(request("pf_link")==-1 && request("pf_lock")==0);
+        owners.put(0,0);
         owners.put(4,0);
-        pedal(9,0,0,0);
-        assert(request("pf_link")==0 && request("pf_lock")==1 && request("pf_link")==3);
-        assert(request("pf_park")==0);
-        advance();
-        pedal(10,1,0,1);
-        assert(calls==1 && request("pf_link")==2 && prairie_pin_v4(world.addr(),current)==2);
-        // The old optical test now fails. No S, no release.
-        pose(b,0,{0,1.1,-1.63});
-        pedal(11,1,1,0);
-        advance();
-        assert(request("pf_link")==2 && calls==2);
-        current=0;
-        world.put(0x162fc,12u);
-        callback(world.addr());
-        advance();
-        assert(calls==3);
-        current=truck.addr();
-        pedal(13,0,0,0);
-        assert(request("pf_link")==2 && request("pf_free")==0);
-        advance();
-        assert(calls==3 && request("pf_link")==0);
-        pose(b,0,{0,.58,0});
-        bed.name(8,"delivered_sc_fw_deck");
-        b.bytes.resize(0x100);
-        bed.rows(0x1d80,b,0x100);
-        pedal(14,0,0,0);
-        assert(request("pf_lock")==1);
-        advance();
-        assert(request("pf_link")==1 && calls==4);
-        chassis.put(0x80,0x2000001u);
-        advance();
-        assert(request("pf_link")==0 && calls==4);
-        hitch::physics={};
+        world.put(0x14b24,0);
+        world.put(0x14bd4,0);
+        auto input=[&](unsigned tick,float hand,float want) {
+            world.put(0x162fc,tick);
+            callback(world.addr());
+            seat.put(0x50,-1.f);
+            seat.put(0x54,.4f);
+            seat.put(0x58,.5f);
+            seat.put(0x5c,0.f);
+            seat.put(0x60,hand);
+            mix(current,seat.bytes.data());
+            float values[5];
+            std::memcpy(values,received+0x50,sizeof values);
+            assert(values[0]==-1 && values[1]==.4f && values[2]==.5f && values[3]==0);
+            assert(values[4]==want && request("pf_hand")==hand);
+        };
+        input(1,0,0);
+        assert(request("pf_b16g")==-100 && request("pf_ga40")==-999);
+        truck.put(0x1158,bed.addr()+0x1a60);
+        input(2,0,0);
+        assert(request("pf_b16g")==-100);
+        bed.put(0x1050,current);
+        input(3,0,0);
+        assert(request("pf_b16g")==0 && request("pf_ga40")==40);
+        input(4,0,1);
+        assert(request("pf_ga40")==40);
+        input(5,-1,-1);
+        assert(request("pf_ga00")==0);
+        input(7,0,0); // skipped tick
+        assert(request("pf_ga40")==40);
+        owners.put(4,1);
+        input(8,0,0);
+        assert(request("pf_b16g")==-100);
+        owners.put(4,0);
+        input(9,0,0);
+        assert(request("pf_ga40")==40);
+        truck.put(0x1158,Address(0));
+        input(10,0,0);
+        assert(request("pf_b16g")==-100);
+        truck.put(0x1158,bed.addr()+0x1a60);
         bed.name(8,"delivered_sc_g14");
-        pedal(15,0,0,0);
-        assert(request("pf_hreg")==30);
+        input(11,.7f,.7f);
+        assert(request("pf_b16g")==-100);
         ::roster.clear();
-        std::cout<<"C600 Mac receiver recognition, reverse assist and manual escape passed\n";
+        std::cout<<"C600 native tow, B16 outlet, driver priority and disconnection passed\n";
     }
     current=1;
     callback(world.addr()); // inaccessible data must not crash or reuse a target

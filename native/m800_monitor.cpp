@@ -19,7 +19,7 @@ uintptr_t ml_slide();
 int ml_hook(uintptr_t,const uint8_t*,void*,void**);
 }
 
-#include "fifth_wheel.hpp"
+#include "hitch_site.hpp"
 namespace hitch=prairie::hitch;
 
 namespace {
@@ -56,7 +56,7 @@ struct Reader {
 std::atomic<bool> enabled{true}, reset{true};
 // SDK callbacks for this build's named lever reader and seat input mixer.
 // The original callbacks own all game state. Only pass a local copy of
-// the driver's input when reducing a pedal or a single D9 belt request.
+// the driver's input for pedal, track or rear outlet assistance.
 using Lever=bool (*)(Address,const char*,size_t,double*,uint8_t*);
 using Mix=void (*)(Address,const void*);
 Lever originalLever=nullptr;
@@ -65,40 +65,13 @@ Mix originalMix=nullptr;
 // both derivatives so each call only measures one elevation.
 using SurveyHeight=bool (*)(Address,int,float,float,float*,float*,float*);
 SurveyHeight surveyHeight=nullptr;
-thread_local Address lastSystem=0;
-uint32_t updatePhysics(Address system,float dt,int steps,Address allocator,Address jobs) {
-    lastSystem=system;
-    if (!enabled || reset || !(dt>0 && dt<=.12f)) {
-        if (!enabled || reset) hitch::maintain(0,true);
-        return hitch::physics.update(system,dt,steps,allocator,jobs);
-    }
-    return hitch::solve(system,dt,steps,allocator,jobs);
-}
-bool installFifth(Address base) {
-    constexpr uint8_t update[]={0xe9,0x23,0xb9,0x6d,0xfc,0x6f,1,0xa9,0xfa,0x67,2,0xa9,0xf8,0x5f,3,0xa9};
-    constexpr uint8_t create[]={0xf6,0x57,0xbd,0xa9,0xf4,0x4f,1,0xa9,0xfd,0x7b,2,0xa9,0xfd,0x83,0,0x91};
-    constexpr uint8_t add[]={0xfc,0x6f,0xba,0xa9,0xfa,0x67,1,0xa9,0xf8,0x5f,2,0xa9,0xf6,0x57,3,0xa9};
-    constexpr uint8_t remove[]={0xfa,0x67,0xbb,0xa9,0xf8,0x5f,1,0xa9,0xf6,0x57,2,0xa9,0xf4,0x4f,3,0xa9};
-    auto match=[base](Address offset,const uint8_t* expected) {
-        uint8_t bytes[16];
-        return Reader{}.copy(base+offset,bytes,16) && !std::memcmp(bytes,expected,16);
-    };
-    void* original=nullptr;
-    if (!match(0xf92350,create) || !match(0xf6bb14,add) || !match(0xf6be44,remove) ||
-        ml_hook(base+0xfa7d18,update,reinterpret_cast<void*>(updatePhysics),&original)) return false;
-    hitch::physics={reinterpret_cast<hitch::Update>(original),
-                    reinterpret_cast<hitch::Create>(base+0xf92350),
-                    reinterpret_cast<hitch::Manage>(base+0xf6bb14),
-                    reinterpret_cast<hitch::Manage>(base+0xf6be44)};
-    return true;
-}
 struct RoadFrame {
     Address site=0,machine=0;
     uint32_t tick=0;
-    prairie::hitch::Guide receiver{};
-    hitch::Candidate candidate{};
-    bool localDriver=false,secure=false,nextSecure=false;
-    bool tractor=false,approach=false,hold=false,nextApproach=false,nextHold=false,nextSlow=false,slow=false;
+    bool tractor=false;
+    Address towLink=0;
+    double gateDegrees=-100;
+    float spool=0,nextSpool=0,manual=0;
     prairie::Profile profile{};
     prairie::Surface surface{};
     prairie::BladeGrade design{};
@@ -171,16 +144,14 @@ void mix(Address machine,const void* input) {
     std::memcpy(local,input,sizeof local);
     std::memcpy(&road.raw,local+pedal,sizeof(float));
     if (road.tractor) {
-        // Only the next input after an explicit script request. Never add
-        // throttle, steer, hold forward outside the lift or release the brake.
-        const bool creep=road.approach && road.receiver.cue!=prairie::hitch::Cue::hidden &&
-                         road.receiver.along<2 && std::abs(road.receiver.side)<1.2;
-        const bool stop=road.hold || (road.approach && road.receiver.pickup) ||
-                        (creep && road.slow);
-        if (road.secure || (road.raw<=0 && road.raw>=-1 && (stop || (creep && road.raw<-.22f)))) {
-            const float reverse=(road.secure || stop) ? 0.f : -.22f, brake=1.f;
-            std::memcpy(local+pedal,&reverse,4);
-            if (stop || road.secure) std::memcpy(local+0x58,&brake,4);
+        // The driver owns T, throttle, steering and brakes. Only add flow
+        // at a neutral rear outlet, on the same coupled B16 as last tick.
+        std::memcpy(&road.manual,local+0x60,4);
+        float connect;
+        std::memcpy(&connect,local+0x5c,4);
+        if (road.spool && std::abs(road.manual)<.001f && connect==0 && road.towLink &&
+            hitch::tow(machine)==road.towLink && road.gateDegrees>=-2) {
+            std::memcpy(local+0x60,&road.spool,4);
             originalMix(machine,local);
         } else originalMix(machine,input);
     } else if (road.feeding) {
@@ -235,32 +206,15 @@ bool lever(Address context,const char* key,size_t n,double* out,uint8_t* toggle)
     double value=0;
     float offset=0;
     if (road.tractor) {
-        const auto& guide=road.receiver;
-        if (name=="pf_hreg") {
-            // 30 empty, 31 approaching, 32 in range, 33 inserted. Only pf_link confirms a lock.
-            value=guide.seated ? 33 : guide.pickup ? 32 :
-                  guide.cue==prairie::hitch::Cue::hidden ? 30 : 31;
-        } else if (name=="pf_link") {
-            auto* p=hitch::findPin(caller);
-            value=p ? (p->ready() ? int(p->socket.circuit) : 3) :
-                  (hitch::physics.update && road.localDriver ? 0 : -1);
-        } else if (name=="pf_lock") {
-            if (road.localDriver && guide.seated && lastSystem) {
-                const auto world=hitch::read<Address>(context+0x10);
-                Address engine=0,system=0;
-                Reader r;
-                if (world && r.copy(world+0x28,&engine,8) && engine &&
-                    r.copy(engine+0x38,&system,8) && system==lastSystem)
-                    value=hitch::capture(road.site,system,caller,road.candidate,road.tick);
-            }
-        } else if (name=="pf_free") {
-            if (auto* p=hitch::findPin(caller)) p->clear("driver");
-        } else if (name=="pf_park") road.nextSecure=true;
-        else if (name=="pf_harm") road.nextApproach=true;
-        else if (name=="pf_slow") road.nextSlow=true;
-        else if (name=="pf_halt") road.nextHold=true;
-        else if (name=="pf_hraw") value=road.raw;
-        else return originalLever(context,key,n,out,toggle);
+        if (name=="pf_b16g") value=road.gateDegrees;
+        else if (name=="pf_hand" && road.mixed) value=road.manual;
+        else if (name.substr(0,5)=="pf_ga" && road.gateDegrees>=-2 &&
+                 key[5]>='0' && key[5]<='4' && key[6]>='0' && key[6]<='9') {
+            int code=10*(key[5]-'0')+key[6]-'0';
+            if (code>40) return false;
+            road.nextSpool=(code-20)*.05f;
+            value=code;
+        } else return originalLever(context,key,n,out,toggle);
     } else if (name=="pf_live") value=road.sampled?23:0;
     else if (name=="pf_m800") value=road.mulcher?13:0;
     else if (name=="pf_mtip" && road.mulcher) value=road.head.teeth;
@@ -323,7 +277,6 @@ void step(Address site) {
     static thread_local Observation last;
     const bool changed=reset.exchange(false);
     if (changed) last={};
-    hitch::maintain(site,changed);
     Reader reader;
     const Address machine=ml_controlled(site);
     const Address tick=site+0x162fc;
@@ -338,14 +291,12 @@ void step(Address site) {
         road.site=site;
         road.tractor=true;
         road.tick=hitchTick;
-        road.localDriver=view.soleDriver(site,machine);
-        if (!hitch::findPin(machine)) road.receiver=hitch::closest(site,machine,&road.candidate);
-        if (!changed && prior.tractor && prior.site==site && prior.machine==machine &&
-            hitchTick-prior.tick==1) {
-            road.secure=prior.nextSecure;
-            road.slow=prior.nextSlow;
-            road.hold=prior.nextHold;
-            road.approach=prior.nextApproach;
+        if (auto trailer=hitch::belly(site,machine); trailer && view.soleDriver(site,machine)) {
+            const auto p=hitch::poses(trailer,3);
+            road.gateDegrees=hitch::gateDegrees(hitch::body(p),hitch::body(p+2*0x100));
+            road.towLink=hitch::tow(machine);
+            if (!changed && prior.tractor && prior.site==site && prior.machine==machine &&
+                prior.towLink==road.towLink && hitchTick-prior.tick==1) road.spool=prior.nextSpool;
         }
         return;
     }
@@ -527,7 +478,7 @@ void start(const mach_header* header) {
             originalMix=reinterpret_cast<Mix>(previous);
     }
     if (originalLever && originalMix && reinterpret_cast<Address>(header)==ml_slide()+0x100000000)
-        ml_log("C600 fifth wheel physics=%d",installFifth(reinterpret_cast<Address>(header)));
+        ml_log("C600 native towing, B16 rear outlet assist");
     constexpr uint8_t append[]={0xf6,0x57,0xbd,0xa9,0xf4,0x4f,0x1,0xa9,0xfd,0x7b,0x2,0xa9,0xfd,0x83,0x0,0x91};
     uint8_t actual[sizeof append];
     const Address addLoad=ml_slide()+0x1002cc788;
@@ -551,10 +502,4 @@ extern "C" __attribute__((visibility("default"))) void ml_mod_start(const char*)
 extern "C" __attribute__((visibility("default"))) void ml_mod_switched(int on) {
     reset=true;
     enabled=on!=0;
-}
-
-// Queried by the optional guide on the same site thread.
-extern "C" __attribute__((visibility("default"))) int prairie_pin_v4(Address site,Address truck) {
-    auto* p=hitch::findPin(truck);
-    return enabled && !reset && p && p->site==site ? (p->ready()?int(p->socket.circuit):3) : 0;
 }

@@ -30,6 +30,15 @@ def roundface(x,y,z,r,c):
 def plate_bar(a,b,r,c):
     tube(a,b,r,c,8)
 
+# The body drawings use the hopper centre. Native trailer coordinates
+# start at the midpoint of the tandem, including every mesh part pivot.
+axle_offset=3.49
+def trailer_part(name,origin=(0,0,0)):
+    shift=V((0,0,axle_offset))
+    for paint,triangles in t.faces.items():
+        t.faces[paint]=[tuple(pt+shift for pt in tri) for tri in triangles]
+    part(name,V(origin)+shift if name!='chassis' else (0,0,0))
+
 def wheels(item):
     rig=[]
     radius=item['wheels']['radius']
@@ -37,7 +46,8 @@ def wheels(item):
     w=item['wheels']['width']/2
     for axle in item['axle']:
         y,z=axle['y'],axle['z']
-        for s in (1,-1):
+        # Dirt Town indexes right (-X) first on every axle.
+        for s in (-1,1):
             x=s*axle['track']/2
             name='wheel'+str(len(rig))
             # Revolved carcass, bead, rolled lip and recessed wheel dish.
@@ -74,6 +84,10 @@ def wheels(item):
                     u=j*tau/26
                     box(offset,y+.586*scale*cos(u),z+.586*scale*sin(u),
                         .221,.046*scale,.083*scale,lug,u)
+            # A brass valve and a white torque stripe provide one visual
+            # reference per turn. Keep both tyres on one native wheel part.
+            hub(x+s*w*1.13,y+.228*scale,z,.021*scale,.05,brass,8)
+            box(x+s*w*1.145,y+.12*scale,z,.026,.079*scale,.029,white)
             part(name,(x,y,z))
             rig.append(f'[[road_wheel]]\nwheel = {len(rig)}\npart = "{name}"\n')
     return rig
@@ -195,21 +209,25 @@ def tractor():
             for i in (-1,1):hub(s*1.34,1.36,z+i*.46,.034,.02,orange)
         # The two amber bands line up in a side view at pickup.
         box(s*1.314,1.36,-2.10,.042,.09,.15,yellow)
-    part('truck')
-    box(0,1.13,-2.10,1.30,.10,.98,steel)
+    # Frame-mounted fifth wheel. Twin swept horns open towards the tail.
+    box(0,1.19,-2.10,1.37,.114,1.35,steel)
     for s in sides:
-        upright(s*.344,-2.1,.401,1.126,.093,chrome)
-        box(s*.62,1.13,-2.1,.071,.094,.97,brass)
-    upright(0,-2.1,1.18,1.58,.152,steel2,16)
-    upright(0,-2.1,1.58,1.64,.124,brass,16)
-    part('saddle',(0,1.22,-2.10))
-    upright(0,-2.10,.12,1.48,.065,chrome)
-    upright(0,-2.10,1.48,1.565,.105,brass)
-    part('pushrod',(0,1.56,-2.1))
+        box(s*.455,1.36,-2.10,.171,.32,.795,steel2)
+        hub(s*.55,1.455,-2.1,.113,.224,steel)
+        hub(s*.655,1.455,-2.1,.061,.038,brass)
+        box(s*.366,1.584,-2.00,.56,.132,.76,coal)
+        beam(s*.478,(-2.38,1.584),(-2.875,1.478),.337,.125,coal)
+        for j in range(4):
+            upright(s*.596,-2.59+j*.322,1.247,1.283,.036,chrome,8)
+        upright(s*.45,-2.01,1.643,1.652,.105,steel2,16)
+    box(0,1.58,-1.72,.38,.133,.212,coal)
+    plate_bar((.51,1.488,-2.2),(.862,1.488,-2.2),.024,steel)
+    plate_bar((.862,1.488,-2.2),(.862,1.488,-2.38),.032,yellow)
+    part('truck')
     return wheels(truck)
 
 def trailer():
-    chassis(bed['axle'])
+    chassis([dict(a,z=a['z']-axle_offset) for a in bed['axle']])
     ivory,edge='EEE9D8','B9BDB4'
     for s in sides:
         # Continuous main sill, closed rear bolster and goose-neck webs.
@@ -220,20 +238,15 @@ def trailer():
         plate(s*.94,.135,[(2.01,1.39),(3.32,1.39),(5.4,1.74),(5.4,1.99),(2.84,1.99)],green)
         beam(s*.94,(3.30,1.40),(5.38,1.75),.19,.064,shadow)
         box(s*.59,1.84,5,.34,.24,1.08,steel2)
-        tube((s*.508,1.62,4.677),(s*.902,1.62,5.703),.101,yellow,8)
         box(s*1.01,1.87,5,.025,.208,.15,yellow)
         box(s*.689,1.84,5.495,.115,.21,.122,brass)
         # Two braced square drop legs, pads and cross shaft.
         x=s*.91
-        box(x,.54,2.50,.151,.91,.151,rim)
-        box(x,1.13,2.50,.214,1.04,.214,shadow)
-        box(x,.65,2.50,.236,.107,.236,green)
-        box(x,.08,2.50,.38,.12,.44,steel2)
-        box(x,.164,2.50,.222,.056,.29,steel)
-        beam(x,(2.5,.74),(2.04,1.47),.072,.08,steel)
-        plate_bar((x,.74,2.5),(0,1.62,2.5),.035,steel)
+        box(x,1.32,2.50,.214,.74,.214,shadow)
+        box(x,.997,2.50,.236,.094,.236,green)
+        beam(x,(2.5,1.06),(2.04,1.47),.072,.08,steel)
+        plate_bar((x,1.06,2.5),(0,1.62,2.5),.035,steel)
         hub(x,1.05,2.5,.106,.25,steel)
-        for y in (.26,.395,.53):hub(x+s*.078,y,2.50,.023,.013,coal)
         # Front and rear gravel guards, mudflaps and under-run bar.
         for z in (-1.63,-5.305):
             box(s*1.01,.68,z,.58,.856,.058,black)
@@ -253,13 +266,13 @@ def trailer():
     hub(0,1.05,2.5,.035,2.33,steel)
     beam(1.17,(2.50,1.05),(2.29,.85),.035,.039,rim)
     hub(1.21,.85,2.29,.031,.14,black)
-    # Receiver sleeve guides the inner rod when the saddle is raised.
-    upright(0,5,1.92,2.30,.176,steel,16)
-    upright(0,5,2.22,2.31,.196,steel2,16)
-    box(0,1.845,5.47,.84,.23,.22,steel)
-    box(0,1.84,4.51,.84,.24,.18,steel)
-    box(0,1.62,4.68,1.14,.20,.16,steel2)
-    box(0,1.969,5,1.53,.06,.72,steel2)
+    # Downward-facing kingpin and flat rubbing plate at the hitch plane.
+    box(0,1.71,5,1.56,.12,.98,steel)
+    upright(0,5,1.595,1.65,.088,steel2,16)
+    upright(0,5,1.51,1.595,.048,chrome,16)
+    upright(0,5,1.46,1.51,.076,brass,16)
+    for x in (-.57,.57):
+        for z in (4.68,5.32):upright(x,z,1.64,1.66,.031,chrome,8)
     for z in (-5.26,-3.51,-2.23,2.51,3.5):box(0,1.50,z,2.36,.21,.117,steel2)
     box(0,1.82,-5.26,2.50,.49,.15,green)
     box(0,.86,-5.42,2.44,.28,.26,shadow)
@@ -279,15 +292,22 @@ def trailer():
     for x in (-.91,.91):box(x,1.831,5.54,.50,.292,.125,shadow)
     for s in sides:
         roundface(s*.81,1.83,5.62,.066,red if s<0 else '4489B8')
-    part('chassis')
+    trailer_part('chassis')
+    for s in sides:
+        x=s*.91
+        box(x,1.62,2.50,.15,1.30,.15,rim)
+        box(x,.91,2.50,.38,.12,.44,steel2)
+        box(x,.994,2.50,.222,.056,.29,steel)
+        for y in (1.10,1.23,1.36):hub(x+s*.078,y,2.50,.023,.013,coal)
+    trailer_part('legs',(0,.91,2.5))
     # Straight side sheets with a long, reinforced top rail. The lower
     # cheeks are tapered in elevation to meet the sloping floor sheets.
     for sh in bed['body'][1]['shape'][:4]:
-        box(*sh['at'],*(2*d for d in sh['box']),ivory,radians(sh.get('rot_deg',[0])[0]))
+        box(*sh['at'][:2],sh['at'][2]-axle_offset,*(2*d for d in sh['box']),ivory,radians(sh.get('rot_deg',[0])[0]))
     for s in sides:
         box(0,3.50,s*2.94,2.60,.105,.166,green)
-        plate(s*1.22,.12,[(-.37,.66),(.37,.66),(3.01,2.18),(3.01,3.49),
-                            (-3.01,3.49),(-3.01,2.18)],ivory)
+        plate(s*1.22,.12,[(-.37,.90),(.37,.90),(3.01,2.42),(3.01,3.49),
+                            (-3.01,3.49),(-3.01,2.42)],ivory)
         # Exterior skirt hides the working crank between the two sheets.
         plate(s*1.362,.046,[(-5.29,1.64),(4.47,1.64),(4.47,2.02),
                               (3.02,3.50),(-3.02,3.50),(-5.29,2.02)],ivory)
@@ -310,36 +330,30 @@ def trailer():
         logo(s,-1.91,2.58,1.415,1.355,.213,'PRAIRIE')
         box(s*1.391,2.55,2.23,.025,.36,.988,shadow)
         logo(s,2.23,2.55,1.415,.67,.245,'B16')
-        hub(s*1.339,3.24,0,.127,.172,steel)
-        hub(s*1.44,3.24,0,.066,.064,brass,12)
+        hub(s*1.339,3.48,0,.127,.172,steel)
+        hub(s*1.44,3.48,0,.066,.064,brass,12)
         for z in (-4.95,-3.46,-1.87,2.63,4.30):
             hub(s*1.432,1.775,z,.044,.053,orange if z>-4 else red)
         for end in sides:
-            beam(s*1.255,(end*.37,.68),(end*1.78,1.49),.065,.071,edge)
+            beam(s*1.255,(end*.37,.92),(end*1.78,1.73),.065,.071,edge)
     # Open roll tarp leaves the entire mouth accessible to a loader.
     tube((-1.29,3.65,-3.19),(-1.29,3.65,3.21),.105,coal,20)
     for z in (-3.08,3.08):
         box(-1.29,3.58,z,.169,.277,.081,steel)
         roundface(-1.29,3.65,z*1.05,.067,rim)
-    part('bin',(0,1.63,0))
-    box(0,.59,0,2.47,.15,.86,steel2)
+    trailer_part('bin',(0,1.63,0))
+    box(0,.83,0,2.47,.15,.86,steel2)
     for s in sides:
-        # Low dog-leg levers run inside the skirt and turn about the pin.
         x=s*1.314
-        beam(x,(0,3.24),(0,.571),.062,.153,steel)
-        beam(x,(0,1.59),(3.21,1.59),.062,.144,steel)
-        beam(x,(3.21,1.59),(4.57,2.46),.062,.14,steel)
-        beam(x,(4.57,2.46),(5,2.46),.062,.139,steel)
-        box(s*1.247,.566,0,.204,.117,.229,steel)
-        plate(x,.074,[(-.43,.53),(.43,.53),(.31,1.14),(0,1.47),(-.31,1.14)],green)
-        hub(x,1.1,0,.071,.105,brass,10)
-    box(0,2.46,5,2.68,.145,.18,shadow)
-    box(0,2.46,5,1.10,.19,1.20,steel)
-    part('sector',(0,3.24,0))
+        beam(x,(0,3.48),(0,.811),.062,.153,steel)
+        box(s*1.247,.806,0,.204,.117,.229,steel)
+        plate(x,.074,[(-.43,.77),(.43,.77),(.31,1.38),(0,1.71),(-.31,1.38)],green)
+        hub(x,1.34,0,.071,.105,brass,10)
+    trailer_part('sector',(0,3.48,0))
     return wheels(bed)
 
 # Keep each station mesh in its own local frame. Compose the preview
-# from those very triangles with the saddle extended under the receiver.
+# with the fixed fifth wheel and kingpin at the same point.
 first=tractor()
 tractor_objects=list(scene.objects)
 finish(first,'tractor.toml','c600.mesh','C600.jpg','sc_c600.jpg',(9,-10,4.57),(0,-.18,1.62))
@@ -351,13 +365,12 @@ second=trailer()
 trailer_objects=[obj for obj in scene.objects if obj not in old]
 for obj in list(scene.objects):
     if obj not in trailer_objects and obj not in tractor_objects: bpy.data.objects.remove(obj,do_unlink=True)
-finish(second,'trailer.toml','b16.mesh','B16.jpg','sc_b16.jpg',(12.2,11.3,6.82),(0,-.25,1.68))
+finish(second,'trailer.toml','b16.mesh','B16.jpg','sc_b16.jpg',(12.2,11.3-axle_offset,6.82),(0,-.25-axle_offset,1.68))
 for ob in tractor_objects:
     ob.hide_render=False
-    if ob.name.split('.')[0] in ('saddle','pushrod'): ob.location.z=.92
+
 for ob in trailer_objects:
-    tilt=t.Matrix.Rotation(-.064,4,'X')
-    ob.matrix_world=t.Matrix.Translation((0,7.00,.25)) @ tilt
+    ob.location.y=7.10+axle_offset
 cam=scene.camera
 bpy.ops.object.light_add(type='AREA',location=(5,9,8))
 fill=bpy.context.object

@@ -29,45 +29,37 @@ inline Frame body(Addr pose) {
     };
     return {read<Vec>(pose+0xc0),axis(pose+0x80),axis(pose+0xa0)};
 }
-inline bool receiver(Addr machine,Socket& socket) {
-    if (named(machine,"delivered_sc_b16")) {
-        socket={{0,1.52,5},.21,Circuit::belly,0};
-        return true;
-    }
-    // Opt in with sc_fw_<1..6 chars> for the standard neck. Register
-    // different bearing offsets/body indices explicitly above.
-    constexpr char prefix[]="delivered_sc_fw_";
-    if (!machine) return false;
-    const auto n=read<unsigned char>(machine+8+23);
-    if (n<sizeof prefix || n>22 ||
-        std::memcmp(reinterpret_cast<const void*>(machine+8),prefix,sizeof prefix-1)) return false;
-    socket={};
-    return true;
-}
-struct Candidate {
-    Addr trailer=0;
-    Socket socket{};
-};
-inline Guide closest(Addr site,Addr truck,Candidate* selected=nullptr) {
-    if (selected) *selected={};
-    if (!named(truck,"delivered_sc_c600")) return {};
-    auto t=poses(truck,2);
-    if (!t) return {};
-    auto cab=body(t),saddle=body(t+0x100);
+// CF5E3BC2 machine.towing() tests the truck's link. The game records
+// the carrier on the trailer when coupling and clears it on release.
+inline Addr tow(Addr truck) { return read<Addr>(truck+0x1158); }
+inline Addr carrier(Addr bed) { return read<Addr>(bed+0x1050); }
+inline Addr belly(Addr site,Addr truck) {
+    if (!truck || !tow(truck)) return 0;
     size_t count=0;
-    auto roster=ml_machines(site,&count);
+    auto* list=ml_machines(site,&count);
+    if (!list || count>4096) return 0;
+    for (size_t i=0;i<count;++i) {
+        auto bed=list[i];
+        if (bed && tow(truck)==bed+0x1a60 && named(bed,"delivered_sc_b16") &&
+            carrier(bed)==truck && poses(bed,3))
+            return bed;
+    }
+    return 0;
+}
+inline Guide closest(Addr site,Addr truck) {
+    if (!named(truck,"delivered_sc_c600") || tow(truck)) return {};
+    auto t=poses(truck);
+    if (!t) return {};
+    size_t n=0;
+    auto* list=ml_machines(site,&n);
     Guide best;
-    if (!roster || count>4096) return best;
-    for (size_t i=0;i<count;i++) {
-        Socket socket;
-        if (!receiver(roster[i],socket)) continue;
-        auto b=poses(roster[i],socket.index);
-        if (!b) continue;
-        auto g=measure(cab,saddle,body(b+socket.index*0x100),socket);
-        if (g.cue!=Cue::hidden && (best.cue==Cue::hidden || g.distance<best.distance)) {
-            best=g;
-            if (selected) *selected={roster[i],socket};
-        }
+    if (!list || n>4096) return best;
+    for (size_t i=0;i<n;++i) {
+        if (!named(list[i],"delivered_sc_b16") || carrier(list[i])) continue;
+        auto p=poses(list[i],3);
+        if (!p) continue;
+        auto g=measure(body(t),body(p));
+        if (g.cue!=Cue::hidden && (best.cue==Cue::hidden || g.distance<best.distance)) best=g;
     }
     return best;
 }

@@ -41,11 +41,14 @@ def check_mod(base):
     assert mod['format']==2 and mod['id']==base.name
     for item in mod['item']:
         d = read(item['file'])
-        voice, = d['engine_voice']
-        assert voice['engine']==d['engine'][0]['name']
-        assert 0<voice['gain']<=.16 and 0<=voice['turbo']<=.1
-        assert 0<=voice['fan']<=.05 and 1<=voice['mode_q']<=4
-        assert 850<=voice['outlet_hz']<=1500
+        if 'tow_eye' in d:
+            assert not any(k in d for k in ('seat','engine','engine_voice','wheel_drive','road_drive'))
+        else:
+            voice, = d['engine_voice']
+            assert voice['engine']==d['engine'][0]['name']
+            assert 0<voice['gain']<=.16 and 0<=voice['turbo']<=.1
+            assert 0<=voice['fan']<=.05 and 1<=voice['mode_q']<=4
+            assert 850<=voice['outlet_hz']<=1500
         parts = check_mesh(base/d['model']['file'])
         bodies = {b['name']: b for b in d['body']}
         assert all(parts[b['part']]==-1 for b in bodies.values())
@@ -70,7 +73,7 @@ def check_mod(base):
         for axle in d.get('axle',[]):
             body = bodies[axle['body']]
             assert 'cut' not in body and not body.get('bears')
-        for j in d['joint']:
+        for j in d.get('joint',[]):
             assert j['parent'] in bodies and j['child'] in bodies
             if j['kind']=='gimbal':
                 order = []

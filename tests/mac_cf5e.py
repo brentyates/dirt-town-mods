@@ -4,21 +4,15 @@ import math
 import struct
 import sys
 from unicorn import UC_HOOK_CODE
-from mac_controls import BASE, RETURN, arm
-from mac_fifth import Fifth, check
+from mac_controls import BASE, Retail, arm
 from mac_game import SITE, CELLS, MACHINE
 
-class Current(Fifth):
+class Current(Retail):
     build='6dc96d1959803fa654f6718f1752d2c1365b40f09ce1ab11c95c2fece80777ff'
     core_ranges=()
-    allocator,vtable=0x13c4048,0x1366d98
-    mutex=(0x1151054,0x1151060)
-    create,add,remove=0xf92350,0xf6bb14,0xf6be44
-    setup,velocity,position=0xf92a70,0xf92cf0,0xf92e8c
     extra_ranges=(
-        (create,0xf92638),(setup,0xf9302c),(0xf69b30,0xf6a0e8),
-        (0xf6acbc,0xf6b18c),(add,0xf6bf50),(0x1202000,0x1205000),
-        (allocator,allocator+8),(vtable,vtable+160),
+        (0x3f4408,0x3f4684),(0x1796d8,0x1796f4),(0x171b98,0x171ba8),
+        (0x1786c0,0x1788b4),(0x17b6f8,0x17b738),(0x1346000,0x1347000),
         (0x8bc700,0x8bc870),(0x6340b0,0x6342b8),
         (0x15c660,0x15c9dc),(0x17c008,0x17c1e0),
         (0x2cc788,0x2cc8d0),(0x13702e8,0x13702f0),
@@ -85,9 +79,69 @@ class Current(Fifth):
         assert self.read(storage,'I28x3d8xf')==(177,10,12,14,300)
         print('Retail wood queue append passed with preallocated storage')
 
+    def hitch(self,root):
+        """Execute the installed trailer selector and its own eye/pose accessors."""
+        import tomllib
+        rig=tomllib.loads((root/'c600.toml').read_text())
+        trailer=tomllib.loads((root/'b16.toml').read_text())
+        row=trailer['tow_eye']
+        spec,pose,roster,truck,bed=0x60000,0x61000,0x62000,0x63000,0x66000
+        pin,output,context=roster+64,roster+128,roster+192
+        interface=bed+0x1a60
+        # Rebase only the virtual slots used in this call. The bodies and
+        # poses are private guest fixtures. No in-process game pointers.
+        for table,slots in ((0x1346168,{0x2f8:0x1796d8}),
+                            (0x13460b8,{0x10:0x1786c0,0x20:0x171b98,0x30:0x1786d8,0x68:0x178894})):
+            for slot,method in slots.items():
+                addr=BASE+table+slot
+                assert self.read(addr,'I')[0]==method
+                self.put(addr,'Q',BASE+method)
+        self.put(roster,'3Q',roster+32,1,1)
+        self.put(roster+32,'Q',bed)
+        self.put(bed,'Q',BASE+0x1346168)
+        self.put(interface,'Q',BASE+0x13460b8)
+        self.put(interface+0x28,'Q',bed)
+        self.put(bed+0x1a90,'B',1)
+        self.put(bed+0x1048,'B',1)
+        self.put(bed+0x1d70,'Q',spec)
+        self.put(bed+0x1d80,'3Q',pose,4,4)
+        self.put(spec+0x810,'4f2f',*row['eye'],0,row['reach'],row['reach_y'])
+        self.put(pose+0x20,'12f',1,0,0,0,0,1,0,0,0,0,1,0)
+        self.put(pose+0x60,'3d',0,0,0)
+        self.put(context+8,'Q',truck)
+        tx,ty,tz=rig['hitch'][0]['at']
+        count=accepted=0
+        for yaw in (0,20,50,65,90):
+            a=math.radians(yaw)
+            direction=struct.unpack('<QQ',struct.pack('<4f',math.sin(a),0,math.cos(a),0))
+            for x in (-.75,-.45,0,.45,.75):
+                for z in (-.75,-.4,0,.4,.75):
+                    for y in (-.5,-.3,0,.3,.5):
+                        self.put(pin,'3d',tx+x,ty+y,10.59+tz+z)
+                        self.cpu.reg_write(arm.UC_ARM64_REG_X8,output)
+                        self.call(0x3f4408,roster,pin,*direction,0)
+                        code,candidate=self.read(output,'I4xQ')
+                        good=math.hypot(x,z)<=row['reach'] and yaw<=60 and abs(y)<=row['reach_y']
+                        assert (code==1)==good,(x,z,y,yaw,code)
+                        if good: assert candidate==interface
+                        accepted+=good
+                        count+=1
+        self.put(pin,'3d',0,ty,10.59+tz)
+        for coupled in (False,True,False):
+            self.put(truck+0x1158,'Q',interface if coupled else 0)
+            self.put(bed+0x1050,'Q',truck if coupled else 0)
+            for vehicle,fn in ((truck,0x17b6f8),(bed,0x17b70c)):
+                self.put(context+8,'Q',vehicle)
+                self.call(fn,context)
+                assert self.cpu.reg_read(arm.UC_ARM64_REG_X0)==int(coupled)
+            self.cpu.reg_write(arm.UC_ARM64_REG_X8,output)
+            self.call(0x3f4408,roster,pin,0,0x3f800000,0)
+            assert self.read(output,'I')[0]==int(not coupled)
+        print(f'Retail native tow selection passed {count} approaches ({accepted} accepted), occupancy and release')
+
 if __name__=='__main__':
     game=Current(Path(sys.argv[1]))
     game.controls()
     game.wood()
     game.terrain()
-    check(game)
+    game.hitch(Path(__file__).resolve().parents[1]/'src/sc_iron')

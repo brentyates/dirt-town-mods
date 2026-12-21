@@ -28,7 +28,7 @@ With a C++17 compiler available as `c++`, verification also tests the [offline M
 
 The verification command rebuilds the releases, unpacks each ZIP into a temporary directory, checks the models and configuration, and runs offline controller simulations. Set `LUA` to a specific interpreter if needed. The [earlier Flower Hill test](docs/engineering.md#flower-hill-drive-on-mac) covered PS14 driving, grade control, loading and discharge. G14 v17 and PS14 v33 still need live grade checks.
 
-On Mac build `CF5E3BC2`, `python3 verify.py --retail` checks the terrain sampler, seat mixer, named controls, wood queue and fifth-wheel physics using [isolated game routines](tests/mac_cf5e.py). The following D9 replay requires the earlier `D2C66119` build. On that build, run `python3 verify.py --retail` to produce `build/d9-push.html`. Compare Soft ground with Belly support at the same time on the slider. The [course search](docs/engineering.md#repeating-the-search) evaluates 216 controller settings across the six machines. See [D9 push test and fleet control changes](docs/engineering.md#d9-push-test-and-fleet-control-changes) for the measurements and model limits.
+On Mac build `CF5E3BC2`, `python3 verify.py --retail` checks the terrain sampler, seat mixer, named controls, wood queue and native trailer selection using [isolated game routines](tests/mac_cf5e.py). The following D9 replay requires the earlier `D2C66119` build. On that build, run `python3 verify.py --retail` to produce `build/d9-push.html`. Compare Soft ground with Belly support at the same time on the slider. The [course search](docs/engineering.md#repeating-the-search) evaluates 216 controller settings across the six machines. See [D9 push test and fleet control changes](docs/engineering.md#d9-push-test-and-fleet-control-changes) for the measurements and model limits.
 
 ## Following grade sticks
 
@@ -43,7 +43,7 @@ Use **Left Shift + /** for terrain smoothing on the D9, G14, PS14 or PB600 with 
 | ZIP in `dist/` | Contents |
 | --- | --- |
 | Prairie-Dig-B410-v1-Mac | 4×4 backhoe loader with parallel lift, stabilizers and folding rear arm |
-| Prairie-Iron-C600-B16-v4-Mac | Separate C600 6×6 gravel tractor and B16 tridem belly dump with adjustable road spreading |
+| Prairie-Iron-C600-B16-v5-Mac | Separate C600 6×6 gravel tractor and B16 tandem belly dump with native coupling, trailer brakes and adjustable road spreading |
 | Prairie-Rockhound-R30-v5-Mac | Tracked rock picker with a 3 m comb, manual sweeper and a high-dump hopper |
 | Prairie-Channel-T320-v12-Mac | 1 m chain trencher with progressive digging, stall relief, cross-levelling and left discharge |
 | Prairie-D9-v22-Mac | High-drive crawler with semi-U blade, automatic bite reduction and compact rear counterweight |
@@ -75,17 +75,15 @@ Reach out with **E**, lower with **K**, then draw in with **Q** while curling wi
 
 ### Prairie Iron C600 and B16
 
-Order **both** machines at the station. Drive the C600. Use a clear, level pad and line up straight. The B16 has a small auxiliary drive for station delivery. Use the tractor for hauling.
+Order the C600 and B16 separately at the station on Steam build 27535554. Drive the C600 with the arrows and **Space** for brakes. The B16 has no driver seat. The game now couples the vehicles and operates the trailer brakes and hydraulic circuit. Install matching v5 Fleet and Hitch plugins for the optional Mac spread controller and alignment display.
 
-1. On a solo site with the updated Mac fleet plugin, **tap W once** and back slowly toward the narrow end of the trailer. Steer the dot into the ring. The tractor brakes, lifts and locks. Release reverse and wait for **B16 Locked** and the lift to finish before driving away.
-2. The joint pivots on hills and turns. Try an empty turn before loading. After reloading a map, tap **W** again to lock a rig parked together. The lock lives only in the current simulation.
-3. Press **/** to arm road spreading. Start near walking speed, around 3–4 km/h. Try a small load of crushed rock at the default **6/20**. Press **.** to open farther if the strip is thin or broken, or **,** to reduce flow if it piles up. The numbers adjust the gate opening. No setting has been calibrated for a specific material.
-4. Spread mode opens farther as you accelerate, starts closing when you stop or back up and limits operation to 4 m/s (14.4 km/h). Allow for hydraulic travel. Press **/** again before the end of a pass to retract fully.
-5. For manual dumping, tap or hold **Q** to open and **E** to close. Either takes over from spread mode. Release to hold the plunger. To uncouple, stop on level ground, tap **S**, wait until the trailer rests on the pads and the saddle is fully down, then pull straight away.
+1. Back the slotted fifth wheel under the downward kingpin. The amber marks line up in side view. Stop on level ground and tap **T** once. Wait for confirmation. **W/S** no longer operate a saddle.
+2. Check the landing legs. If extended, get out and operate the **Trailer jack** control by the left crank until both feet retract. Adjust the same legs if the nose is too high or too low to couple.
+3. Hold **Q** to open the B16 gate or **E** to close it. Release to hold. These work the native rear outlet on any compatible hydraulic trailer. Hitch height and neck clearance still have to fit the truck.
+4. For automatic B16 spreading on Mac, press **/** and drive forward. Try 3–4 km/h at the default **6/20**. Use **,** and **.** to decrease and increase the opening. The target varies with speed. Stopping, reversing or exceeding 4 m/s commands closure. Allow time for the gate to move. Press **/** again to close and cancel. Either manual direction takes over immediately.
+5. Before dropping a trailer, fully close the gate, park on level ground, extend the legs to support the nose and tap **T**. Pull forward only after release.
 
-**S** cancels an approach. At rest it closes the gate, releases the lock and lowers the saddle. The B16 controls operate only with the matching trailer. Other [compatible fifth-wheel trailers](docs/engineering.md#c600-v4-locking-fifth-wheel) have towing only. Without the fleet plugin, W and S manually cycle the saddle and the B16 relies on contact alone. That mode has no lock.
-
-The tractor has no measurement of gravel flow or finished depth. A second B16 cannot attach behind the first. [Design and test limits](docs/engineering.md#prairie-iron-c600-and-b16).
+The automatic setting controls gate angle. Road thickness depends on load, material, speed and soil. See [the v5 design and test limits](docs/engineering.md#prairie-iron-c600-and-b16).
 
 ### Prairie Rockhound R30 v5
 

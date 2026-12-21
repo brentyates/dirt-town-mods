@@ -5,11 +5,9 @@
 #include "hitch_site.hpp"
 #include <imgui.h>
 #include <algorithm>
-#include <dlfcn.h>
 #include <chrono>
 #include <cstdio>
 #include <mutex>
-#include <string>
 
 static_assert(IMGUI_VERSION_NUM==19290);
 namespace {
@@ -19,26 +17,21 @@ std::mutex lock;
 Guide latest;
 double observed=0,checked=0,lastLog=0;
 int pin=0;
-using Status=int (*)(Addr,Addr);
-Status status=nullptr;
-std::string fleetPath;
 double now() {
     using namespace std::chrono;
     return duration<double>(steady_clock::now().time_since_epoch()).count();
 }
 void step(Addr site) {
     const auto truck=site ? ml_controlled(site) : 0;
-    // The loader opens each plugin locally and retains it. Never load an
-    // extra copy or infer attachment from how far the player has moved.
-    static bool looked=false;
-    if (!looked && truck && named(truck,"delivered_sc_c600")) {
-        looked=true;
-        if (void* fleet=dlopen(fleetPath.c_str(),RTLD_NOLOAD|RTLD_NOW)) {
-            status=reinterpret_cast<Status>(dlsym(fleet,"prairie_pin_v4"));
-            dlclose(fleet);
+    int state=0;
+    if (named(truck,"delivered_sc_c600") && tow(truck)) {
+        state=1;
+        if (auto bed=belly(site,truck)) {
+            auto p=poses(bed,3);
+            const auto extension=legExtension(body(p),body(p+3*0x100));
+            state=extension>.12 ? 3 : (extension>=-.03 ? 2 : 1);
         }
     }
-    int state=status ? status(site,truck) : 0;
     auto g=site && !state ? closest(site,truck) : Guide{};
     const double time=now();
     std::lock_guard<std::mutex> guard(lock);
@@ -48,8 +41,8 @@ void step(Addr site) {
     observed=time;
     if (g.cue!=Cue::hidden && time-lastLog>.25) {
         lastLog=time;
-        ml_log("C600 guide lateral=%.3f along=%.3f yaw=%.1f lift=%.3f depth=%.3f pickup=%d seated=%d cue=%d",
-               g.side,g.along,g.angle,g.height,g.depth,g.pickup,g.seated,int(g.cue));
+        ml_log("C600 alignment lateral=%.3f along=%.3f yaw=%.1f height=%.3f cue=%d",
+               g.side,g.along,g.angle,g.height,int(g.cue));
     }
 }
 void frame() {
@@ -60,35 +53,33 @@ void frame() {
         const double time=now();
         g=latest;
         state=pin;
-        if (time-observed>.35 || (state ? time-checked>4 : g.cue==Cue::hidden)) return;
+        if (time-observed>.35 || (state ? state!=3 && time-checked>4 : g.cue==Cue::hidden)) return;
     }
     char action[80],detail[96];
     const char* message=nullptr;
     if (state) {
-        message=state==3 ? "Engaging fifth wheel" : (state==2 ? "B16 locked" : "Trailer locked");
-        std::snprintf(detail,sizeof detail,"Wait for lift / Stop and tap S to release");
+        message=state==3 ? "B16 legs down" : (state==2 ? "B16 coupled" : "Trailer coupled");
+        std::snprintf(detail,sizeof detail,"%s",state==3 ? "Retract at the left crank before hauling" : "Native hitch engaged");
     } else {
         switch (g.cue) {
-            case Cue::lower: message="Outside socket - tap S to reset"; break;
             case Cue::straighten: message="Straighten with the trailer"; break;
-            case Cue::level: message="Reposition on flatter ground"; break;
-            case Cue::centre: message="Centre the pin under the neck"; break;
-            case Cue::reverse: std::snprintf(action,sizeof action,"W assist  /  Back up %.2f m",g.along); message=action; break;
+            case Cue::level: message=g.height>0 ? "Raise trailer nose" : "Lower trailer nose"; break;
+            case Cue::centre: message="Centre the fifth wheel"; break;
+            case Cue::reverse: std::snprintf(action,sizeof action,"Back up %.2f m",g.along); message=action; break;
             case Cue::forward: std::snprintf(action,sizeof action,"Pull forward %.2f m",-g.along); message=action; break;
-            case Cue::lift: message="In range - W to start if unarmed"; break;
-            case Cue::raising: message="Hold position - S cancels"; break;
-            case Cue::check: message="Pin aligned - W to lock if unarmed"; break;
+            case Cue::couple: message="Stop and press Hitch (T)"; break;
             default: return;
         }
-        std::snprintf(detail,sizeof detail,"Pin %.0f cm %s  /  %.0f deg  /  Lift %.0f cm",
-                      std::abs(g.side)*100,g.side>0?"left":"right",std::abs(g.angle),g.height*100);
+        std::snprintf(detail,sizeof detail,"Plate %.0f cm %s  /  %.0f deg  /  %.0f cm %s",
+                      std::abs(g.side)*100,g.side>0?"left":"right",std::abs(g.angle),
+                      std::abs(g.height)*100,g.height>0?"high":"low");
     }
     auto* dl=ImGui::GetForegroundDrawList();
     const auto size=ImGui::GetIO().DisplaySize;
     const float u=ImGui::GetFontSize();
     const float x=size.x*.5f,y=2.0f*u,w=std::max(ImGui::CalcTextSize(message).x,ImGui::CalcTextSize(detail).x)*.5f+u;
     const auto ink=IM_COL32(247,241,220,255);
-    const auto accent=(state==1 || state==2 || g.cue==Cue::lift) ? IM_COL32(108,232,161,255) : IM_COL32(255,199,69,255);
+    const auto accent=(state==1 || state==2 || g.cue==Cue::couple) ? IM_COL32(108,232,161,255) : IM_COL32(255,199,69,255);
     dl->AddRectFilled({x-w,y},{x+w,y+3.25f*u},IM_COL32(25,25,22,225),.35f*u);
     dl->AddText({x-w+u,y+.45f*u},accent,message);
     dl->AddText({x-w+u,y+1.8f*u},ink,detail);
@@ -117,14 +108,13 @@ void reset() {
 } // namespace
 
 ML_MOD_START(const char* folder) {
-    fleetPath=folder?folder:"";
-    fleetPath=fleetPath.substr(0,fleetPath.rfind('/'))+"/prairie_fleet/prairie_fleet.dylib";
+    (void)folder;
     if (!prairie::findGame(_dyld_image_count(),ml_slide(),_dyld_get_image_header,_dyld_get_image_vmaddr_slide)) {
         ml_log("Prairie hitch disabled on unsupported build");
         return;
     }
     ml_on_site_step(step);
     ml_on_frame(frame);
-    ml_log("Prairie hitch ready for C600 v4");
+    ml_log("Prairie hitch ready for C600 v5 native hitch");
 }
 ML_MOD_SWITCHED(int) { reset(); }
