@@ -225,7 +225,10 @@ def main():
             assert folder.name not in seen, f'Duplicate vehicle package for {folder.name}'
             seen.add(folder.name)
             if folder.name in {'sc_d9','sc_g14','sc_prairie','sc_pb600'}:
-                step,=folder.glob('*.luau')
+                if folder.name=='sc_d9':
+                    step=folder/'d9.luau'
+                else:
+                    step,=folder.glob('*.luau')
                 test('smooth.lua',folder.name,step)
             if folder.name=='sc_iron':
                 subprocess.run([sys.executable,TESTS/'iron.py',folder],check=True)
@@ -291,6 +294,7 @@ def main():
             elif folder.name=='sc_d9':
                 subprocess.run([sys.executable, TESTS/'d9.py', folder],check=True)
                 test('d9.lua','D9',folder/'d9.luau')
+                test('d9_cab.lua',folder/'d9_cab.luau',folder/'d9_render.luau')
                 steps['D9']=(folder/'d9.luau').read_bytes()
             elif folder.name=='sc_g14':
                 subprocess.run([sys.executable, TESTS/'grader_spawn.py', folder],check=True)

@@ -100,10 +100,10 @@ class Current(Retail):
                         self.put(channels+16,'f',(low,work,1)[index])
                         assert self.read(MACHINE+0xae4,'f')==(share,)
                         assert self.read(channels+20,'f')==(position,)
-                    self.motor_targets(item,demand,self.read(channels+16,'f')[0])
-        print('Retail seat mixer restored 15 track selections, 60 paired motor targets passed')
+                    self.motor_targets(model,item,demand,self.read(channels+16,'f')[0])
+        print('Retail seat mixer restored 15 track selections, 60 paired targets and 18 D9 turns passed')
 
-    def motor_targets(self,item,demand,share):
+    def motor_targets(self,model,item,demand,share):
         # Steady state at full available power. The fixture supplies the
         # settled range and pedal, bypassing stroke history and soil forces.
         belts,grip,params,speed=0x68000,0x68200,0x68300,0x68400
@@ -115,13 +115,21 @@ class Current(Retail):
         self.put(grip,'ff',track['longitudinal_friction'],track['lateral_friction'])
         self.put(params+0x6c,'fff',drive['rimpull'],item['engine'][0]['power'],drive['top_speed'])
         self.put(params+0x8c,'ff',drive['turn_speed'],drive['pivot_speed'])
-        for brake in (0,1):
-            for i,v in enumerate((demand,demand,brake,share,0,1,1)):
+        def pair(left,right,brake,limit):
+            for i,v in enumerate((left,right,brake,share,0,1,1)):
                 self.cpu.reg_write(arm.UC_ARM64_REG_S0+i,int.from_bytes(struct.pack('<f',v),'little'))
             self.call(0x27f610,belts,grip,params,speed,0)
-            expected=demand*share*drive['top_speed']*(1-brake)
-            for offset in (0x44,0xbc):
+            for offset,pedal in ((0x44,left),(0xbc,right)):
+                expected=pedal*min(share,limit)*drive['top_speed']*(1-brake)
                 assert abs(self.read(belts+offset,'f')[0]-expected)<1e-5
+        for brake in (0,1):
+            pair(demand,demand,brake,1)
+        if model=='d9' and demand==1:
+            # The cap must leave first intact, including counter-rotation.
+            for sign in (-1,1):
+                pair(sign,-sign,0,.57)
+                pair(sign,0,0,.43)
+                pair(0,sign,0,.43)
 
     def wood(self):
         queue,row,storage=0x73000,0x73100,0x73200

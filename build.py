@@ -91,6 +91,10 @@ def vehicle(folder):
     data = {f.name: f.read_bytes() for f in base.iterdir() if f.suffix in {'.toml','.mesh','.jpg'}}
     if folder=='sc_pb600':
         data.update({name:(PB_CACHE/name).read_bytes() for name in PB_FILES})
+    if folder=='sc_d9':
+        scripts=tomllib.loads(data["d9.toml"].decode())["scripts"]
+        for role in ("cab","render"):
+            data[scripts[role]]=(SRC / scripts[role]).read_bytes()
     data[step] = source.encode()
     return package(stem + '-Mac', {folder + '/' + k: v for k,v in data.items()})
 

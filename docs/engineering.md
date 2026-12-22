@@ -12,6 +12,22 @@ Review every grading technique or defect for both the Prairie Cut PS14 and Prair
 - Compare previous and new ZIP contents and preserve vehicle IDs. Build one archive per vehicle on main. Run the manual controls, bail and auto-eject checks against the same PS14 ZIP. Use commits for rollback.
 - Verify on an expendable site in the game when available. Check raised and lowered targets, grade changes on actual slopes, changing load, manual takeover, cab controls and saving/reloading. Report simulator-only results as such.
 
+## D9 v26
+
+The installed Mezzgo D11 v2 was a reference for the native drive, float and cab APIs. All new scripts and geometry are original. No changes to the fleet plugin, shared grade code, vehicle IDs or controls.
+
+**Tracks and steering.** Both physical and drawn shoes grew from 610 to 710 mm, retaining the 2.25 m gauge and 84 mm grouser. Each push arm and its fittings moved out 56 mm. The nominal full-contact pressure calculation in tests/d9.py drops from 117.4 to 100.9 kPa. Actual sinkage depends on support and compaction. Power remains 328 kW and rimpull 965 kN. First-range track speed is unchanged. The native turn and pivot limits are 0.43 and 0.57 of top speed. The CF5E3BC2 motor fixture checks both directions in three ranges, with either belt stopped or counter-rotating. This measures requests at settled stroke without ground resistance.
+
+**Blade.** Lift, yaw, roll and pitch relief torques are 1.32, 1.28, 0.61 and 0.90 MN m. Rates are unchanged. Simultaneous full lift and tilt use about 95% of each valve command under the 326 kW worst-case budget. The 2.5 s float approach is optional and uses the minimum current tip and centre clearance. Contact, lost samples, a low lift pin or timeout latches true float until the operator changes mode. Either lift direction takes over immediately. Manual steering never commands lift.
+
+**AUTO.** Height already follows the blade origin at the knife. The full pitch sweep moves its centre about 225 mm at zero roll. Applying another offset would double count that movement. The packed model test checks both ends across 14,641 combinations of lift, yaw, tilt and pitch. AUTO responds more strongly to a low edge while keeping the previous downward gain. Of five roll gains from 8 to 10, 8.5 gave the smallest maximum settled corner error across the raked blade and stall recovery fixtures. With 100 ms simulated lag at 30, 60 and 120 Hz the largest settled error was 2.46 mm or less. Worst moving centre error was 27.7 mm against 27.9 mm on v25. These are control simulations. The full terrain and hydraulic solver has not been run on this build.
+
+**Cab and engine.** The native governor requests 1250, 1400 and 1550 rpm by range with up to 500 rpm load response. The original quiet voice blends drive demand and blade load. The four cab pivots are visual only. Their tests use simulated hands, RPM, audio and camera changes in Lua and Luau.
+
+**Verification.** All nine vehicle archives passed `python3 verify.py --retail`, including the 18 steering cases. Optional R30 rock-bed and Mac switch SDK tests were skipped. The installed D9 matched all eight packaged files and v25 was backed up outside the mods folder.
+
+**In-game checks pending.** Confirm the model and all three scripts load. Compare ruts and steering on the same sand, full-lock turns against an embedded blade, the float transition on a bank, grade recovery at full rake, cab sight lines and sound under sustained load. No playtest or save changes during this update.
+
 ## Fleet reverse
 
 The C600 v5 log showed the delivered rig in use but gave no speed trace. The numbers below are transmission targets. The B16 rolls with the tractor. No trailer, steering, forward gearing, power, brake, grade controller or player configuration changed.

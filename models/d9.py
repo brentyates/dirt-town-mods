@@ -215,19 +215,19 @@ part('tractor')
 
 # C-frame with replaceable trunnion covers, narrowed for blade angling.
 for s,_ in sides:
-    plate(s*1.574,.237,[(-.612,.54),(-.746,.701),(-.631,.91),
+    plate(s*1.630,.237,[(-.612,.54),(-.746,.701),(-.631,.91),
                         (2.5,.81),(2.627,.525),(1.971,.471)],gold)
-    for r,w,x,c in [(.206,.097,1.678,ochre),(.162,.048,1.736,gold),(.096,.04,1.764,steel2)]:
+    for r,w,x,c in [(.206,.097,1.734,ochre),(.162,.048,1.792,gold),(.096,.04,1.820,steel2)]:
         hub(s*x,.73,-.6,r,w,c)
-    studs(s*1.765,.73,-.6,.129,.021,8,steel)
-    box(s*1.701,.639,1.007,.021,.078,2.811,ochre)
-    box(s*1.688,.746,.688,.024,.26,.91,black)
-    logo(s,.718,.756,1.705,.596,.115,'PRAIRIE')
-    tube((s*1.57,.695,2.441),(s*.287,.856,3.112),.186,gold,8)
-    tube((s*1.58,.595,2.413),(s*.267,.836,3.066),.094,ochre)
+    studs(s*1.821,.73,-.6,.129,.021,8,steel)
+    box(s*1.757,.639,1.007,.021,.078,2.811,ochre)
+    box(s*1.744,.746,.688,.024,.26,.91,black)
+    logo(s,.718,.756,1.761,.596,.115,'PRAIRIE')
+    tube((s*1.626,.695,2.441),(s*.287,.856,3.112),.186,gold,8)
+    tube((s*1.636,.595,2.413),(s*.267,.836,3.066),.094,ochre)
     hub(s*1.003,.783,2.75,.119,.214,ochre)
-    post(s*1.502,.897,1.827,.085,.112,steel2)
-box(0,.74,2.633,3.052,.312,.281,gold)
+    post(s*1.558,.897,1.827,.085,.112,steel2)
+box(0,.74,2.633,3.164,.312,.281,gold)
 cap(0,.92,3.212,.236,.366,ochre)
 part('push',(0,.73,-.6))
 
@@ -298,8 +298,8 @@ def cylinder(key,frame,rod,a,b,length,shaft,r,overhang=0):
 
 for s,k in sides:
     cylinder('lift_'+k,0,1,(s*1.003,2.29,2.35),(s*1.003,.783,2.75),.37,1.92,.124,1.599)
-    cylinder('brace_'+k,1,2,(s*1.529,.843,.171),(s*1.337,.802,3.407),1.994,1.858,.101)
-    cylinder('tilt_'+k,1,2,(s*1.502,.927,1.827),(s*.762,1.611,3.407),1.261,1.223,.089)
+    cylinder('brace_'+k,1,2,(s*1.585,.843,.171),(s*1.337,.802,3.407),1.994,1.858,.101)
+    cylinder('tilt_'+k,1,2,(s*1.558,.927,1.827),(s*.762,1.611,3.407),1.261,1.223,.089)
 
 # Common external tangents around the elevated sprocket and both idlers.
 # Build the stationary mesh from toe to heel along the ground.
@@ -337,9 +337,9 @@ for s,k in sides:
         def pad(dx,h,t,w,depth,d,c):
             box(x+dx,y+h*cos(angle)-t*sin(angle),z+h*sin(angle)+t*cos(angle),
                 w,depth,d,c,angle)
-        pad(0,0,0,.61,.052,.227,tread)
-        pad(0,-.064,.031,.604,.076,.041,track)
-        pad(0,-.105,.031,.607,.01,.042,wear)
+        pad(0,0,0,.710,.052,.227,tread)
+        pad(0,-.064,.031,.704,.076,.041,track)
+        pad(0,-.105,.031,.707,.01,.042,wear)
         for side in (-1,1):
             pad(side*.117,.059,0,.064,.072,.204,track)
             for u in [-.059,.074]:
@@ -368,6 +368,36 @@ for s,k in sides:
             hub(s*1.409,y,z,.048,.038,steel2,10)
         part(name,(x,y,z))
         rig.append(f'[[wheel]]\nnode = "{name}"\nside = {s}\nradius_m = {r}\n')
+
+# Cab-only nodes. Keep the sightline through the centre clear above the hood.
+# The dials and hand controls pivot in their own coordinates on the tractor.
+box(.174,3.306,.031,.21,.18,.076,coal)
+cap(.174,3.310,-.013,.081,.016,steel,32)
+cap(.174,3.310,-.025,.074,.010,black,32)
+for i in range(21):
+    a=tau*(i/30-1/3)
+    x,y=.174-.061*sin(a),3.310+.061*cos(a)
+    cap(x,y,-.032,.004 if i%5==0 else .002,.003,red if i>=18 else white,8)
+for s,_ in sides:
+    box(s*.264,2.982,-.151,.147,.431,.275,steel2)
+    box(s*.264,3.193,-.151,.161,.04,.288,coal)
+    post(s*.264,3.214,-.134,.056,.031,black)
+box(0,2.764,-.22,.95,.026,.58,steel2)
+part('desk',(0,2.764,0),0)
+for s,key in [(1,'drive_stick'),(-1,'blade_stick')]:
+    x=s*.264
+    post(x,3.233,-.134,.016,.086,rim)
+    post(x,3.314,-.134,.029,.081,black,12)
+    post(x,3.395,-.134,.024,.009,sun if s<0 else orange,12)
+    part(key,(x,3.233,-.134),0)
+tube((-.105,2.78,-.118),(-.105,2.892,-.058),.015,steel)
+box(-.105,2.906,-.061,.112,.069,.027,black)
+for i in (-1,0,1):
+    box(-.105,2.906+.018*i,-.077,.096,.006,.006,rim)
+part('foot_brake',(-.105,2.78,-.118),0)
+box(.174,3.336,-.037,.005,.056,.005,orange)
+cap(.174,3.310,-.041,.009,.007,rim,12)
+part('tach',(.174,3.310,-.037),0)
 
 finish(rig,'d9_rig.toml','d9.mesh','D9.jpg','sc_d9.jpg',(11.2,-12.2,6.38),(0,-.63,1.56))
 cam=scene.camera

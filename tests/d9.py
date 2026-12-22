@@ -10,7 +10,7 @@ item=tomllib.loads((root/'d9.toml').read_text())
 rig=tomllib.loads((root/item['model']['rig']).read_text())
 mesh=(root/item['model']['file']).read_bytes()
 _,_,n,g,nv,ni=unpack_from('<4s5I',mesh)
-assert n==123 and g<=2048 and ni//3>=38000
+assert n==128 and g<=2048 and ni//3>=38000
 parts={}
 for i in range(n):
     key,parent,*pose=unpack_from('<32si7f',mesh,24+64*i)
@@ -74,7 +74,21 @@ track,=item['track_pair']
 for truck in (left,right):
     assert abs(truck['at'][0])==track['x'] and truck['box'][0]<track['width']/2
     assert isclose(truck['at'][1]-truck['box'][1],.260)
-assert track['radius']==track['axle_y'] and track['width']==.610
+assert track['radius']==track['axle_y'] and track['width']==.710
+outer=track['x']+track['width']/2
+for frame in bodies[1]['shape'][:2]:
+    assert abs(frame['at'][0])-frame['box'][0]-outer>.025
+assert track['x']-track['width']/2>belly['box'][0]
+assert item['model']['inside']==['desk','drive_stick','blade_stick','foot_brake','tach']
+assert all(parts[name][0]==parts['tractor'][2] for name in item['model']['inside'])
+assert item['model']['lit']==['tach']
+# Both grips and the dial should stay in view at the stock seat angle.
+eye=item['seat'][0]['eye']
+for name in ('drive_stick','blade_stick','tach'):
+    x,_,z=parts[name][1]
+    assert abs(x)+.035<(z-eye[2])*tan(radians(item['seat'][0]['fov_deg']/2))
+assert set(item['scripts'])=={'step','cab','render'}
+assert all((root/name).is_file() for name in item['scripts'].values())
 assert shoe_faces.keys()==shoe_nodes
 for vertices in shoe_faces.values():
     outside=max(x for x,y in vertices)
@@ -90,9 +104,9 @@ def draw(name):
     return radians(r['rate_deg'])*r['relief']
 # The fixed counterweight frees hydraulic capacity for simultaneous
 # grading and side casting without changing valve rates or engine power.
-assert draw('hoist')+draw('roll')<326000<item['engine'][0]['power']
+assert draw('hoist')+draw('roll') < 326000/.94 and max(map(draw,valves))<326000<item['engine'][0]['power']
 assert [(r['rate_deg'],r['relief']) for r in item['ram']]==[
-    (11,1240000),(11,1200000),(8.5,560000),(10,820000)]
+    (11,1320000),(11,1280000),(8.5,610000),(10,900000)]
 assert [b['name'] for b in bodies]==['tractor','push','blade']
 assert [b['name'] for b in bodies if 'cut' in b]==['blade']
 assert bodies[2]['cut']['face']['width']==4.376 and item['grade_hold'][0]['tilt_lock']
@@ -213,6 +227,25 @@ for a,h in zip(sweep(lift),travel):
     for p in (ball['at'],bodies[2]['center_of_mass']):
         assert dist([u-v for u,v in zip(mounted(p,a),mounted(blade,a))],
                     [u-v for u,v in zip(p,blade)])<1e-6
+# The mesh knife and the grade sampler share their origin. Compare the
+# transformed ends against the analytic rise and centre through every pose.
+count=0
+for rake in sweep(pitch):
+    for bank in sweep(roll):
+        for slew in sweep(yaw):
+            ends=[]
+            for x in (-arm,arm):
+                p=rotate([x,*blade[1:]],ball['at'],rake)
+                p=rotate(p,ball['at'],bank,2)
+                ends.append(rotate(p,ball['at'],slew,1))
+            for a in sweep(lift):
+                r,l=[mounted(p,a) for p in ends]
+                assert isclose(dist(r,l),2*arm)
+                assert isclose(l[1]-r[1],2*arm*sin(radians(bank)),abs_tol=1e-6)
+                y=mounted(ball['at'],a)[1]-(.76*cos(radians(rake))+.72*sin(radians(rake)))*cos(radians(bank))
+                assert isclose((r[1]+l[1])/2,y,abs_tol=1e-6)
+                count+=1
+print('D9 edge geometry passed',count,'poses')
 print('D9 blade heights',min(travel),max(travel))
 assert -.62<min(travel)<-.60 and 1.22<max(travel)<1.24
 path=rig['path']['points']
@@ -267,7 +300,11 @@ assert 1.9<drive['rimpull']/(sum(b['mass'] for b in bodies)*9.81)<2
 assert [c['name'] for c in item['control'][:3]]==['travel','steering','brake']
 assert item['filter']==[dict(name='mixer',throttle='travel.value',steer='steering.value')]
 assert (drive['left'],drive['right'],drive['brake'])==('mixer.left','mixer.right','brake.value')
-assert (drive['stroke_s'],drive['pivot_speed'],drive['turn_speed'])==(.40,.86,1.0)
+governor=item['engine'][0]['governor']
+assert governor['range']=='speed.position' and governor['demand']==drive['name']+'.push'
+assert min(governor['range_rpm'])+governor['load_rpm']==item['engine'][0]['rated_rpm']
+assert item['engine_voice'][0]['turbo']<=.08
+assert (drive['stroke_s'],drive['pivot_speed'],drive['turn_speed'])==(.40,.57,.43)
 assert drive['brake_rise_s']==.14
 assert drive['range']['share']=='speed.value'
 selector,=(c for c in item['control'] if c['kind']=='select')

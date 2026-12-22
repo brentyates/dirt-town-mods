@@ -274,7 +274,7 @@ local function shallowCuts(hz)
     assert(cmd.hoist==0,'drove through lower stop')
     s.err,s.lift_pin,s.grid=.05,0,{.04,.04,.04,0,0,0,0,0,0}
     tick()
-    assert(math.abs(cmd.hoist-.30)<.001,'stale pass after crest')
+    assert(math.abs(cmd.hoist-.40)<.001,'stale pass after crest')
 end
 
 local function pivot(hz)
@@ -498,8 +498,8 @@ for _,hz in ipairs({30,60,120})do
         -- the direct binding where the script leaves a valve alone.
         local function checkPower()
             local h,t,y,p=cmd.hoist or s.lift,cmd.roll or s.bank,cmd.rotate or s.angle,cmd.rake or s.rakeInput
-            local watts=math.rad(11*(1240000*math.abs(h)+1200000*math.abs(y))
-                +10*820000*math.abs(p)+8.5*560000*math.abs(t))
+            local watts=math.rad(11*(1320000*math.abs(h)+1280000*math.abs(y))
+                +10*900000*math.abs(p)+8.5*610000*math.abs(t))
             assert(watts<=326001)
             return h,t,y,p
         end
@@ -512,16 +512,74 @@ for _,hz in ipairs({30,60,120})do
                 tick()
                 local h,t,y,p=checkPower()
                 assert(h*sign>=0 and t*sign>=0 and p*sign>=0 and y*sign>=0)
-                if mask==15 then assert(h==t and h*sign>.75 and y==p and y*sign>.20 and y*sign<.23)
-                elseif mask==3 then assert(h==sign and t==sign)
+                if mask==15 then assert(h==t and h*sign>.70 and y==p and y*sign>.20 and y*sign<.21)
+                elseif mask==3 then assert(h==t and h*sign>.94)
                 elseif mask==4 then assert(y==sign) end
             end
             s.held,s.lift,s.bank,s.err,s.cross=true,0,0,.5*sign,-.6*sign
             tick()
             local h,t,y,p=checkPower()
-            assert(h==t and h*sign>.75 and y==p and y*sign>.20 and y*sign<.23 and s.held)
+            assert(h==t and h*sign>.70 and y==p and y*sign>.20 and y*sign<.21 and s.held)
             assert(pose:find('D9 blade yaw=') and pose:find('flow='))
         end
+        -- The plugin only authorizes a powered approach while *each* tip
+        -- and the centre are clear. Once floating, a hollow cannot re-arm it.
+        for _,reason in ipairs({"left","right","centre","cut","timeout","limit","bad","missing","manual"}) do
+            start(hz)
+            s.float,s.lift_pin=1,12
+            s.grid={.62,.66,.52,0,0,0,0,0,0}
+            tick()
+            assert(not s.held and cmd.hoist==-.66 and s.level<12)
+            s.grid[3]=.10
+            tick()
+            assert(cmd.hoist<0 and cmd.hoist>-.18)
+            if reason=="cut" then s.cut=200
+            elseif reason=="left" then s.grid[1]=.04
+            elseif reason=="right" then s.grid[3]=-.01
+            elseif reason=="centre" then s.grid[2]=.075
+            elseif reason=="limit" then s.lift_pin=-10.4
+            elseif reason=="bad" then s.grid[1]=0/0
+            elseif reason=="missing" then s.grid=nil
+            elseif reason=="manual" then s.lift=1
+            else run(2.6) end
+            tick()
+            if reason=="manual" then
+                assert(s.float==0 and not cmd.hoist)
+            else
+                assert(cmd.hoist=="floating",reason)
+                s.grid,s.lift_pin,s.cut={1,1,1,0,0,0,0,0,0},9,0
+                assert(run(.3)=="floating")
+            end
+        end
+        -- Delayed lift and bank with a raked, angled knife. Height is
+        -- measured at the moving lip, not at the push-frame gimbal.
+        local worstRake=0
+        for _,yaw in ipairs({-14,0,14}) do
+            for _,pitch in ipairs({-9,0,9}) do
+                for _,roll in ipairs({-12.4,12.4}) do
+                    start(hz)
+                    s['ball.slew'],s['ball.rake'],s['ball.tilt']=yaw,pitch,roll
+                    local queue={}
+                    for i=1,5*hz do
+                        local a,b,c=math.rad(s.lift_pin),math.rad(s['ball.tilt']),math.rad(pitch)
+                        local edge=3.90*math.sin(a)+.19*math.cos(a)+.73
+                            +(-.76*math.cos(c)-.72*math.sin(c))*math.cos(b)
+                        s.err,s.cross=.16-edge,4.376*math.sin(b)
+                        tick()
+                        assert(s.held and not cmd.rake and not cmd.rotate)
+                        queue[i]=cmd
+                        local old=queue[i-math.floor(.1*hz)]
+                        if old then
+                            s.lift_pin=s.lift_pin+old.hoist*11*dt
+                            s['ball.tilt']=s['ball.tilt']+old.roll*8.5*dt
+                        end
+                        if i>4*hz then worstRake=math.max(worstRake,math.abs(s.err)+.5*math.abs(s.cross)) end
+                    end
+                end
+            end
+        end
+        assert(worstRake<.004)
+        write("D9 float transitions and angled knife, worst settled tip (m)",worstRake,hz,"Hz")
         -- Float takes over a locked grade. Manual lift and re-engagement
         -- of grade must both release the latched valve on the same tick.
         for sign=-1,1,2 do
@@ -535,7 +593,7 @@ for _,hz in ipairs({30,60,120})do
             assert(s.level==s.lift_pin and cmd.hoist=='floating' and not cmd.roll)
             s.lift=sign
             tick()
-            assert(s.float==0 and not cmd.hoist and not s.held)
+            assert(s.float==0 and not s.held and cmd.hoist*sign>.94 and cmd.hoist==cmd.roll)
             s.bank,s.lift,s.float=0,0,1
             tick()
             assert(cmd.hoist=='floating')

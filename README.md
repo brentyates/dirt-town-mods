@@ -46,7 +46,7 @@ Use **Left Shift + /** for terrain smoothing on the D9, G14, PS14 or PB600 with 
 | Prairie-Iron-C600-B16-v10-Mac | Separate C600 6×6 gravel tractor and B16 tandem belly dump with native coupling, trailer brakes and adjustable road spreading |
 | Prairie-Rockhound-R30-v7-Mac | Tracked rock picker with a 3 m comb, manual sweeper and a high-dump hopper |
 | Prairie-Channel-T320-v15-Mac | 1 m chain trencher with progressive digging, stall relief, cross-levelling and left discharge |
-| Prairie-D9-v25-Mac | High-drive crawler with semi-U blade, automatic bite reduction and compact rear counterweight |
+| Prairie-D9-v26-Mac | High-drive crawler with semi-U blade, automatic bite reduction and compact rear counterweight |
 | PistenBully-600-Select-v12-Mac | [Local build](models/README.md#pistenbully-600-select) from the private simulator model with folding blade wings, grade hold and a passive rear finisher |
 | Prairie-Breaker-M800-v17-Mac | Tracked forestry mulcher with a 2.3 m drum, push frame, automatic head height and three speed ranges |
 | Prairie-Line-G14-v20-Mac | Articulated grader with independent blade ends, bank, drawbar swing, slide, circle rotation, pitch, float and grade lock |
@@ -144,7 +144,7 @@ Without the plugin, grade mode starts each pass with a 35 cm limit below the tra
 
 Manual lift or bank cancels automation. If the tracks slip, let the machine ease the cut and regain forward travel. Once both tracks grip again the boom can ease back in even at a slow crawl. Selecting reverse stows immediately. Holding the brake or rolling back faster than 0.025 m/s pauses automatic lowering. Rollback faster than 0.12 m/s for 0.25 s, rollback faster than 0.30 m/s, forward speed over 0.65 m/s, grade loss or persistent tool blockage requests stow. The tracks can move while the boom rises. [Offline results and remaining live checks](docs/engineering.md#prairie-channel-t320-v8).
 
-### Prairie D9 v22
+### Prairie D9 v26
 
 ![Prairie D9 showing the compact counterweight and drawbar](docs/D9-rear.jpg)
 
@@ -162,7 +162,9 @@ Buy the **Prairie D9** at the trailer. For the first hillside pass, select **1**
 | N | Toggle blade float for following the surface without a grade target |
 | Grade hold, comma / period | Toggle AUTO, lower / raise the offset by 2 cm |
 
-Float and AUTO take over from each other. Use **W** or **S** to take manual control of lift. The blade holds its selected pitch relative to the tractor as the arms move. In AUTO, a loaded stall stops the blade from lowering immediately. If you release forward during relief, the blade pauses before easing down.
+The D9 has 710 mm shoes and the same straight travel ranges. A tight turn with one track stopped tops out at about 5 km/h on the moving track. A pivot tops out at 6.6 km/h per track. Both keep the full first range. The cab shows travel and blade sticks, a brake pedal and an engine tachometer. Engine speed responds to range and pushing demand.
+
+Float and AUTO take over from each other. When you press **N** with the blade raised, the Mac terrain sampler lets it lower gently until the nearest point across the edge is about 7.5 cm off the ground. The blade then settles by weight. Without reliable samples it goes straight to float. Use **W** or **S** to take manual control of lift. The blade holds its selected pitch relative to the tractor as the arms move. In AUTO, a loaded stall stops the blade from lowering immediately. If you release forward during relief, the blade pauses before easing down.
 
 With the Mac plugin, AUTO keeps following height when a stick grade is steeper than the blade can tilt. Without it, if you see **Tilt out of reach**, AUTO pauses grade corrections because the requested side slope exceeds the available tilt by a wide margin. It resumes after 0.2 seconds back in range. If the warning persists, reposition the D9 or take manual control. While stopped with the blade against the soil, release the pedal to prevent AUTO from digging deeper.
 

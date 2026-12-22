@@ -2,6 +2,8 @@ name = "Prairie D9 - semi-U dozer with compact counterweight"
 
 [scripts]
 step = "d9.luau"
+cab = "d9_cab.luau"
+render = "d9_render.luau"
 
 # +X left, +Y up, +Z forward. All shapes in the assembled neutral pose.
 [[body]]
@@ -39,9 +41,9 @@ center_of_mass = [0,0.728,1.5]
 inertia_box = [1.61,0.31,1.92]
 solver = { velocity_steps = 40, position_steps = 8 }
 shape = [
- { box = [0.118,0.165,1.567], at = [1.574,0.689,0.961], ground = false },
- { box = [0.118,0.165,1.567], at = [-1.574,0.689,0.961], ground = false },
- { box = [1.526,0.145,0.14], at = [0,0.74,2.633], ground = false }
+ { box = [0.118,0.165,1.567], at = [1.630,0.689,0.961], ground = false },
+ { box = [0.118,0.165,1.567], at = [-1.630,0.689,0.961], ground = false },
+ { box = [1.582,0.145,0.14], at = [0,0.74,2.633], ground = false }
 ]
 
 [[body]]
@@ -99,6 +101,8 @@ power = 328000
 idle_rpm = 700
 rated_rpm = 1750
 start_s = 2.0
+# Raise revs progressively on the push. Allow full rated output in every range.
+governor = { range = "speed.position", range_rpm = [1250,1400,1550], load_rpm = 500, demand = "transmission.push", demand_free = 0.18, demand_full = 0.70 }
 
 [[control]]
 name = "travel"
@@ -191,7 +195,7 @@ axle_y = 0.503
 stations = 8
 spacing = 0.495714
 radius = 0.503
-width = 0.610
+width = 0.710
 keyed = 1.0
 longitudinal_friction = 2.25
 lateral_friction = 0.75
@@ -211,8 +215,9 @@ top_speed = 3.222222
 rimpull = 965000
 stroke_s = 0.40
 brake_rise_s = 0.14
-pivot_speed = 0.86
-turn_speed = 1.0
+# Preserve the full low range. Tight turns stay near working speed even in travel.
+pivot_speed = 0.57
+turn_speed = 0.43
 
 [[pump]]
 name = "pump"
@@ -226,7 +231,7 @@ joint = "lift_pin"
 pump = "pump"
 ask = "lift.value"
 rate_deg = 11
-relief = 1240000
+relief = 1320000
 # Neutral gravity moment about the lift pin is about 254 kN m.
 float_relief = 204000
 
@@ -236,7 +241,7 @@ joint = "ball.slew"
 pump = "pump"
 ask = "angle.value"
 rate_deg = 11
-relief = 1200000
+relief = 1280000
 
 [[ram]]
 name = "roll"
@@ -244,7 +249,7 @@ joint = "ball.tilt"
 pump = "pump"
 ask = "bank.value"
 rate_deg = 8.5
-relief = 560000
+relief = 610000
 
 [[ram]]
 name = "rake"
@@ -252,7 +257,7 @@ joint = "ball.rake"
 pump = "pump"
 ask = "pitch.value"
 rate_deg = 10
-relief = 820000
+relief = 900000
 
 [[grade_hold]]
 name = "grade"
@@ -299,6 +304,7 @@ at = [0.707,4.13,-1.165]
 name = "sound"
 engine = "diesel"
 gain = 0.145
+load_lift = 0.22
 cylinders = 6
 pipe_m = 1.68
 muffler_m = 0.84
@@ -311,6 +317,8 @@ fan = 0.03
 [model]
 file = "d9.mesh"
 rig = "d9_rig.toml"
+inside = ["desk", "drive_stick", "blade_stick", "foot_brake", "tach"]
+lit = ["tach"]
 frames = [
  { body = "tractor", at = [0,0,0] },
  { body = "push", at = [0,0.73,-0.6] },

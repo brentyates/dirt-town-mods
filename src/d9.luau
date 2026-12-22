@@ -71,11 +71,11 @@ local function hydraulics(lift,tilt,dt,mode)
             square,centring=0,false
         end
     end
-    -- Limit simultaneous work at relief pressure. Lift and bank can use
-    -- the whole budget together. Under contention reserve up to a quarter
+    -- Limit simultaneous work at relief pressure. Lift and bank share
+    -- the pump proportionally. Under contention reserve up to a quarter
     -- for yaw and rake so they still move while climbing and side casting.
-    local primary=math.rad(liftRate*1240000*abs(h)+bankRate*560000*abs(t))
-    local secondary=math.rad(angleRate*1200000*abs(y)+pitchRate*820000*abs(p))
+    local primary=math.rad(liftRate*1320000*abs(h)+bankRate*610000*abs(t))
+    local secondary=math.rad(angleRate*1280000*abs(y)+pitchRate*900000*abs(p))
     local budget=326000
     local room=budget-min(budget*.25,secondary)
     local scale=primary>room and room/primary or 1
@@ -386,7 +386,26 @@ local function followPitch(a,err,dt,s)
     return clamp(lead/vertical,-.28,.42)
 end
 
+-- Approach only on entry, while all three edge samples are clear. A
+-- momentary loss of cut force over a hollow must never re-power float.
 local wasFloating=false
+local approach=0
+local function floatEntry(dt,s)
+    if not wasFloating then approach=2.5 end
+    if approach>0 and s and s.cut and s.cut<150 and linked
+        and machine.joint("lift_pin")>-10.3 then
+        local left,centre,right=machine.lever("pf_map1"),machine.lever("pf_map2"),machine.lever("pf_map3")
+        if usable(left) and usable(centre) and usable(right) then
+            local gap=min(left,centre,right)
+            if gap>.075 and gap<3 then
+                approach=approach-dt
+                -- Leave the last few centimetres to the weight of the blade.
+                return -clamp((gap-.055)*3,.08,.66)
+            end
+        end
+    end
+    approach=0
+end
 -- Turning in place is a change of heading. A rolling or sliding tractor
 -- can cross the previous stationary speed threshold with no travel input.
 -- Hold both blade ends and unload a sustained, resisted cut from its entry
@@ -431,12 +450,16 @@ local function bladeStep(dt,s)
         machine.release("float")
         floating=false
     end
-    wasFloating=floating
     if floating then
         if hold:engaged() then hold:let_go() end
         reset()
+        local ok,lower=pcall(floatEntry,dt,s)
+        wasFloating=true
+        if ok and lower then return "settle",lower end
+        approach=0
         return "float"
     end
+    wasFloating=false
     if not hold:engaged() then reset() return "manual" end
     local locked=hold:locked()
     if abs(machine.lever("lift"))>.06 or (locked and abs(machine.lever("bank"))>.06) then
@@ -504,12 +527,16 @@ local function bladeStep(dt,s)
     local correction=followPitch(a,err,dt,s)
     if ease>0 then cmd=clamp((err+ease)*6,-1,1)
     else cmd=clamp(cmd+correction,-1,1) end
+    -- The grade sensor is already on the moving knife, including rake.
+    -- Recover a low edge promptly without accelerating the downward cut.
+    if err>.003 then cmd=max(cmd,min(1,8*err)) end
     if locked then
         local left,right=gradeEnds(err,cross)
         -- Protect the low corner while rolling or at the tilt stop. Keep
         -- the same crossfall through relief by lifting the whole blade.
-        cmd=max(cmd,clamp((max(left,right)-.025)*6,-1,1))
-        local request=abs(cross)>.006 and clamp(-9*cross,-1,1) or 0
+        local low=max(left,right)-.025
+        cmd=max(cmd,clamp(low*(low>0 and 8 or 6),-1,1))
+        local request=abs(cross)>.006 and clamp(-8.5*cross,-1,1) or 0
         bank=valve(request,b,-12.4,12.4,bankRate,dt)
     end
     if ok then
