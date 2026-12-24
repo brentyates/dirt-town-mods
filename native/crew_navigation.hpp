@@ -160,10 +160,16 @@ Verdict inspect(Pos a,Pos b,Limits lim,Height height,Obstacle obstacle) {
 // and intentional stops are not evidence against this patch of ground.
 struct Effort {
     Pos start{};
-    float elapsed=0;
-    bool stalled(Pos here,float throttle,float brake,float dt) {
+    float elapsed=0,sign=0;
+    bool stalled(Pos here,float throttle,float brake,float dt,float yaw=0) {
         if (std::abs(throttle)<.55f || brake>.1f || !(dt>0 && dt<=.1f)) { elapsed=0; return false; }
-        if (!elapsed || distance(here,start)>.65f) { start=here; elapsed=0; }
+        float direction=throttle>0 ? 1.f : -1.f;
+        float advance=(here.x-start.x)*std::sin(yaw)+(here.z-start.z)*std::cos(yaw);
+        if (!elapsed || sign!=direction || direction*advance>.65f) {
+            start=here;
+            sign=direction;
+            elapsed=0;
+        }
         elapsed+=dt;
         if (elapsed<2.5f) return false;
         elapsed=0;

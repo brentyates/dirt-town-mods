@@ -49,7 +49,9 @@ inline void surveyObjects(uintptr_t site,Obstacles& out) {
             if (rocks) {
                 double volume=at<double>(record,0x20);
                 if (!(volume>.025 && volume<10000)) continue;
-                radius=std::min(15.f,.85f*float(std::cbrt(volume)));
+                // Cover the half-diagonal of observed rock bounding boxes,
+                // including oblique approaches and a small rounding allowance.
+                radius=std::min(20.f,1.1f*float(std::cbrt(volume)));
             } else radius=at<uint8_t>(record,0xe0)==1 ? .65f : 2.5f;
             if (bodies.centre(at<uint32_t>(record,bodyOffset),p)) out.insert(p,radius);
         }

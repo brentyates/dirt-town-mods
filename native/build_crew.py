@@ -28,9 +28,20 @@ def prepare(path, temp):
                             r'\1crewLoaderCost(c,qx,qz,fr,\2);', source)
     if count != 1:
         raise ValueError('Cannot adapt loader costs')
+    # The backend's function-local cooldown otherwise penalizes the next
+    # truck to request a plan, and can starve it under repeated failures.
+    source, count = re.subn(r'static int wait;\s*if \(wait-- > 0\) return;\s*wait = 60;',
+                            'if (!crewPlanDue(d.idx)) return;', source)
+    if count != 1:
+        raise ValueError('Cannot adapt replanning cooldown')
+    # A player can change seats after wake but before a machine step.
+    source, count = re.subn(r'(?m)^(static uint64_t step_hook\([^\n]+\) \{)$',
+                            r'\1\n    crewCheckSeat((uintptr_t)m);', source)
+    if count != 1:
+        raise ValueError('Cannot guard late handoff')
     for name in ('window', 'machines', 'use', 'work', 'hook_vtable', 'switch_site', 'save',
                  'read_sticks', 'del_job', 'free_at', 'cell_cost', 'plan', 'drive', 'wload', 'arrived',
-                 'way_tips', 'level_way'):
+                 'way_tips', 'level_way', 'dig', 'grade', 'taken'):
         pattern = rf'(?m)^static (void|int|float|bool) {name}(\([^\n]*?\)) *\{{'
         source, count = re.subn(pattern, rf'static \1 {name}\2; static \1 ap_{name}\2 {{', source)
         if count != 1:

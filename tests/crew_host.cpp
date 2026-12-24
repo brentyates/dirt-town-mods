@@ -7,6 +7,9 @@ static uintptr_t current, fleet[6];
 static int32_t owners[]={1,1,1,1,1,1};
 static uint64_t world[0x26000/8], vehicles[6][0x3000/8], categories[4][3];
 static int wakes;
+struct VehiclePose { double x,z; float yaw; };
+static VehiclePose poses[]={{110,30,0},{20,30,0},{20,15,0},{155,30,0},{170,30,0},{185,30,0},{170,35,0}};
+static uintptr_t pedestrian;
 
 uint32_t ml_game_build() { return ML_GAME_CF5E3BC2; }
 void ml_log(const char*,...) {}
@@ -24,13 +27,16 @@ float ml_ground(uintptr_t,float x,float z) {
 void ml_pose(uintptr_t m,double* p) {
     int index=0;
     while (index<6 && m!=fleet[index]) ++index;
-    p[0]=index==1 || index==2 ? 20 : 110+15*index;
+    p[0]=poses[index].x;
     p[1]=1;
-    p[2]=m==fleet[2] ? 15 : 30;
+    p[2]=poses[index].z;
 }
-void ml_forward(uintptr_t,float* p) { p[0]=p[1]=0; p[2]=1; }
-float ml_yaw(uintptr_t) { return 0; }
-int ml_is_walker(uintptr_t) { return 0; }
+float ml_yaw(uintptr_t m) {
+    for(int i=0;i<6;++i) if (m==fleet[i]) return poses[i].yaw;
+    return poses[6].yaw;
+}
+void ml_forward(uintptr_t m,float* p) { p[0]=sinf(ml_yaw(m)); p[1]=0; p[2]=cosf(ml_yaw(m)); }
+int ml_is_walker(uintptr_t m) { return m==pedestrian; }
 const char* ml_tr(const char* s) { return s; }
 int ml_to_screen(const double*,float*) { return 0; }
 int ml_screen_ray(const float*,double*,double*) { return 0; }
@@ -74,6 +80,8 @@ void ml_belt_slot(const char*,void*,int) {}
 void ml_hint(const char*,const char*) {}
 void* ml_icon(const char*) { return nullptr; }
 
+#include "crew_driving.hpp"
+
 int main() {
     static const char* kinds[]={"sc_d9","hauler","hauler","excavator","loader","dozer"};
     int types[]={M_OTHER,M_HAULER,M_HAULER,M_EXCAVATOR,M_LOADER,M_DOZER};
@@ -111,6 +119,7 @@ int main() {
     world[SITE_INPUTS/8]=(uintptr_t)records;
     uint8_t levers[IN_SIZE]={};
     levers[0]=33;
+    jobs[haul].paused=RUNNING;
     hold(current,levers);
     hold(fleet[1],levers);
     levers[0]=91;
@@ -325,16 +334,17 @@ int main() {
     assert(!pending() && !draft.pile && sendOrder());
     assert(nd==3 && nj==6);
     panel(0);
-    assignedTo(5)->phase=TIPPING;
-    checkOrders();
-    assignedTo(5)->phase=TO_LOAD;
-    checkOrders();
+    auto finishTip=[&](Drive& h) {
+        h.phase=TIPPING;
+        h.wait=1;
+        h.load0=1.2f;
+        drive(h,levers);
+        checkOrders();
+    };
+    finishTip(*assignedTo(5));
     assert(orders[5].stopped && jobs[5].paused==PAUSED && !jobs[3].paused);
     auto* truck=assignedTo(3);
-    truck->phase=TIPPING;
-    checkOrders();
-    truck->phase=TO_LOAD;
-    checkOrders();
+    finishTip(*truck);
     assert(!orders[3].stopped && jobs[3].paused==RUNNING);
     pilePresent=false;
     assert(!wl_pick(jobs[4],20,20,0,&ax,&az));
@@ -343,10 +353,7 @@ int main() {
     truck->phase=LOADING;
     checkOrders();
     assert(truck->go && orders[3].finish);
-    truck->phase=TIPPING;
-    checkOrders();
-    truck->phase=TO_LOAD;
-    checkOrders();
+    finishTip(*truck);
     assert(orders[3].stopped && jobs[4].paused==PAUSED);
     int saved=add_job(HAUL),linked=add_job(LOAD);
     assert(jobs[linked].target==saved);
@@ -367,6 +374,7 @@ int main() {
     switch_site("Test");
     assert(!nd && nj==5 && jobs[4].target==3 && !orders[3].quick);
     ImGui::DestroyContext();
+    drivingTests();
     puts("Quick orders passed: point selection, pairing, loader targets, trips, partial load, handoff, save isolation");
     puts("Crew host passed: 5 operators, first approach, 4 panels, handoff, owner change, cold reload");
 }

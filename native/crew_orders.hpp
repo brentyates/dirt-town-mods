@@ -16,7 +16,7 @@ struct Draft {
 };
 Draft draft;
 struct Order {
-    bool quick=false,repeat=false,tipping=false,finish=false;
+    bool quick=false,repeat=false,finish=false;
     const char* stopped=nullptr;
 };
 Order orders[MAX_JOBS];
@@ -175,10 +175,6 @@ void checkOrders() {
         if (!truck || (l>=0 && !loader)) o.stopped="Operator released";
         else if (truck->fell) o.stopped="Recover truck manually";
         else if (jobs[k].paused) continue;
-        else if (o.tipping && truck->phase==TO_LOAD) {
-            o.tipping=false;
-            if (!o.repeat || o.finish) o.stopped="Dump cycle finished";
-        } else if (truck->phase==TIPPING) o.tipping=true;
         else if (loader && loader->wl.step==W_DONE) {
             o.finish=true;
             if (truck->phase==LOADING) {

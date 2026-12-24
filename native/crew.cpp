@@ -10,6 +10,8 @@
 static_assert(IMGUI_VERSION_NUM==19290);
 
 #undef ML_MOD_START
+static bool crewPlanDue(int);
+static void crewCheckSeat(uintptr_t);
 static float crewLoaderCost(int,float,float,bool,float);
 #undef ML_MOD_SWITCHED
 #define ML_MOD_START static void unused_start
@@ -108,6 +110,20 @@ bool guard(uintptr_t site) {
         standDown();
         return false;
     }
+    static uintptr_t lastSite;
+    static uint32_t previous;
+    uint32_t now=prairie::nav::at<uint32_t>(site,0x162fc);
+    bool rewind=site==lastSite && now<previous && previous-now<0x80000000u;
+    lastSite=site;
+    previous=now;
+    if (rewind) {
+        standDown();
+        guidance::reset();
+        put_away();
+        g_named=0;
+        g_site_name[0]=0;
+        return false;
+    }
     const auto r=roster(site);
     // 0x162fc advances with physics ticks. Only the ownership roster
     // tells us whether another player owns equipment here.
@@ -133,7 +149,9 @@ void crewWake(uintptr_t site) {
     if (!guard(site)) { real_wake(site); return; }
     // Job deletion and manual handoff can occur between step and wake.
     for (int h=g_nheld-1;h>=0;--h) {
-        if (driver(g_held[h].m)<0) g_held[h]=g_held[--g_nheld];
+        int i=driver(g_held[h].m);
+        if (i<0) g_held[h]=g_held[--g_nheld];
+        else if (jobs[drives[i].job].paused) guidance::halt(g_held[h].in);
     }
     my_wake(site);
 }
@@ -153,6 +171,7 @@ void crewStep(uintptr_t site) {
     if (active && !nd && !g_on && !g_nheld && site==g_site && local) {
         // With no jobs and the board closed, skip all route previews,
         // type scans, grade samples and machine hooks.
+        if (guidance::clockTick%60==0) poll_site();
         g_foot=ml_is_walker(g_cur);
         return;
     }
@@ -178,6 +197,10 @@ void crewFrame() {
     if (!g_on) g_free=0;
 }
 } // namespace
+
+static void crewCheckSeat(uintptr_t m) {
+    if (driver(m)>=0 && !g_off) guard(g_site);
+}
 
 static void save() {
     // Only regular jobs persist. A temporary pile must never reload as
@@ -223,11 +246,17 @@ static void switch_site(const char* name) {
 }
 
 static void hook_vtable(void** table,uintptr_t m) {
-    if (driver(m)>=0) ap_hook_vtable(table,m);
+    int i=driver(m);
+    if (i<0) return;
+    ap_hook_vtable(table,m);
+    for (int k=0;k<g_nvt;++k) if (g_vts[k].vt==table && table[SLOT_STEP]==(void*)step_hook) return;
+    if (!jobs[drives[i].job].paused)
+        guidance::ask(drives[i],nullptr,"Machine controls unavailable");
 }
 
 static void work(Drive& d) {
     Job& j=jobs[d.job];
+    if (!j.paused && !guidance::readyToWork(d,nullptr)) return;
     if (orders[d.job].quick && j.type==LOAD) {
         // The loader uses the private polygon captured at dispatch.
         d.phase=j.paused ? SPAWN : DIGGING;
@@ -245,6 +274,7 @@ static void work(Drive& d) {
         d.replan=1;
     }
     ap_work(d);
+    if (d.fell && !j.paused) guidance::ask(d,nullptr,"Recover truck manually");
 }
 
 static void use(const float point[3],int hit,int index) {

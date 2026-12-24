@@ -34,6 +34,32 @@ static void navigation() {
         assert(!effort.stalled(a,1,1,1.f/60));
         assert(!effort.stalled({0,i*.05f},.99f,0,1.f/60));
     }
+    for (float yaw : {0.f,1.4f,-2.3f}) for (int hz : {30,60,120}) for (int dir : {-1,1}) {
+        for (float motion : {-1.f,0.f,1.f}) {
+            Effort demand;
+            bool flagged=false;
+            for (int tick=0;tick<3*hz;++tick) {
+                float metres=motion*dir*tick/hz;
+                Pos p{metres*std::sin(yaw),metres*std::cos(yaw)};
+                flagged|=demand.stalled(p,dir,0,1.f/hz,yaw);
+            }
+            assert(flagged==(motion<=0));
+        }
+    }
+    // Move a wheel-sized washout along both sides and vary its alignment
+    // relative to the sampling grid, including near the final marker.
+    for (int angle=0;angle<64;++angle) {
+        float yaw=angle*.1f;
+        Pos f{std::sin(yaw),std::cos(yaw)};
+        for (int side : {-1,1}) for (int k=0;k<32;++k) {
+            float where=1+k*.6f;
+            Pos hole{where*f.x+side*1.8f*f.z,where*f.z-side*1.8f*f.x};
+            auto rut=[&](float x,float z) { return distance({x,z},hole)<.38f ? -1.f : 0.f; };
+            Pos end{20*f.x,20*f.z};
+            assert(inspect(a,end,limits(true),rut,no).risk!=Danger::none);
+            assert(inspect(end,a,limits(true),rut,no).risk!=Danger::none);
+        }
+    }
     // Simulate the CF5E body handle table with one rock and a standing tree.
     static uintptr_t site[0x12000/8],world[8],system[64],manager[3],table[2];
     static uint64_t tree[0x2e0/8],rock[0x480/8],bodies[2][32];

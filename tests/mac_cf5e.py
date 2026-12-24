@@ -6,12 +6,13 @@ import sys
 import tomllib
 from unicorn import UC_HOOK_CODE
 from mac_controls import BASE, Retail, arm
-from mac_game import SITE, CELLS, MACHINE
+from mac_game import SITE, CELLS, MACHINE, STACK
 
 class Current(Retail):
     build='6dc96d1959803fa654f6718f1752d2c1365b40f09ce1ab11c95c2fece80777ff'
     core_ranges=()
     extra_ranges=(
+        (0xb82e6c,0xb82e80),(0xb82efc,0xb82f48),
         (0x3f4408,0x3f4684),(0x1796d8,0x1796f4),(0x171b98,0x171ba8),
         (0x1786c0,0x1788b4),(0x17b6f8,0x17b738),(0x1346000,0x1347000),
         (0x8bc700,0x8bc870),(0x6340b0,0x6342b8),
@@ -37,6 +38,22 @@ class Current(Retail):
             cpu.reg_write(arm.UC_ARM64_REG_PC,cpu.reg_read(arm.UC_ARM64_REG_LR))
         pc=BASE+0x1151474
         self.cpu.hook_add(UC_HOOK_CODE,arcsine,begin=pc,end=pc)
+
+    def hauler(self):
+        # Execute just the retail diagnostic argument construction. Stop
+        # before formatting or file output. Exercise the null tailgate path.
+        self.cpu.reg_write(arm.UC_ARM64_REG_SP,STACK)
+        self.cpu.reg_write(arm.UC_ARM64_REG_X20,MACHINE)
+        self.put(MACHINE+0x11e0,'Q',0)
+        for tip,gate,kg in [(0,0,0),(.05,.25,8200),(.75,.4,124),(-.01,.1,1)]:
+            self.put(MACHINE+0x13f4,'f',tip)
+            self.put(MACHINE+0x1204,'f',gate)
+            self.put(MACHINE+0x140c,'f',kg)
+            self.run(0xb82e6c,0xb82f48,40)
+            assert self.cpu.reg_read(arm.UC_ARM64_REG_X1)==BASE+0x12d156a
+            t,g,m=self.read(STACK,'3d')
+            assert abs(t-math.degrees(tip))<.0001 and abs(g-math.degrees(gate))<.0001 and m==kg
+        print('Retail hauler tip, gate and payload diagnostic fields passed')
 
     def terrain(self):
         self.cpu.mem_write(SITE,bytes(0x10000))
@@ -261,3 +278,4 @@ if __name__=='__main__':
     root=Path(__file__).resolve().parents[1]/'src/sc_iron'
     game.axle_roll(root)
     game.hitch(root)
+    game.hauler()
