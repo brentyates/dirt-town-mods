@@ -39,6 +39,10 @@ def prepare(path, temp):
                             r'\1\n    crewCheckSeat((uintptr_t)m);', source)
     if count != 1:
         raise ValueError('Cannot guard late handoff')
+    source, count = re.subn(r'if \(!b\[i\] \|\| b\[i\] == self\) continue;',
+                            'if (crewIgnore(self,b[i])) continue;',source)
+    if count != 1:
+        raise ValueError('Cannot filter stowed walkers and carried tools')
     for name in ('window', 'machines', 'use', 'work', 'hook_vtable', 'switch_site', 'save',
                  'read_sticks', 'del_job', 'free_at', 'cell_cost', 'plan', 'drive', 'wload', 'arrived',
                  'way_tips', 'level_way', 'dig', 'grade', 'taken'):

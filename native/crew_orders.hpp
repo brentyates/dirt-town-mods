@@ -100,7 +100,7 @@ void survey() {
             if (m.type==M_HAULER) {
                 float tonnes=payload_t(m.m);
                 if (!(tonnes>=0 && tonnes<=.05f)) continue;
-            } else if (!carried(m.m)) continue;
+            } else if (!loaderBucket(carried(m.m))) continue;
             inspected[i]=m.m;
             if (!draft.replan) continue;
             auto p=pose(m.m);
@@ -111,6 +111,9 @@ void survey() {
     draft.replan=false;
     draft.plan=prairie::crew::layout(draft.source,draft.target,draft.pile,draft.flip,
                                     HINGE_F+BED_BACK,height);
+    for (Point p : {draft.source,draft.plan.pickup,draft.plan.pickupCab,draft.plan.dump,draft.plan.dumpCab})
+        if (!draft.plan.error && !prairie::nav::dry(g_site,p.x,p.z))
+            draft.plan.error="Water or unknown ground at a work point";
     draft.truck=nearestWorker(M_HAULER,draft.plan.pickup);
     if (draft.pile) draft.loader=nearestWorker(M_LOADER,draft.source);
 }

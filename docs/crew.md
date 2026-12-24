@@ -19,7 +19,7 @@ The board suggests nearby idle operators. Review the markers for the bed and cab
 
 - For loading by hand, point at the ground under the desired bed centre. The planner offsets the cab by 5.16 m for a straight stock hauler. The dump point uses the same bed reference. Material can tumble beyond it.
 - For a pile, the loader picks targets in an 8 m diameter area. The highest of 16 edge samples sets a fixed floor. The centre must stand at least 25 cm above it. This avoids chasing a lowering surface on repeated trips. The loader can disturb soil beyond the selected area through physical bucket contact. No grade sticks are needed or changed.
-- Pick two points at least 12 m apart. Loading a pile puts the bed 14 m to one side. The board checks slopes at both stops. Leave room to turn and check that the loader has a bucket. The tool check detects an attachment and does not classify it. A spot on the ground identifies a location, so mixed material can go into the same truck.
+- Pick two points at least 12 m apart. Loading a pile puts the bed 14 m to one side. The board checks slopes at both stops. Leave room to turn and check that the loader has a bucket. The crew accepts the two stock loader buckets seen in local site dumps. A claw or unidentified tool cannot start a pile order. A spot on the ground identifies a location, so mixed material can go into the same truck.
 
 ## Driving without marked roads
 
@@ -28,7 +28,8 @@ Leave automatic routing enabled (the default). Pick the two stops and give the d
 - The hauler compares soil, density, slope and roughness. The loader considers material and shoulder conditions on its approaches. A recently driven stretch of smooth ground gets a small preference in the truck search for about ten minutes. The crew forgets it on site changes. No trail is required.
 - A loaded truck takes fewer chances on side slopes and looks farther ahead to brake. It checks the planned centre and wheel lines again while moving. Some body-backed rocks and timber are treated as obstacles. Watch for water, low branches, long logs, objects without active physics bodies and other moving equipment, especially around the stops.
 - After sustained throttle without progress, a truck brakes and replans around the suspected obstruction. Nearby drivers also avoid that patch for about 90 seconds. Repeated failures pause the job with a reason on the board. A wheel loader pauses on an unsafe approach. If the truck cannot line up, it should hold the load. Check the obstruction, move the machine yourself if needed and reassign after takeover.
-- The limits and clearances are estimates. A truck can still get stuck. There is no verified water-depth check, guarantee of bridge support, or general reverse recovery. Avoid routes across water or critical edges until tested in the game.
+- The limits and clearances are estimates. A truck can still get stuck. Crews avoid measured water deeper than 12 cm and hold on unknown readings. This conservative cutoff can also block a usable bridge. A dry reading alone cannot confirm support, so avoid bridges and critical edges until checked in the game.
+- The driver watches for crossing traffic over roughly the next second. The crew ignores stowed roster entries and its own attached tool. A detached bucket can obstruct the route. On dense sites the first dispatch may briefly say **Checking timber and rocks** as the map fills.
 
 ## When a driver stops
 
@@ -38,6 +39,7 @@ Open **0** and read the reason beside the operator. A temporary traffic hold cle
 | --- | --- |
 | Two trucks approach the same pickup | The closer truck gets first approach. Slot number breaks equal-distance ties. The other truck waits, then asks for help after two minutes. |
 | A machine or walker blocks the direction of travel | A driver can brake even inside the loading or dumping area. A persistent traffic hold asks for help after 20 seconds. |
+| Wheels are spinning under power | Trucks and travelling loaders ease off under sustained slip on multiple grounded wheels. Persistent spin prompts a stop. The loader can still push into the pile. |
 | Truck is moving but losing ground | Rollback and sideways slip do not count as forward progress. An extended loss of progress toward the stop pauses the job. |
 | Pickup lies behind the returning truck | Quick orders can back into position. Saved jobs keep their approach choice. Allow room for the cab to swing. |
 | Loader has trouble | The loader checks reverse clearance, pauses after three empty scoops and checks that a tipped bucket increased the truck payload. A disappearing receiving truck interrupts transfer. |
@@ -77,5 +79,7 @@ The quick-order checks cover ground picking on slopes and behind ridges, rejecti
 With no networks or waypoints the host planned a near-straight 60 m trip on flat dirt, detoured up to 9 m sideways around loose sand and rerouted around a washed shoulder. The loader detoured 8.94 m around the sand. The host also changed the ground after route selection, held a truck stationary under power, and tested refusal to tip early. These checks exercise planner and lever outputs on synthetic data. They do not measure physical trips completed.
 
 The moving truck test feeds the adapter’s throttle, brake and steer commands into an articulated model. It completed 153 two-delivery runs on open, level ground. These cover several tick rates, initial directions, haul lengths and lateral offsets. Payload changes and hydraulics are simulated. A separate isolated test executes the installed build’s diagnostic calculations to verify the bed angle, tailgate angle and payload readings. See the [driver audit](engineering.md#driver-audit) for evidence and live checks.
+
+Additional offline checks exercised the retail water reader, roster stow flag and wheel diagnostics. The host tested wet shoulders, blocked channels, a walker crossing ahead, both stock bucket names, rejected tools, persistent wheelspin and grain counts. The forest benchmark measured only the scan.
 
 No in-game validation yet. Verify the pointer, seat handoff, first approach, two-truck queuing, digger reach, tip clearance, slopes and loaded braking on an expendable single-player site. Watch for an idle or blocked driver and use Pause all before intervening. Do not rely on collision avoidance around the player. The synthetic tests cannot show whether a real machine stays awake under load, fills a bucket or makes a safe pass.

@@ -12,6 +12,8 @@ class Current(Retail):
     build='6dc96d1959803fa654f6718f1752d2c1365b40f09ce1ab11c95c2fece80777ff'
     core_ranges=()
     extra_ranges=(
+        (0xb840cc,0xb84274),(0xb843c0,0xb84408),
+        (0x626f44,0x627320),(0xb81438,0xb81454),
         (0xb82e6c,0xb82e80),(0xb82efc,0xb82f48),
         (0x3f4408,0x3f4684),(0x1796d8,0x1796f4),(0x171b98,0x171ba8),
         (0x1786c0,0x1788b4),(0x17b6f8,0x17b738),(0x1346000,0x1347000),
@@ -38,6 +40,71 @@ class Current(Retail):
             cpu.reg_write(arm.UC_ARM64_REG_PC,cpu.reg_read(arm.UC_ARM64_REG_LR))
         pc=BASE+0x1151474
         self.cpu.hook_add(UC_HOOK_CODE,arcsine,begin=pc,end=pc)
+
+    def wheels(self):
+        # Execute the wheel diagnostics up to their argument stores, excluding
+        # tag formatting and file I/O. Verify neighbouring wheels stay distinct.
+        body=0x60000
+        self.cpu.mem_write(body,bytes(0x1000))
+        self.put(body+0x448,'QQ',0x62000,6)
+        self.put(0x62000,'6B',1,1,0,1,0,1)
+        for k,offset in enumerate((0x188,0x170,0x2d8,0x320,0x2f0)):
+            base=0x63000+k*128
+            self.put(body+offset,'QQ',base,6)
+            self.put(base,'6f',*(k+i/8 for i in range(6)))
+        self.cpu.reg_write(arm.UC_ARM64_REG_X19,body)
+        self.cpu.reg_write(arm.UC_ARM64_REG_SP,STACK)
+        for wheel in range(7):
+            self.cpu.reg_write(arm.UC_ARM64_REG_X20,wheel)
+            self.run(0xb840cc,0xb84274)
+            self.run(0xb843c0,0xb84408)
+            assert self.read(STACK,'2Q')==(wheel,int(wheel in (0,1,3,5)))
+            assert self.read(STACK+48,'5d')==tuple(k+wheel/8 if wheel<6 else 0 for k in range(5))
+        print('Retail wheel contact, sink, depth and three slip fields passed')
+
+    def water(self):
+        # The open-cell diagnostic passes map and row-major cell to this
+        # read-only routine and prints the result as metres of water.
+        grid=SITE+0x3708
+        texels,depths,ground=0x60000,0x64000,0x65000
+        self.cpu.mem_write(grid,bytes(0x900))
+        self.put(grid+0x8c,'3i',32,32,1)
+        self.put(grid+0x110,'Q',ground)
+        self.put(grid+0x1b0,'Q',depths)
+        self.put(grid+0x7e8,'Q',texels)
+        self.put(ground,'1024f',*([8.0]*1024))
+        self.put(depths,'1024f',*([.125]*1024))
+        def depth(cell):
+            self.call(0x626f44,grid,cell)
+            return self.number(arm.UC_ARM64_REG_S0)
+        for scale in (1,2,4,8,16,32):
+            self.put(grid+0x800,'I',scale)
+            for top in (7.5,8,8.5,12):
+                self.cpu.mem_write(texels,struct.pack('<ffII',top,1,0,0)*1024)
+                for i in (0,1,31,32,128,511,993,1023):
+                    assert abs(depth(i)-max(0,top-8))<1e-5,(scale,top,i,depth(i))
+            for flags in ((0,0),(1,1)):
+                self.cpu.mem_write(texels,struct.pack('<ffII',11,*flags,0)*1024)
+                assert depth(511)==.125
+        # Pending cell edits override the coarse water surface.
+        self.put(grid+0x1c8,'4Q',0x66000,8,0,1)
+        self.cpu.mem_write(0x66000,bytes(256))
+        self.put(0x66000+3*8,'Q',0x66080)
+        self.put(0x66080,'Q',0x660a0)
+        self.put(0x660a0,'QQIf',0,19,19,1.75)
+        assert depth(19)==1.75 and depth(20)==.125
+        print('Retail water depth passed 6 resolutions, boundaries, interpolation, fallback and override')
+
+    def stowed(self):
+        self.put(SITE+0x14760,'2Q',CELLS,2)
+        self.put(CELLS+8,'Q',MACHINE)
+        self.cpu.reg_write(arm.UC_ARM64_REG_X24,1)
+        for stowed in (0,1,0):
+            self.put(MACHINE+0xa1,'B',stowed)
+            self.cpu.reg_write(arm.UC_ARM64_REG_X26,SITE+0x14760)
+            self.run(0xb81438,0xb81454)
+            assert self.cpu.reg_read(arm.UC_ARM64_REG_X26)==stowed
+        print('Retail roster stow flag passed')
 
     def hauler(self):
         # Execute just the retail diagnostic argument construction. Stop
@@ -279,3 +346,6 @@ if __name__=='__main__':
     game.axle_roll(root)
     game.hitch(root)
     game.hauler()
+    game.stowed()
+    game.water()
+    game.wheels()

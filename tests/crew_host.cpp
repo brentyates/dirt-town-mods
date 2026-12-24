@@ -3,8 +3,9 @@
 #include "../native/crew.cpp"
 #include <cassert>
 
-static uintptr_t current, fleet[6];
-static int32_t owners[]={1,1,1,1,1,1};
+static uintptr_t current, fleet[7];
+static size_t rosterCount=6;
+static int32_t owners[]={1,1,1,1,1,1,1};
 static uint64_t world[0x26000/8], vehicles[6][0x3000/8], categories[4][3];
 static int wakes;
 struct VehiclePose { double x,z; float yaw; };
@@ -13,10 +14,20 @@ static uintptr_t pedestrian;
 
 uint32_t ml_game_build() { return ML_GAME_CF5E3BC2; }
 void ml_log(const char*,...) {}
-uintptr_t* ml_machines(uintptr_t,size_t* n) { *n=6; return fleet; }
+uintptr_t* ml_machines(uintptr_t,size_t* n) { *n=rosterCount; return fleet; }
 uintptr_t ml_controlled(uintptr_t) { return current; }
 static bool pilePresent=false;
 static int course=0;
+static bool sand=false;
+static float water(uintptr_t map,uint32_t cell) {
+    assert(map==g_site+G_MAP && cell<256*256);
+    int x=int(cell%256)-64,z=int(cell/256)-32;
+    if (course==6 && z>=55 && z<=64 && abs(x-20)<8) return 1;
+    if (course==7 && z>=52 && z<60) return .4f;
+    if (course==8 && z==33 && x==21) return .24f;
+    if (course==9) return NAN;
+    return .0f;
+}
 float ml_ground(uintptr_t,float x,float z) {
     if ((course==1 || course==5) && z>54 && z<(course==5 ? 83 : 73) && fabsf(x-20)<9) return .18f*sinf(z*2.5f);
     if (course==2 && z>54 && z<73 && fabsf(x-21.8f)<.33f) return -2;
@@ -46,8 +57,8 @@ int ml_hook(uintptr_t,const uint8_t*,void*,void**) { abort(); }
 // Supply two synthetic terrain columns to the backend's real soil reader.
 // A strip of loose sand lies across the middle of the straight line.
 static ApColRef column(uintptr_t,uint32_t cell,float) {
-    int x=cell%256,z=cell/256;
-    return {cell,uint32_t(abs(x-20)<8 && z>44 && z<72)};
+    int x=int(cell%256)-64,z=int(cell/256)-32;
+    return {cell,uint32_t(sand && abs(x-20)<8 && z>44 && z<72)};
 }
 uintptr_t ml_slide() { return uintptr_t(column)-COL_FIND; }
 
@@ -63,8 +74,15 @@ static void materialSite() {
     surface[0].loose=65535;
     surface[1].materials=1;
     auto put=[](size_t off,auto value) { memcpy((void*)(g_site+off),&value,sizeof value); };
+    prairie::nav::queryWater=water;
+    put(G_MAP+0x800,2);
+    put(G_MAP+0x7e8,uintptr_t(surface));
+    put(G_MAP+0x1b0,uintptr_t(surface));
+    put(G_MAP+0x110,uintptr_t(surface));
     put(G_CELL,1.f);
     put(G_W,256);
+    put(G_X0,-64);
+    put(G_Z0,-32);
     put(G_H,256);
     put(G_STRIDE,8);
     put(G_PTAB,uintptr_t(pages));
@@ -87,6 +105,7 @@ int main() {
     int types[]={M_OTHER,M_HAULER,M_HAULER,M_EXCAVATOR,M_LOADER,M_DOZER};
     int offsets[]={SITE_HAULERS,SITE_EXCAVATORS,SITE_LOADERS,SITE_DOZERS};
     g_site=(uintptr_t)world;
+    materialSite();
     for (int i=0;i<6;++i) {
         fleet[i]=(uintptr_t)vehicles[i];
         strcpy((char*)fleet[i]+8,kinds[i]);
@@ -177,6 +196,36 @@ int main() {
         assert(approach());
         printf("Rough shortcut detour %.2f m\n",deviation());
         assert(deviation()>8);
+        guidance::reset();
+        course=6;
+        assert(approach() && deviation()>=8);
+        Way around[256];
+        int wayCount=level_way(fleet[4],20,39,20,90,0,around,256,nullptr);
+        assert(wayCount>1);
+        for (int k=1;k<wayCount;++k) {
+            auto& a=around[k-1];
+            auto& b=around[k];
+            for (int q=0;q<=100;++q)
+                assert(dry(g_site,a.x+(b.x-a.x)*q/100,a.z+(b.z-a.z)*q/100));
+        }
+        course=7;
+        assert(!approach() && !d.np);
+        guidance::reset();
+        course=0;
+        assert(approach());
+        course=8;
+        tick(1);
+        assert(!d.np && !received[0] && received[IN_BRAKE/4]);
+        course=9;
+        tick(1);
+        assert(j.paused && !received[0]);
+        course=0;
+        j.paused=RUNNING;
+        guidance::newDriver(1);
+        guidance::reset();
+        assert(!dry(g_site,-65,20) && !dry(g_site,20,224));
+        assert(dry(g_site,-64,-32) && dry(g_site,191.9f,223.9f));
+        puts("Water detours, flooded barrier, changing shoulder and map edges passed");
         // Extending the same ruts into the required final line-up must
         // refuse the stop, even if the rest of the journey is easy.
         course=5;
@@ -214,6 +263,7 @@ int main() {
         assert(guidance::trouble.contains({20,37},guidance::clockTick));
         guidance::reset();
         assert(approach());
+        sand=true;
         materialSite();
         assert(soil(20,60)>2*soil(32,60));
         assert(approach() && deviation()>=7);
@@ -224,7 +274,7 @@ int main() {
         for (int k=0;k<count;++k) lateral=fmaxf(lateral,fabsf(route[k].x-20));
         printf("Loader passed sand at %.2f m offset\n",lateral);
         assert(count>=3 && lateral>7);
-        memset((void*)(g_site+G_CELL),0,4);
+        sand=false;
         guidance::reset();
         puts("Driver checks passed: reroute, live washout, no short dump, stall memory");
     }
@@ -300,9 +350,15 @@ int main() {
     assert(pending() && !sendOrder());
     static uint64_t bucket[0x2000/8];
     uintptr_t tool=(uintptr_t)bucket;
+    strcpy((char*)tool+8,"large_loader_bucket");
     bucket[CARRIER/8]=fleet[4];
     world[SITE_TOOLS/8]=(uintptr_t)&tool;
     world[SITE_TOOLS/8+1]=1;
+    strcpy((char*)tool+8,"rock_claw");
+    draft.replan=true;
+    survey();
+    assert(pending() && !sendOrder());
+    strcpy((char*)tool+8,"large_loader_2_bucket");
     draft.replan=true;
     survey();
     panel(3);

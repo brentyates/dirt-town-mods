@@ -2,7 +2,7 @@
 // adapted in a temporary directory by build_crew.py, never in this tree.
 #include "crew.hpp"
 #include "crew_points.hpp"
-#include "crew_obstacles.hpp"
+#include "crew_motion.hpp"
 #include "mac_build.hpp"
 #include <macloader.h>
 #include <imgui.h>
@@ -11,6 +11,7 @@ static_assert(IMGUI_VERSION_NUM==19290);
 
 #undef ML_MOD_START
 static bool crewPlanDue(int);
+static bool crewIgnore(uintptr_t,uintptr_t);
 static void crewCheckSeat(uintptr_t);
 static float crewLoaderCost(int,float,float,bool,float);
 #undef ML_MOD_SWITCHED
@@ -19,6 +20,25 @@ static float crewLoaderCost(int,float,float,bool,float);
 #define ml_place(...) (-1)
 #include "crew_backend.inc"
 #undef ml_place
+#include "crew_ground.hpp"
+
+// The roster includes stored walkers and a wheel loader's own bucket.
+// Do not exempt other tools, detached buckets or the current player.
+static bool crewIgnore(uintptr_t self,uintptr_t other) {
+    if (!other || other==self) return true;
+    if (other==g_cur) return false;
+    if (prairie::nav::at<uint8_t>(other,0xa1)==1) return true;
+    return self && carried(self)==other;
+}
+
+static bool loaderBucket(uintptr_t tool) {
+    if (!tool) return false;
+    // Both stock class names fit the short string at machine + 8. The
+    // backend's 15-character display label truncates them.
+    auto name=reinterpret_cast<const char*>(tool+8);
+    return !memcmp(name,"large_loader_bucket",sizeof "large_loader_bucket") ||
+           !memcmp(name,"large_loader_2_bucket",sizeof "large_loader_2_bucket");
+}
 namespace guidance { static void newDriver(int); }
 
 namespace {
@@ -134,7 +154,7 @@ bool guard(uintptr_t site) {
     g_cur=r.occupied;
     for (int i=nd-1;i>=0;--i) {
         const auto& d=drives[i];
-        if (!r.available(d.idx,d.m) || d.job<0 || d.job>=nj ||
+        if (!r.available(d.idx,d.m) || prairie::nav::at<uint8_t>(d.m,0xa1)==1 || d.job<0 || d.job>=nj ||
             !fits(jobs[d.job].type,mtype(d.m)) || strcmp(kind_of(d.m),d.kind)) {
             release(i);
             ++dropped;
@@ -180,7 +200,7 @@ void crewStep(uintptr_t site) {
     active=guard(site);
     if (!active) { put_away(); return; }
     const auto r=roster(site);
-    for (int i=0;i<g_nmach;++i) present[i]=r.available(i,g_mach[i].m);
+    for (int i=0;i<g_nmach;++i) present[i]=r.available(i,g_mach[i].m) && !prairie::nav::at<uint8_t>(g_mach[i].m,0xa1);
     if (g_on && g_view==3) survey();
 }
 
@@ -292,6 +312,7 @@ extern "C" __attribute__((visibility("default"))) void ml_mod_switched(int on) {
 extern "C" __attribute__((visibility("default"))) void ml_mod_start(const char* path) {
     if (ml_game_build()!=ML_GAME_CF5E3BC2 ||
         !prairie::findGame(_dyld_image_count(),ml_slide(),_dyld_get_image_header,_dyld_get_image_vmaddr_slide) ||
+        !prairie::nav::bindWater(ml_slide()) ||
         getenv("AP_CLEAR_WOOD") || getenv("AP_ON") || getenv("AP_GO")) {
         ml_log("Prairie Crew disabled: unexpected build or test settings");
         return;

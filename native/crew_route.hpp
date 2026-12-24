@@ -4,6 +4,7 @@ namespace guidance {
 using namespace prairie::nav;
 struct Monitor {
     Effort effort{};
+    Spin spin{};
     float nextScan=0, speed=100;
     unsigned detours=0,failed=0,misses=0;
     int phase=-1,cooldown=0;
@@ -16,8 +17,12 @@ struct Monitor {
     const char* help=nullptr;
 };
 static Monitor nav[256];
+static Motion traffic[256];
+static int tracked=0;
 static void newDriver(int k) { nav[k]={}; }
-static Obstacles obstacles;
+static Obstacles obstacles,updating;
+static Survey surveyCursor;
+static bool surveying;
 static Trouble trouble;
 static Tracks tracks;
 static unsigned clockTick;
@@ -26,10 +31,14 @@ static bool heavy;
 static int tiltIndex=-1;
 
 static void reset() {
-    obstacles.clear();
+    obstacles={};
+    updating={};
+    surveyCursor={};
+    surveying=false;
     trouble={};
     tracks={};
     mapped=false;
+    tracked=0;
     clockTick=0;
     g_mat_site=0;
 }
@@ -40,18 +49,33 @@ static void rememberPlayer(uintptr_t m) {
     tracks.sample(m,{float(p.x),float(p.z)},clockTick);
 }
 static void observe(uintptr_t site) {
+    size_t n=0;
+    auto machines=ml_machines(site,&n);
+    int count=machines && nd ? int(std::min(n,size_t(256))) : 0;
+    for (int i=0;i<count;++i) {
+        if (i>=tracked) traffic[i]={};
+        auto id=machines[i];
+        if (!id || at<uint8_t>(id,0xa1)==1) { traffic[i]={}; continue; }
+        auto p=pose(id);
+        traffic[i].sample(id,{float(p.x),float(p.z)},float(g_dt));
+    }
+    tracked=count;
     bool moving=false;
     for (int i=0;i<nd;++i) {
         const Drive& d=drives[i];
         if (!jobs[d.job].paused && (jobs[d.job].type==HAUL || mtype(d.m)==M_LOADER)) moving=true;
     }
-    if (!moving) { mapped=false; return; }
-    if (!mapped || clockTick%60==0) {
-        surveyObjects(site,obstacles);
+    if (!moving) { mapped=surveying=false; surveyCursor={}; return; }
+    if (!mapped || clockTick%60==0) surveying=true;
+    if (surveying && surveyCursor.advance(site,updating)) {
+        std::swap(obstacles,updating);
         mapped=true;
+        surveying=false;
     }
 }
-static float height(float x,float z) { return ml_ground(g_site,x,z); }
+static float height(float x,float z) {
+    return dry(g_site,x,z) ? ml_ground(g_site,x,z) : NAN;
+}
 static bool solid(Pos p,float margin) { return obstacles.near(p,margin); }
 static bool blocked(Pos p,float margin) {
     return solid(p,margin) || trouble.contains(p,clockTick);
@@ -171,7 +195,7 @@ static float cell_cost(int c) {
     float cost=ap_cell_cost(c);
     if (!std::isfinite(cost)) return cost;
     Pos p{vx(c),vz(c)};
-    if (blocked(p,2.65f)) return ar_cost[c]=INFINITY;
+    if (blocked(p,2.65f) || !dry(g_site,p.x,p.z)) return ar_cost[c]=INFINITY;
     // Prefer a broad continuous bench over a skinny line of low-cost dirt.
     // This is a preference only. The directional test decides passability.
     float grade=std::hypot(ar_gx[c],ar_gz[c]);
@@ -197,7 +221,7 @@ static int level_way(uintptr_t m,float x,float z,float tx,float tz,float radius,
 static float crewLoaderCost(int cell,float x,float z,bool nearWork,float cost) {
     float& weight=loaderSurface[cell];
     if (!weight) {
-        if (guidance::blocked({x,z},2.15f)) weight=INFINITY;
+        if (guidance::blocked({x,z},2.15f) || !prairie::nav::dry(g_site,x,z)) weight=INFINITY;
         else weight=nearWork ? 1.f : std::max(1.f,guidance::shoulderCost({x,z},soil(x,z)));
     }
     return cost*weight;
@@ -400,6 +424,7 @@ static void drive(Drive& d,uint8_t* in) {
         m.speed=vcheck.speed;
     }
     limitSpeed(in,v,m.speed);
+    if (!traction(d,in)) return;
     // Bound gear hunting, rollback and repeated near-stop replans even
     // when the wheels move enough to fool the short stall detector.
     const auto& goal=jobs[d.job].st[d.phase==TO_UNLOAD];
@@ -444,7 +469,7 @@ static void wload(Drive& d,uint8_t* in) {
     auto& m=nav[d.idx];
     auto& w=d.wl;
     uintptr_t bucket=carried(d.m);
-    if (!bucket || (w.bk && bucket!=w.bk) || !valid(pose(bucket)) ||
+    if (!loaderBucket(bucket) || (w.bk && bucket!=w.bk) || !valid(pose(bucket)) ||
         !std::isfinite(at<float>(d.m,WL_LIFT)+at<float>(d.m,WL_TILT))) {
         ask(d,in,"Check loader bucket and arms before resuming");
         return;
@@ -476,6 +501,7 @@ static void wload(Drive& d,uint8_t* in) {
             m.nextScan=.12f;
             for (int k=1;k<=(backing ? 5 : 7);++k) {
                 Pos q=along(start,heading,backing ? -k : k);
+                if (wetAcross(q,heading,1.65f)) { ask(d,in,"Water or unknown loader path"); return; }
                 if (solid(q,1.95f)) { ask(d,in,"Loader path obstructed"); return; }
                 // Allow the teeth to enter the selected pile, never a tree.
                 if (before==W_FILL || before==W_CURL || (before==W_GO && dxz(q.x,q.z,w.ax,w.az)<4)) continue;
@@ -511,6 +537,7 @@ static void wload(Drive& d,uint8_t* in) {
         ask(d,in,"No clear loader approach");
         return;
     }
+    if ((backing || before==W_GO || before==W_HAUL) && !traction(d,in)) return;
     if ((backing || before==W_GO || before==W_HAUL) &&
         m.effort.stalled(here,lever(in,IN_THROTTLE),lever(in,IN_BRAKE),float(g_dt),yaw))
         ask(d,in,"Loader stalled. Check clearance");
@@ -525,6 +552,15 @@ static void grade(Drive& d,uint8_t* in) {
     Pos here{float(p.x),float(p.z)};
     float yaw=ml_yaw(d.m);
     if (yieldToTraffic(d,in,occupied(d,along(here,yaw,-4),along(here,yaw,6),2.3f))) return;
+    if ((m.nextScan-=float(g_dt))<=0) {
+        m.nextScan=.12f;
+        for (int k=-6;k<=6;++k) {
+            if (wetAcross(along(here,yaw,k*.5f),yaw,1.6f)) {
+                ask(d,in,"Water or unknown ground near tracks");
+                return;
+            }
+        }
+    }
     float blade[3];
     if (!blade_edge(d.m,blade) || !std::isfinite(blade[0]+blade[1]+blade[2])) {
         ask(d,in,"Cannot locate dozer blade");

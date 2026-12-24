@@ -36,22 +36,30 @@ inline const char* reason(Danger d) {
 // overlapping this 8 m bin. Keep world sampling out of the search loop.
 class Obstacles {
     struct Circle { Pos p; float r; };
-    std::unordered_map<uint64_t,std::vector<Circle>> bins;
+    struct Bin { uint64_t epoch=0; std::vector<Circle> objects; };
+    std::unordered_map<uint64_t,Bin> bins;
+    uint64_t epoch=1;
     static int cell(float v) { return int(std::floor(v/8)); }
     static uint64_t key(int x,int z) { return (uint64_t(uint32_t(x))<<32)|uint32_t(z); }
 public:
-    void clear() { bins.clear(); }
+    void clear() { ++epoch; }
     void insert(Pos p,float radius) {
         if (!(std::abs(p.x)<1e6f && std::abs(p.z)<1e6f && radius>0 && radius<=20)) return;
         float reach=radius+4;
         for (int i=cell(p.x-reach);i<=cell(p.x+reach);++i)
-            for (int j=cell(p.z-reach);j<=cell(p.z+reach);++j)
-                bins[key(i,j)].push_back({p,radius});
+            for (int j=cell(p.z-reach);j<=cell(p.z+reach);++j) {
+                auto& bin=bins[key(i,j)];
+                if (bin.epoch!=epoch) {
+                    bin.epoch=epoch;
+                    bin.objects.clear();
+                }
+                bin.objects.push_back({p,radius});
+            }
     }
     bool near(Pos p,float width) const {
         if (!(std::abs(p.x)<1e6f && std::abs(p.z)<1e6f)) return true;
         auto it=bins.find(key(cell(p.x),cell(p.z)));
-        if (it!=bins.end()) for (auto o:it->second) {
+        if (it!=bins.end() && it->second.epoch==epoch) for (auto o:it->second.objects) {
             float x=o.p.x-p.x,z=o.p.z-p.z,r=width+o.r;
             if (x*x+z*z<r*r) return true;
         }
@@ -136,6 +144,14 @@ Verdict inspect(Pos a,Pos b,Limits lim,Height height,Obstacle obstacle) {
         if (obstacle(p,lim.width+.25f)) { v.risk=Danger::obstacle; break; }
         Section s=wheels(p,f,lim.width,height);
         if (!std::isfinite(s.left+s.mid+s.right)) { v.risk=Danger::missing; break; }
+        // Tread interiors matter when a narrow flood or washout fits
+        // between the centre sample and the outside edge of the tyre.
+        float half=lim.width*.5f;
+        float innerL=height(p.x-half*f.z,p.z+half*f.x);
+        float innerR=height(p.x+half*f.z,p.z-half*f.x);
+        if (!std::isfinite(innerL+innerR)) { v.risk=Danger::missing; break; }
+        if (std::abs(innerL-.5f*(s.left+s.mid))>lim.crest ||
+            std::abs(innerR-.5f*(s.right+s.mid))>lim.crest) { v.risk=Danger::rut; break; }
         float side=std::abs(s.left-s.right)/(2*lim.width);
         float crown=std::abs(s.mid-(s.left+s.right)*.5f);
         if (side>lim.side) { v.risk=Danger::bank; break; }

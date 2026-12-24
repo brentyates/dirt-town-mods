@@ -93,6 +93,18 @@ static void drivingTests() {
     auto& j=jobs[0];
     pedestrian=fleet[0];
     auto park=poses[0];
+    // A walker approaching the centre line is clear right now but will
+    // be across the nose soon. Prediction must reset on a teleport.
+    poses[0]={15,33,0};
+    guidance::observe(g_site);
+    poses[0].x+=.1;
+    guidance::observe(g_site);
+    tick(); held();
+    assert(guidance::nav[1].traffic>0);
+    poses[0]=park;
+    guidance::observe(g_site);
+    tick();
+    assert(inputs[0]>0);
     poses[0]={20,33,0};
     for (int k=0;k<90;++k) { tick(); held(); }
     assert(!j.paused && guidance::nav[1].traffic>1);
@@ -180,6 +192,28 @@ static void drivingTests() {
     j.st[1].yaw=0;
     start(20);
     assert(crewPlanDue(1) && crewPlanDue(2) && !crewPlanDue(1) && !crewPlanDue(2));
+    uint8_t contacts[]={1,1,1,1,0,0};
+    float slip[]={.85,.9,.75,0,0,0},delta[]={3,3,3,0,0,0};
+    auto field=[](int off,uintptr_t address) {
+        vehicles[1][off/8]=address;
+        vehicles[1][off/8+1]=6;
+    };
+    vehicles[1][0xf88/8]=6;
+    field(0x448,uintptr_t(contacts));
+    field(0x2d8,uintptr_t(slip));
+    field(0x2f0,uintptr_t(delta));
+    auto grip=prairie::nav::grip(d.m);
+    assert(grip.contacts==4 && grip.spinning==3);
+    uint8_t levers[IN_SIZE]={};
+    for (int i=0;i<300 && !j.paused;++i) {
+        float demand=-1;
+        memcpy(levers+IN_THROTTLE,&demand,4);
+        guidance::traction(d,levers);
+        if (i==40) assert(guidance::lever(levers,IN_THROTTLE)==-.6f);
+    }
+    assert(j.paused && guidance::nav[1].help);
+    vehicles[1][0xf88/8]=0;
+    start(20);
     puts("Truck traffic, partial dispatch, misalignment, failed tip, retry, raised bed and invalid sensors passed");
     assert(assign(4,1));
     auto& loader=drives[1];
@@ -206,6 +240,28 @@ static void drivingTests() {
         assert(!j.paused && loader.wl.step==step && !loader.wl.t);
     }
     poses[0]=park;
+    // Real dumps include both the carrier and bucket in ml_machines.
+    stage(W_GO);
+    fleet[6]=carried(fleet[4]);
+    rosterCount=world[0x14be0/8]=7;
+    assert(guard(g_site));
+    assert(!guidance::occupied(loader,{170,30},{170,37},1.9f));
+    Obst circles[96];
+    auto countTraffic=[&](){ return machines_around(loader.m,0,0,0,circles,96); };
+    int traffic=countTraffic();
+    poses[0]={170,34,0};
+    assert(guidance::occupied(loader,{170,30},{170,37},1.9f));
+    poses[0]=park;
+    auto stowed=(uint8_t*)(fleet[2]+0xa1);
+    *stowed=1;
+    assert(countTraffic()==traffic-3);
+    *stowed=0;
+    memcpy((void*)(fleet[6]+CARRIER),&current,8);
+    assert(guidance::occupied(loader,{170,30},{170,37},1.9f));
+    assert(countTraffic()==traffic+1);
+    memcpy((void*)(fleet[6]+CARRIER),&fleet[4],8);
+    rosterCount=world[0x14be0/8]=6;
+    puts("Carried bucket, detached tool, stored roster and active player passed");
     stage(W_BACK);
     guidance::obstacles.insert({170,26},1);
     loadStep(); held();
@@ -231,6 +287,26 @@ static void drivingTests() {
     assert(j.paused && jobs[1].paused && guidance::nav[4].help);
     stage(W_CURL);
     putFloat(fleet[4],WL_TILT,.78f);
+    // The real backend counts live grains in the bucket's local frame.
+    // Alternate live, dead and spilled grains across several orientations.
+    static uint8_t grains[900][0x30];
+    world[SITE_GRAINS/8]=uintptr_t(grains);
+    world[SITE_GRAINS/8+1]=900;
+    for (float yaw : {0.f,1.57f,-2.f}) {
+        stage(W_CURL);
+        poses[6].yaw=yaw;
+        for (int i=0;i<900;++i) {
+            float reach=i%3==0 ? 3.f : .6f;
+            float pt[]={170+reach*sinf(yaw),1.4f,35+reach*cosf(yaw)};
+            memcpy(grains[i],pt,sizeof pt);
+            grains[i][0x1c]=i%3!=1;
+        }
+        loadStep();
+        assert(loader.wl.n==300 && loader.wl.step==W_BACK && !j.paused);
+    }
+    world[SITE_GRAINS/8]=world[SITE_GRAINS/8+1]=0;
+    poses[6].yaw=0;
+    stage(W_CURL);
     for (int i=0;i<3;++i) {
         loader.wl.step=W_CURL;
         loadStep();
@@ -269,6 +345,14 @@ static void drivingTests() {
         assert(!inputs[IN_TRACK_L/4] && !inputs[IN_TRACK_R/4] && guidance::nav[5].traffic>0);
     }
     poses[0]=park;
+    course=8;
+    auto parked=poses[5];
+    poses[5]={20,30,0};
+    assert(step_hook(vehicles[5],inputs,raw,1./60)==77);
+    assert(jobs[2].paused && guidance::nav[5].help);
+    held();
+    course=0;
+    poses[5]=parked;
     puts("Dozer front and rear traffic, excavator reach and interrupted transfer passed");
     start(20);
     assert(assign(2,0));

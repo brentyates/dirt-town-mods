@@ -5,16 +5,34 @@ static bool valid(Pose p) {
     return std::abs(p.x)<1e6 && std::abs(p.z)<1e6 && std::abs(p.y)<1e5;
 }
 
+// Cross-section at the two tracks or tyres and the centre of the machine.
+// Kept separate from the grade limits so tools can still enter a dry pile.
+static bool wetAcross(Pos centre,float yaw,float halfWidth) {
+    float x=halfWidth*cosf(yaw),z=-halfWidth*sinf(yaw);
+    for (float offset : {-1.f,-.5f,0.f,.5f,1.f})
+        if (!dry(g_site,centre.x+offset*x,centre.z+offset*z)) return true;
+    return false;
+}
+
 // CF5E's diagnostic converts the bed angle from radians to degrees. The
 // isolated retail fixture checks the field next to gate and payload.
 static float tipAngle(uintptr_t m) { return at<float>(m,0x13f4); }
 
 static bool readyToWork(Drive& d,uint8_t* in) {
     if (jobs[d.job].paused) { if (in) halt(in); return false; }
+    if (surveying && !mapped) {
+        if (in) halt(in);
+        snprintf(d.status,sizeof d.status,"Checking timber and rocks");
+        return false;
+    }
     auto p=pose(d.m);
-    float ground=valid(p) ? height(p.x,p.z) : NAN;
+    float ground=valid(p) ? ml_ground(g_site,p.x,p.z) : NAN;
     if (!std::isfinite(ground) || !(fabsf(ml_yaw(d.m))<100) || p.y<ground-5 || p.y<-100) {
         ask(d,in,"Check machine position and ground");
+        return false;
+    }
+    if (!dry(g_site,p.x,p.z)) {
+        ask(d,in,"Water or unverified ground under machine");
         return false;
     }
     if (jobs[d.job].type==HAUL) {
@@ -32,6 +50,21 @@ static bool readyToWork(Drive& d,uint8_t* in) {
             return false;
         }
     }
+    return true;
+}
+
+static bool traction(Drive& d,uint8_t* in) {
+    float power=lever(in,IN_THROTTLE);
+    auto& spin=nav[d.idx].spin;
+    if (!spin.excessive(grip(d.m),power,lever(in,IN_BRAKE),float(g_dt))) return true;
+    if (spin.seconds>4) {
+        ask(d,in,"Persistent wheelspin. Check soil and slope");
+        return false;
+    }
+    power=std::clamp(power,-.6f,.6f);
+    memcpy(in+IN_THROTTLE,&power,4);
+    d.travel=0;
+    d.wl.ti=0;
     return true;
 }
 
@@ -59,16 +92,19 @@ static bool occupied(Drive& d,Pos a,Pos b,float width,uintptr_t receiver=0) {
     if (!list || !n || n>4096) return true;
     for (size_t i=0;i<n;++i) {
         auto m=list[i];
-        if (!m || m==d.m || m==receiver) continue;
+        if (m==receiver || crewIgnore(d.m,m)) continue;
         auto p=pose(m);
         if (!valid(p)) return true;
         Pos at{float(p.x),float(p.z)};
-        if (ml_is_walker(m)) { if (hits(at,.8f)) return true; continue; }
-        if (hits(at,2.6f)) return true;
+        bool walker=ml_is_walker(m);
+        float radius=walker ? .8f : 2.6f;
+        if (hits(at,radius) || (i<size_t(tracked) && traffic[i].crosses(m,at,radius,hits))) return true;
+        if (walker) continue;
         if (distance(at,a)>distance(a,b)+14) continue;
         if (mtype(m)==M_HAULER) {
             Pos rear=bedCentre(m);
             if (!std::isfinite(rear.x+rear.z) || hits(rear,2.65f) ||
+                (i<size_t(tracked) && traffic[i].crosses(m,rear,2.65f,hits)) ||
                 hits({(at.x+rear.x)*.5f,(at.z+rear.z)*.5f},2.1f)) return true;
         } else if (mtype(m)==M_LOADER) {
             uintptr_t tool=carried(m);

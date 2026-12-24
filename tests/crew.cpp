@@ -1,4 +1,4 @@
-#include "../native/crew_obstacles.hpp"
+#include "../native/crew_motion.hpp"
 #include "../native/crew_points.hpp"
 #include "../native/crew.hpp"
 #include <cassert>
@@ -87,10 +87,44 @@ static void navigation() {
     surveyObjects((uintptr_t)site,objects);
     assert(objects.near({12,25},2) && objects.near({-9,4},2));
     assert(!objects.near(a,2));
+    Obstacles next;
+    Survey cursor;
+    assert(!cursor.advance((uintptr_t)site,next,1));
+    assert(next.near({12,25},2) && !next.near({-9,4},2));
+    assert(objects.near({-9,4},2));
+    // The rock list may be reallocated while the next snapshot is building.
+    uint64_t moved[0x480/8]={};
+    memcpy(moved,rock,sizeof moved);
+    site[0x11040/8]=uintptr_t(moved);
+    rock[0]=0xffffffff;
+    assert(cursor.advance((uintptr_t)site,next,1) && next.near({-9,4},2));
+    for (int i=0;i<100000;++i) next.insert({float(i%400)*3,float(i/400)*3},.65f);
+    assert(next.near({1197,747},1));
+    next.clear();
+    assert(!next.near({1197,747},1));
+    next.insert({1199,747},.65f);
+    assert(!next.near({1197,747},1) && next.near({1199,747},1));
     bodies[0][16]=0x1000000;
     table[1]=1;
     surveyObjects((uintptr_t)site,objects);
     assert(!objects.near({12,25},2) && !objects.near({-9,4},2));
+    Motion motion;
+    auto hits=[](Pos p,float r) { return std::abs(p.x)<r; };
+    motion.sample(1,{-6,0},.05f);
+    motion.sample(1,{-5.5f,0},.05f);
+    assert(motion.crosses(1,{-5.5f,0},.8f,hits));
+    assert(!motion.crosses(2,{-5.5f,0},.8f,hits));
+    motion.sample(1,{5,0},.05f);
+    assert(!motion.crosses(1,{5,0},.8f,hits));
+    for (int hz : {30,60,120}) {
+        Spin wheel;
+        for (int i=0;i<hz;++i) assert(!wheel.excessive({4,1},1,0,1.f/hz));
+        for (int i=0;i<hz;++i) assert(!wheel.excessive({4,3},1,1,1.f/hz));
+        for (int i=0;i<hz;++i) wheel.excessive({4,3},-1,0,1.f/hz);
+        assert(wheel.seconds>.9f);
+        for (int i=0;i<hz;++i) wheel.excessive({4,0},-1,0,1.f/hz);
+        assert(!wheel.seconds);
+    }
     puts("Crew wheel clearance, loaded limits, traffic memory and obstacle handles passed");
 }
 
