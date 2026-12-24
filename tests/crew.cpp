@@ -1,3 +1,4 @@
+#include "../native/crew_points.hpp"
 #include "../native/crew.hpp"
 #include <cassert>
 #include <cstdio>
@@ -42,5 +43,23 @@ int main() {
     assert(p.missing());
     p.road=false;
     assert(!p.missing());
+    auto level=[](float,float){return 0.f;};
+    auto hit=aimGround(Ray{{2,6,0},{0,-.6,.8}},level);
+    assert(hit && hit->x==2 && std::abs(hit->z-8)<.003);
+    assert(!aimGround(Ray{{2,6,0},{0,1,0}},level));
+    assert(!aimGround(Ray{{2,6,0},{0,-.6,.8}},[](float,float){return NAN;}));
+    auto ridge=aimGround(Ray{{2,6,0},{0,-.6,.8}},[](float,float z){return z>=4 && z<5 ? 4.f : 0.f;});
+    assert(ridge && std::abs(ridge->z-4)<.003);
+    Point from{0,2,0},to{0,0,50};
+    auto heap=[](float x,float z){return std::hypot(x,z)<3 ? 2.f : 0.f;};
+    auto left=layout(from,to,true,true,5,heap),right=layout(from,to,true,false,5,heap);
+    assert(!left.error && !right.error && left.pickup.x==-14 && right.pickup.x==14);
+    assert(right.dumpCab.z==55 && right.pickupCab.z==5 && right.floor==0);
+    assert(layout(to,from,true,true,5,heap).error);
+    assert(layout(from,from,false,false,5,level).error);
+    auto slope=[](float x,float){return x*.3f;};
+    assert(layout(from,to,false,false,5,slope).error);
+    auto east=layout({0,0,0},{50,0,0},false,false,5,level);
+    assert(!east.error && east.pickupCab.x==5 && east.dumpCab.x==55);
     puts("Crew ownership, takeover and job requirements passed");
 }

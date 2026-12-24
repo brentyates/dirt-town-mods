@@ -2,7 +2,26 @@
 
 This local prototype lets you run one machine and assign work to other operators. Each operator is tied to a machine slot for the session. The crew uses the stock hauler, wheel loader, excavator and dozer. You can drive a Prairie machine yourself. Automated Prairie implements, free-form voice commands and multiplayer sessions are outside this build.
 
-## First job
+## Quick orders from the cab
+
+Press **0** and choose one of the following orders. Use **Option** to switch between looking around and pointing. You can place both points from a cab or on foot. Click open terrain outside the panel. The ray follows the terrain surface, so check the markers when a machine, tree or other object obscures the ground.
+
+| Order | First click | Second click | Who does the work |
+| --- | --- | --- | --- |
+| Haul for me | Where you want the truck bed | Where to tip | You load. A driver hauls. |
+| Move this pile | Top of a raised pile | Where to tip | A wheel loader and a driver work as a pair. |
+
+The board suggests nearby idle operators. Review the markers for the bed and cab, change operators or flip the truck to the opposite side of the pile if needed. Choose **Send for one load** or enable **Repeat trips** for a shuttle. The truck aims for 8 tonnes. **Send now** dispatches a partial load. The crew pauses after a single tipping cycle or a final partial load. A completed cycle does not prove that the entire payload landed on the spot.
+
+**Pause** holds the pair. **End order** releases its machines. Taking over either machine stops the order. Quick orders last for this session only. Use saved jobs for permanent routes, excavation to a specified grade or grading by dozer.
+
+### What the points mean
+
+- For loading by hand, point at the ground under the desired bed centre. The planner offsets the cab by 5.16 m for a straight stock hauler. The dump point uses the same bed reference. Material can tumble beyond it.
+- For a pile, the loader picks targets in an 8 m diameter area. The highest of 16 edge samples sets a fixed floor. The centre must stand at least 25 cm above it. This avoids chasing a lowering surface on repeated trips. The loader can disturb soil beyond the selected area through physical bucket contact. No grade sticks are needed or changed.
+- Pick two points at least 12 m apart. Loading a pile puts the bed 14 m to one side. The board checks slopes at both stops. Leave room to turn and check that the loader has a bucket. The tool check detects an attachment and does not classify it. A spot on the ground identifies a location, so mixed material can go into the same truck.
+
+## First saved job
 
 Try operating the excavator yourself with one stock hauler on an open, short haul.
 
@@ -28,5 +47,7 @@ The builder verifies the two backend source hashes, adapts the private functions
 ## Evidence and remaining work
 
 The portable ownership and job tests run in verify.py. The Mac host simulates a roster, site memory, poses and a flat surface. It runs the actual dispatch UI and driver code, with a recorder replacing the game's final physics call. Tests cover five assignments across three jobs, a route to pickup, throttle and braking, separate lever records, manual takeover, other owners, guest mode and an unstaffed reload. The installed executable's wake prologue, owner and input offsets and 228-byte input stride were checked separately.
+
+The quick-order checks cover ground picking on slopes and behind ridges, rejection of bad stops, cab offsets, pile boundaries, empty trucks, attached tools, concurrent orders, takeover and save isolation. The host exercises the loader's actual target selection against synthetic terrain and supplies simulated phase changes for the trip and partial-load checks.
 
 No in-game validation yet. Verify the pointer, seat handoff, first approach, two-truck queuing, digger reach, tip clearance, slopes and loaded braking on an expendable single-player site. Watch for an idle or blocked driver and use Pause all before intervening. Do not rely on collision avoidance around the player. The synthetic tests cannot show whether a real machine stays awake under load, fills a bucket or makes a safe pass.

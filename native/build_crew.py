@@ -21,7 +21,8 @@ def prepare(path, temp):
         if hashlib.sha256((path/name).read_bytes()).hexdigest() != digest:
             raise ValueError(f'Unsupported Autopilot source: {name}')
     source = (path/'autopilot.cpp').read_text()
-    for name in ('window', 'machines', 'use', 'work', 'hook_vtable', 'switch_site', 'save'):
+    for name in ('window', 'machines', 'use', 'work', 'hook_vtable', 'switch_site', 'save',
+                 'read_sticks', 'del_job'):
         pattern = rf'(?m)^static void {name}(\([^\n]*?\)) *\{{'
         source, count = re.subn(pattern, rf'static void {name}\1; static void ap_{name}\1 {{', source)
         if count != 1:

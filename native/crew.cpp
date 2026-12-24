@@ -1,6 +1,7 @@
 // Optional single-player Mac extension. The external Autopilot checkout is
 // adapted in a temporary directory by build_crew.py, never in this tree.
 #include "crew.hpp"
+#include "crew_points.hpp"
 #include "mac_build.hpp"
 #include <macloader.h>
 #include <imgui.h>
@@ -44,15 +45,19 @@ int driver(uintptr_t m) {
     return -1;
 }
 
+void clearOrders();
+bool isQuick(int k);
+
 const char* needs(const Job& j) {
     const auto& a=g_ga[j.garea & 7];
     return Plan{j.type==HAUL ? Task::Haul : j.type==LOAD ? Task::Load : Task::Grade,
                 bool(j.st[0].set),bool(j.st[1].set),bool(a.road),a.n,
-                j.target>=0 && j.target<nj && jobs[j.target].type==HAUL}.missing();
+                j.target>=0 && j.target<nj && jobs[j.target].type==HAUL && !isQuick(j.target)}.missing();
 }
 
 void standDown() {
     nd=g_nheld=0;
+    clearOrders();
     for (int i=0;i<nj;++i) jobs[i].paused=STOPPED;
 }
 
@@ -84,6 +89,9 @@ bool assign(int slot,int job) {
     return true;
 }
 
+#include "crew_orders.hpp"
+bool isQuick(int k) { return orders[k].quick; }
+
 // Called before the game consumes held inputs and again after the simulation.
 // Never look up a replacement by class, and discard buffered levers on handoff.
 bool guard(uintptr_t site) {
@@ -105,6 +113,7 @@ bool guard(uintptr_t site) {
             ++dropped;
         }
     }
+    checkOrders();
     return true;
 }
 
@@ -139,6 +148,7 @@ void crewStep(uintptr_t site) {
     if (!active) { put_away(); return; }
     const auto r=roster(site);
     for (int i=0;i<g_nmach;++i) present[i]=r.available(i,g_mach[i].m);
+    if (g_on && g_view==3) survey();
 }
 
 void crewFrame() {
@@ -147,7 +157,7 @@ void crewFrame() {
         auto* w=ImGui::FindWindowByName(name);
         if (w && w->Active) { put_away(); return; }
     }
-    if (!g_on) g_view=0;
+    if (!g_on) { g_view=0; draft={}; }
     const bool opening=!g_on && ImGui::IsKeyPressed(ImGuiKey_0,false);
     if (opening) g_free=1;
     frame();
@@ -156,11 +166,36 @@ void crewFrame() {
 } // namespace
 
 static void save() {
-    // Routes and job definitions persist. Workers must be assigned each session.
-    const int count=nd;
+    // Only regular jobs persist. A temporary pile must never reload as
+    // permission to excavate a grade-stick group that happens to be nearby.
+    const int count=nd,total=nj;
+    static Job original[MAX_JOBS];
+    int map[MAX_JOBS];
+    memcpy(original,jobs,sizeof(Job)*total);
+    nj=0;
+    for (int k=0;k<total;++k) {
+        map[k]=-1;
+        if (!orders[k].quick) { map[k]=nj; jobs[nj++]=original[k]; }
+    }
+    for (int k=0;k<nj;++k) {
+        int& t=jobs[k].target;
+        if (jobs[k].type==LOAD) t=t>=0 && t<total ? map[t] : -1;
+    }
     nd=g_nheld=0;
     ap_save();
+    memcpy(jobs,original,sizeof(Job)*total);
+    nj=total;
     nd=count;
+}
+
+static void del_job(int k) {
+    ap_del_job(k);
+    for (int i=k;i<nj;++i) orders[i]=orders[i+1];
+    orders[nj]={};
+}
+
+static void read_sticks(Job& j) {
+    if (!orders[&j-jobs].quick) ap_read_sticks(j);
 }
 
 static void switch_site(const char* name) {
@@ -178,6 +213,11 @@ static void hook_vtable(void** table,uintptr_t m) {
 
 static void work(Drive& d) {
     Job& j=jobs[d.job];
+    if (orders[d.job].quick && j.type==LOAD) {
+        // The loader uses the private polygon captured at dispatch.
+        d.phase=j.paused ? SPAWN : DIGGING;
+        return;
+    }
     if (j.paused==RUNNING && needs(j)) j.paused=PAUSED;
     if (j.type==HAUL && j.paused==RUNNING && d.phase==SPAWN) {
         if (d.fell) {
@@ -258,6 +298,8 @@ void newTask(int type,const char* label) {
     }
 }
 
+#include "crew_order_ui.hpp"
+
 void dispatch() {
     ImGui::TextColored(green,"%s    /    %d assigned",g_site_name,nd);
     ImGui::SameLine();
@@ -267,7 +309,24 @@ void dispatch() {
         ImGui::SameLine();
         if (ImGui::SmallButton("OK")) dropped=0;
     }
-    ImGui::SeparatorText("New job");
+    ImGui::SeparatorText("Quick orders");
+    auto start=[](bool pile) {
+        draft={};
+        draft.pile=pile;
+        g_place=0;
+        g_view=3;
+        g_free=1;
+    };
+    if (ImGui::Button("Haul for me")) start(false);
+    ImGui::SameLine();
+    if (ImGui::Button("Move this pile")) start(true);
+    ImGui::TextDisabled("You load the truck, or a wheel loader does.");
+    for (int k=nj-1;k>=0;--k) if (orders[k].quick && jobs[k].type==HAUL) {
+        ImGui::PushID(k);
+        orderRow(k);
+        ImGui::PopID();
+    }
+    ImGui::SeparatorText("Saved jobs");
     ImGui::BeginDisabled(nj>=MAX_JOBS);
     newTask(HAUL,"Haul material");
     ImGui::SameLine();
@@ -280,6 +339,7 @@ void dispatch() {
         ImGui::TextWrapped("Running the dozer? Link a dig job to a haul job and let the crew deliver fill.");
     }
     for (int k=0;k<nj;++k) {
+        if (orders[k].quick) continue;
         ImGui::PushID(k);
         Job& j=jobs[k];
         ImGui::Separator();
@@ -374,7 +434,8 @@ static void window() {
     if (ImGui::Begin("Prairie Crew",&open,ImGuiWindowFlags_NoCollapse)) {
         ImGui::TextDisabled("0   Close     /     Option   %s",g_free ? "Aim in world" : "Use pointer");
         if (g_view!=0 && ImGui::Button("Pause all jobs")) pauseAll();
-        if (g_view==1 && g_net>=0 && g_net<nnet) net_view();
+        if (g_view==3) quickPanel();
+        else if (g_view==1 && g_net>=0 && g_net<nnet) net_view();
         else if (g_view==2 && g_job>=0 && g_job<nj) job_view();
         else { g_view=0; dispatch(); }
     }

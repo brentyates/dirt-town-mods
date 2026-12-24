@@ -14,7 +14,7 @@ Review every grading technique or defect for both the Prairie Cut PS14 and Prair
 
 ## Prairie Crew prototype
 
-[Operator guide, external build and test boundaries](crew.md). The CF5E3BC2 Mac adapter passed its five-operator synthetic host, including manual handoff and the first truck approach. All 89 requested loader symbols resolved locally. The fleet passed python3 verify.py --retail for nine archives. The optional R30 Rapier bed was skipped. Live crew driving, loading and grading remain unverified.
+[Operator guide, external build and test boundaries](crew.md). The CF5E3BC2 Mac adapter passed its five-operator synthetic host, including manual handoff and the first truck approach. The quick-order build adds two cab-based terrain picks, a fixed private pile polygon, paired operator handoff and single or repeating trips. The synthetic host passed overlapping orders, partial-load dispatch and temporary job removal with saved links intact. All 94 requested loader symbols resolved locally. Test mouse picking and bed alignment in a real cab first. The loader checks for an attached tool but cannot identify a suitable bucket. The fleet passed python3 verify.py --retail for nine archives. The optional R30 Rapier bed was skipped. Live crew driving, loading and grading remain unverified.
 
 ## Prairie Switch on foot
 

@@ -12,7 +12,10 @@ uint32_t ml_game_build() { return ML_GAME_CF5E3BC2; }
 void ml_log(const char*,...) {}
 uintptr_t* ml_machines(uintptr_t,size_t* n) { *n=6; return fleet; }
 uintptr_t ml_controlled(uintptr_t) { return current; }
-float ml_ground(uintptr_t,float,float) { return 0; }
+static bool pilePresent=false;
+float ml_ground(uintptr_t,float x,float z) {
+    return pilePresent && hypotf(x-40,z-40)<3 ? 2.f : 0.f;
+}
 void ml_pose(uintptr_t m,double* p) {
     p[0]=20;
     p[1]=1;
@@ -130,7 +133,7 @@ int main() {
         ImGui::Render();
         assert(ImGui::GetDrawData()->TotalVtxCount>0);
     }
-    ImGui::DestroyContext();
+
 
     j.paused=RUNNING;
     current=fleet[1];
@@ -151,8 +154,113 @@ int main() {
     uint32_t guest=1;
     memcpy((void*)(g_site+WOOD_PEER),&guest,4);
     assert(!guard(g_site) && !nd);
+    guest=0;
+    memcpy((void*)(g_site+WOOD_PEER),&guest,4);
     switch_site("Other");
     switch_site("Test");
     assert(nj==3 && !nd && jobs[0].paused==STOPPED && jobs[0].st[1].set);
+    current=g_cur=fleet[0];
+    assert(guard(g_site));
+    pilePresent=true;
+    auto panel=[](int view) {
+        g_view=view;
+        ImGui::NewFrame();
+        window();
+        ImGui::Render();
+        assert(ImGui::GetDrawData()->TotalVtxCount>0);
+    };
+    auto click=[](double x,double z) {
+        draft.clicked=true;
+        draft.ray={{x,10,z},{0,-1,0}};
+        survey();
+    };
+    draft.pile=true;
+    panel(3);
+    click(40,40);
+    assert(!sendOrder() && nj==3);
+    click(40,42);
+    assert(pending() && !sendOrder() && !nd);
+    draft.count=1;
+    click(40,90);
+    assert(pending() && !sendOrder());
+    static uint64_t bucket[0x2000/8];
+    uintptr_t tool=(uintptr_t)bucket;
+    bucket[CARRIER/8]=fleet[4];
+    world[SITE_TOOLS/8]=(uintptr_t)&tool;
+    world[SITE_TOOLS/8+1]=1;
+    draft.replan=true;
+    survey();
+    panel(3);
+    assert(!pending() && draft.loader.slot==4);
+    auto candidate=draft.truck;
+    float load=500;
+    memcpy((void*)(candidate.machine+HAULER_PAYLOAD),&load,4);
+    survey();
+    assert(pending() && !sendOrder());
+    load=0;
+    memcpy((void*)(candidate.machine+HAULER_PAYLOAD),&load,4);
+    survey();
+    draft.truck.machine=999;
+    assert(!sendOrder() && nj==3 && !nd);
+    draft.truck=candidate;
+    draft.repeat=true;
+    assert(sendOrder() && nj==5 && nd==2);
+    assert(partner(3)==4 && jobs[4].target==3);
+    assert(jobs[3].st[0].x==54 && fabs(jobs[3].st[0].z-45.16)<.01);
+    read_sticks(jobs[4]);
+    assert(in_area(jobs[4],40,40) && !in_area(jobs[4],46,40));
+    float ax,az;
+    assert(wl_pick(jobs[4],20,20,0,&ax,&az));
+    work(*assignedTo(4));
+    assert(assignedTo(4)->phase==DIGGING);
+    // Simulate a second simultaneous dispatch while the first pair works.
+    click(15,15);
+    click(15,65);
+    assert(!pending() && !draft.pile && sendOrder());
+    assert(nd==3 && nj==6);
+    panel(0);
+    assignedTo(5)->phase=TIPPING;
+    checkOrders();
+    assignedTo(5)->phase=TO_LOAD;
+    checkOrders();
+    assert(orders[5].stopped && jobs[5].paused==PAUSED && !jobs[3].paused);
+    auto* truck=assignedTo(3);
+    truck->phase=TIPPING;
+    checkOrders();
+    truck->phase=TO_LOAD;
+    checkOrders();
+    assert(!orders[3].stopped && jobs[3].paused==RUNNING);
+    pilePresent=false;
+    assert(!wl_pick(jobs[4],20,20,0,&ax,&az));
+    assignedTo(4)->wl.step=W_DONE;
+    truck->load=1.2f;
+    truck->phase=LOADING;
+    checkOrders();
+    assert(truck->go && orders[3].finish);
+    truck->phase=TIPPING;
+    checkOrders();
+    truck->phase=TO_LOAD;
+    checkOrders();
+    assert(orders[3].stopped && jobs[4].paused==PAUSED);
+    int saved=add_job(HAUL),linked=add_job(LOAD);
+    assert(jobs[linked].target==saved);
+    save();
+    assert(nj==8 && nd==3 && jobs[linked].target==saved);
+    removeOrder(3);
+    assert(nj==6 && nd==1 && orders[3].quick && jobs[5].target==4);
+    removeOrder(3);
+    assert(nj==5 && !nd && jobs[4].target==3);
+    pilePresent=true;
+    draft.pile=true;
+    click(40,40);
+    click(40,80);
+    assert(sendOrder());
+    current=fleet[4];
+    assert(guard(g_site) && nd==1 && jobs[5].paused==PAUSED && orders[5].stopped);
+    switch_site("Other");
+    switch_site("Test");
+    assert(!nd && nj==5 && jobs[4].target==3 && !orders[3].quick);
+    ImGui::DestroyContext();
+    puts("Quick orders passed: point selection, pairing, loader targets, trips, partial load, handoff, save isolation");
     puts("Crew host passed: 5 operators, first approach, 4 panels, handoff, owner change, cold reload");
 }
