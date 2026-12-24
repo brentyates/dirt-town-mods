@@ -12,6 +12,10 @@ Review every grading technique or defect for both the Prairie Cut PS14 and Prair
 - Compare previous and new ZIP contents and preserve vehicle IDs. Build one archive per vehicle on main. Run the manual controls, bail and auto-eject checks against the same PS14 ZIP. Use commits for rollback.
 - Verify on an expendable site in the game when available. Check raised and lowered targets, grade changes on actual slopes, changing load, manual takeover, cab controls and saving/reloading. Report simulator-only results as such.
 
+## Prairie Crew prototype
+
+[Operator guide, external build and test boundaries](crew.md). The CF5E3BC2 Mac adapter passed its five-operator synthetic host, including manual handoff and the first truck approach. All 89 requested loader symbols resolved locally. The fleet passed python3 verify.py --retail for nine archives. The optional R30 Rapier bed was skipped. Live crew driving, loading and grading remain unverified.
+
 ## Prairie Switch on foot
 
 On CF5E3BC2 the loader returns the walker as the controlled roster entry when the player is on foot. Removed the early return that discarded the request in that state. The existing seat filter, owner check and native entry call still apply. A missing or stale controlled slot cancels the request. No previous seat is cached across exits.

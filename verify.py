@@ -349,6 +349,10 @@ def main():
             subprocess.run(['c++','-std=c++17','-O2','-Wall','-Wextra','-Werror',TESTS/'playtest.cpp',
                             '-o',gate],check=True)
             run_native_test(gate)
+            crew=Path(temp)/'crew'
+            subprocess.run(['c++','-std=c++17','-O2','-Wall','-Wextra','-Werror',TESTS/'crew.cpp',
+                            '-o',crew],check=True)
+            run_native_test(crew)
             gate_test=Path(temp)/'b16'
             subprocess.run(['c++','-std=c++17','-O2','-Wall','-Wextra','-Werror',TESTS/'b16.cpp',
                             '-o',gate_test],check=True)
