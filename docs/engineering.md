@@ -12,6 +12,14 @@ Review every grading technique or defect for both the Prairie Cut PS14 and Prair
 - Compare previous and new ZIP contents and preserve vehicle IDs. Build one archive per vehicle on main. Run the manual controls, bail and auto-eject checks against the same PS14 ZIP. Use commits for rollback.
 - Verify on an expendable site in the game when available. Check raised and lowered targets, grade changes on actual slopes, changing load, manual takeover, cab controls and saving/reloading. Report simulator-only results as such.
 
+## Prairie Switch on foot
+
+On CF5E3BC2 the loader returns the walker as the controlled roster entry when the player is on foot. Removed the early return that discarded the request in that state. The existing seat filter, owner check and native entry call still apply. A missing or stale controlled slot cancels the request. No previous seat is cached across exits.
+
+The loader SDK callback test covers entering in either direction, skipping a foreign owner and an unavailable seat, one or zero eligible destinations, refusal, an open menu, normal boarding during a pending request, the first camera cut and the following consecutive tap.
+
+All nine vehicle archives passed `python3 verify.py --retail` with the Mac loader SDK. The optional R30 rock-bed test was skipped. The installed plugin passed signature and byte checks, and all seven seat and camera signatures matched the installed executable. Live on-foot entry still needs checking after a modded launch. Try both brackets while walking, then step out and check that the usual on-foot tools still work.
+
 ## D9 v26
 
 The installed Mezzgo D11 v2 was a reference for the native drive, float and cab APIs. All new scripts and geometry are original. No changes to the fleet plugin, shared grade code, vehicle IDs or controls.

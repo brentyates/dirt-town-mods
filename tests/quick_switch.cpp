@@ -103,8 +103,12 @@ void callbacks() {
     pressed=ImGuiKey_RightBracket;
     frame();ml_mod_switched(0);ml_mod_switched(1);step(site);
     frame();seat=50;step(site);
-    seat=20;step(site);frame();step(site);
-    seat=10;step(site);frame();std::memset(world+0x14be0,0,sizeof end);step(site);
+    seat=20;step(site);
+    menu=true;frame();step(site);menu=false;
+    assert(seat==20 && entries==4);
+    // A request made while walking expires if normal boarding wins.
+    frame();seat=10;step(site);
+    frame();std::memset(world+0x14be0,0,sizeof end);step(site);
     assert(entries==4);
     std::memcpy(world+0x14be0,&end,sizeof end);
     refuse=true;
@@ -121,7 +125,37 @@ void callbacks() {
     frame();step(site);assert(seat==50);
     step(0);
     checkGlide(5,false);
+    // Walker at slot 2. Skip another owner's seat and an unavailable
+    // vehicle. The next frame can switch again from the new seat.
+    const int before=entries;
+    seat=20;step(site);frame();step(site);
+    assert(seat==50 && entries==before+1);
+    checkGlide(5,true);
+    frame();step(site);
+    assert(seat==60 && entries==before+2);
+    checkGlide(6,true);
+    pressed=ImGuiKey_LeftBracket;
+    seat=20;step(site);frame();step(site);
+    assert(seat==10 && entries==before+3);
+    checkGlide(0,true);
+    // No eligible vehicles, then just one across the end of the list.
+    seat=20;step(site);
+    owners[0]=owners[5]=owners[6]=1;
+    frame();step(site);
+    assert(seat==20 && entries==before+3);
+    owners[6]=0;
+    refuse=true;
+    frame();step(site);
+    assert(seat==20 && entries==before+4);
+    checkGlide(6,false);
+    refuse=false;
+    frame();step(site);
+    assert(seat==60 && entries==before+5);
+    checkGlide(6,true);
+    owners[0]=owners[5]=0;
+    pressed=ImGuiKey_RightBracket;
     originalGlide=nullptr;
+    seat=50;
     step(site);frame();step(site);assert(seat==60 && cut.slot==-1);
     std::puts("Mac switch consecutive taps, instant camera, fallback, ownership, on-foot and menu checks passed");
 }
@@ -155,6 +189,8 @@ int main() {
     assert(cycle(list,5,10,1,ok,take) && chosen==3);
     assert(cycle(list,5,10,-1,ok,take) && chosen==4);
     assert(cycle(list,5,40,1,ok,take) && chosen==0);
+    assert(cycle(list,5,20,1,ok,take) && chosen==3);
+    assert(cycle(list,5,20,-1,ok,take) && chosen==0);
     assert(!cycle(list,5,11,1,ok,take));
     assert(!cycle(list,3,10,-1,ok,take));
     assert(!cycle(nullptr,4,10,1,ok,take));

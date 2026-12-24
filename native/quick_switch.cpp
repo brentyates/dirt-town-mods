@@ -80,7 +80,10 @@ void step(Address site) {
         pressed=keyTime;
         dir=pending.step(site,current,now());
     }
-    if (!dir || ml_is_walker(current)) return;
+    if (!dir) return;
+    // The player on foot occupies a roster slot too. Use it as the
+    // starting point only. Walkers are never valid destinations.
+    const bool onFoot=ml_is_walker(current);
     size_t count=0;
     auto* roster=ml_machines(site,&count);
     // The game's seat command can request ownership over the network.
@@ -108,8 +111,8 @@ void step(Address site) {
                 if (originalGlide) cut={static_cast<int>(i),pressed};
             }
         }
-        ml_log("Prairie switch: slot %zu %s %.1f ms after input",i,
-               entered?"entered":"requested",(now()-pressed)*1000);
+        ml_log("Prairie switch: slot %zu %s %.1f ms after input%s",i,
+               entered?"entered":"requested",(now()-pressed)*1000,onFoot?" from foot":"");
     });
     if (!found) ml_log("Prairie switch: no other available driver seat");
 }
@@ -151,7 +154,7 @@ ML_MOD_START(const char*) {
     }
     ml_on_site_step(step);
     ml_on_frame(frame);
-    ml_log("Prairie switch ready: [ previous, ] next, %s",originalGlide?"instant camera":"standard camera");
+    ml_log("Prairie switch ready: [ previous, ] next, %s, on foot or seated",originalGlide?"instant camera":"standard camera");
 }
 ML_MOD_SWITCHED(int) {
     std::lock_guard<std::mutex> guard(lock);

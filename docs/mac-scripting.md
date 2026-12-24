@@ -103,7 +103,7 @@ On this build the transform copy at `0x1550BC–0x155148` stores the physics pos
 
 ### Prairie Switch
 
-This standalone [Mac loader plugin](../native/quick_switch.cpp) cycles available driver seats on the current site in roster order. While seated, tap `[` for the previous vehicle or `]` for the next one. The plugin ignores modified keys, simultaneous bracket presses and Tab. Get into the first machine normally. Disable `prairie_switch` under **MAC MODS** to turn it off independently of the fleet plugin.
+This standalone [Mac loader plugin](../native/quick_switch.cpp) cycles available driver seats on the current site in roster order. On foot or seated, tap `[` for the previous vehicle or `]` for the next one. The plugin ignores modified keys, simultaneous bracket presses and Tab. You can enter the first machine from anywhere on foot. Your walker is the starting slot for both directions, even if you just stepped out of a different vehicle. Disable `prairie_switch` under **MAC MODS** to turn it off independently of the fleet plugin.
 
 Build with Apple Clang. Set `DIRT_TOWN_MAC_SDK` to an external checkout of [loader v0.12.0](https://github.com/follow-your-feet/Dirt-Town-Mod-Loader-macOS-/tree/86a41f0af7a5f9aab62ff656ec6b18db2330e10c) with the local CF5E3BC2 patch including its matching ImGui headers. From the repo root, with the game closed, run
 
@@ -116,7 +116,7 @@ c++ -std=c++17 -arch arm64 -O2 -Wall -Wextra -Werror -fvisibility=hidden -dynami
 codesign -s - --force build/prairie_switch.dylib
 ```
 
-Install at `~/Library/Application Support/Dirt Town/macloader/mods/prairie_switch/prairie_switch.dylib`. Launch through **Dirt Town Mod Loader**. Check `macloader.log` for `Prairie switch ready` and the slot result on each keypress. The plugin checks the executable UUID, slide and three routine signatures before registering callbacks. The UI passes one direction to the next site step and expires the request after 150 ms or when the site or controlled machine changes. The game checks seat eligibility and handles entry. The plugin skips other owners and walkers, leaves tool swapping available on foot and never places machines or writes save files.
+Install at `~/Library/Application Support/Dirt Town/macloader/mods/prairie_switch/prairie_switch.dylib`. Launch through **Dirt Town Mod Loader**. Check `macloader.log` for `Prairie switch ready` and the slot result on each keypress. The plugin checks the executable UUID, slide and three routine signatures before registering callbacks. The UI passes one direction to the next site step and expires the request after 150 ms or when the site or controlled machine changes. The game checks seat eligibility and handles entry. The plugin skips other owners and walkers as destinations. It never places machines or writes save files. Look for `from foot` on the entry log line to confirm a walking start.
 
 **Camera cuts.** Check for `instant camera` in the startup message. After a successful local switch, the plugin asks the game's chase camera to skip the glide for that destination once. The next tap can be accepted immediately after entry. The 150 ms input limit and 350 ms camera limit discard stale events. Neither adds a wait. The log reports milliseconds from the bracket callback to seat entry and to the start of the camera cut. These figures exclude key scanning and display latency. A camera signature mismatch or an unavailable hook leaves the standard glide in place. Disabling the plugin cancels pending cuts. Normal camera settings and player bindings are unchanged.
 
