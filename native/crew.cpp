@@ -2,6 +2,7 @@
 // adapted in a temporary directory by build_crew.py, never in this tree.
 #include "crew.hpp"
 #include "crew_points.hpp"
+#include "crew_obstacles.hpp"
 #include "mac_build.hpp"
 #include <macloader.h>
 #include <imgui.h>
@@ -9,12 +10,14 @@
 static_assert(IMGUI_VERSION_NUM==19290);
 
 #undef ML_MOD_START
+static float crewLoaderCost(int,float,float,bool,float);
 #undef ML_MOD_SWITCHED
 #define ML_MOD_START static void unused_start
 #define ML_MOD_SWITCHED static void backend_switched
 #define ml_place(...) (-1)
 #include "crew_backend.inc"
 #undef ml_place
+namespace guidance { static void newDriver(int); }
 
 namespace {
 using prairie::crew::Roster;
@@ -81,6 +84,7 @@ bool assign(int slot,int job) {
     const auto& mc=g_mach[slot];
     if (!mc.m || mc.m==g_cur || driver(mc.m)>=0 || !fits(jobs[job].type,mc.type)) return false;
     Drive& d=drives[nd++];
+    guidance::newDriver(slot);
     memset(&d,0,sizeof d);
     d.idx=slot;
     d.job=job;
@@ -91,6 +95,11 @@ bool assign(int slot,int job) {
 
 #include "crew_orders.hpp"
 bool isQuick(int k) { return orders[k].quick; }
+} // namespace
+
+#include "crew_route.hpp"
+
+namespace {
 
 // Called before the game consumes held inputs and again after the simulation.
 // Never look up a replacement by class, and discard buffered levers on handoff.
@@ -100,7 +109,9 @@ bool guard(uintptr_t site) {
         return false;
     }
     const auto r=roster(site);
-    if (!r.local() || (*reinterpret_cast<const uint32_t*>(site+WOOD_PEER)&3)) {
+    // 0x162fc advances with physics ticks. Only the ownership roster
+    // tells us whether another player owns equipment here.
+    if (!r.local()) {
         standDown();
         return false;
     }
@@ -130,19 +141,22 @@ void crewWake(uintptr_t site) {
 void crewStep(uintptr_t site) {
     if (!site || g_off) return;
     if (site!=g_site) {
+        guidance::reset();
         standDown();
         put_away();
         g_site_name[0]=0;
         g_nmach=0;
         dropped=0;
     }
-    if (active && !nd && !g_on && !g_nheld && site==g_site && guard(site)) {
+    bool local=guard(site);
+    if (local) guidance::rememberPlayer(g_cur);
+    if (active && !nd && !g_on && !g_nheld && site==g_site && local) {
         // With no jobs and the board closed, skip all route previews,
         // type scans, grade samples and machine hooks.
         g_foot=ml_is_walker(g_cur);
         return;
     }
-    guard(site);
+    guidance::observe(site);
     step(site);
     active=guard(site);
     if (!active) { put_away(); return; }
@@ -200,6 +214,7 @@ static void read_sticks(Job& j) {
 
 static void switch_site(const char* name) {
     if (!strcmp(name,g_site_name)) return;
+    guidance::reset();
     standDown();
     put_away();
     ap_switch_site(name);
@@ -282,7 +297,8 @@ void workerLine(Drive& d) {
         ImGui::SameLine();
         if (ImGui::SmallButton("Send now")) d.go=1;
     }
-    ImGui::TextWrapped("%s",jobs[d.job].paused ? "Standing by" :
+    auto why=guidance::nav[d.idx].help;
+    ImGui::TextWrapped("%s",jobs[d.job].paused ? (why ? why : "Standing by") :
                        d.status[0] ? d.status : "Starting");
     ImGui::PopID();
 }

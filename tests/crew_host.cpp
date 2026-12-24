@@ -13,11 +13,18 @@ void ml_log(const char*,...) {}
 uintptr_t* ml_machines(uintptr_t,size_t* n) { *n=6; return fleet; }
 uintptr_t ml_controlled(uintptr_t) { return current; }
 static bool pilePresent=false;
+static int course=0;
 float ml_ground(uintptr_t,float x,float z) {
+    if ((course==1 || course==5) && z>54 && z<(course==5 ? 83 : 73) && fabsf(x-20)<9) return .18f*sinf(z*2.5f);
+    if (course==2 && z>54 && z<73 && fabsf(x-21.8f)<.33f) return -2;
+    if (course==3 && z>66 && z<71) return NAN;
+    if (course==4 && z>31.5f && z<35) return -3;
     return pilePresent && hypotf(x-40,z-40)<3 ? 2.f : 0.f;
 }
 void ml_pose(uintptr_t m,double* p) {
-    p[0]=20;
+    int index=0;
+    while (index<6 && m!=fleet[index]) ++index;
+    p[0]=index==1 || index==2 ? 20 : 110+15*index;
     p[1]=1;
     p[2]=m==fleet[2] ? 15 : 30;
 }
@@ -30,7 +37,36 @@ int ml_screen_ray(const float*,double*,double*) { return 0; }
 void ml_on_site_step(void (*)(uintptr_t)) {}
 void ml_on_frame(void (*)()) {}
 int ml_hook(uintptr_t,const uint8_t*,void*,void**) { abort(); }
-uintptr_t ml_slide() { return 0; }
+// Supply two synthetic terrain columns to the backend's real soil reader.
+// A strip of loose sand lies across the middle of the straight line.
+static ApColRef column(uintptr_t,uint32_t cell,float) {
+    int x=cell%256,z=cell/256;
+    return {cell,uint32_t(abs(x-20)<8 && z>44 && z<72)};
+}
+uintptr_t ml_slide() { return uintptr_t(column)-COL_FIND; }
+
+static void materialSite() {
+    static char materials[2][0x168]{};
+    static ApCol surface[2]{};
+    static uint32_t firstPage=0;
+    static uintptr_t pages[8*8][3]{};
+    for (auto& page:pages) page[0]=(uintptr_t)&firstPage;
+    strcpy(materials[0],"dirt");
+    strcpy(materials[1],"sand");
+    materials[0][23]=materials[1][23]=4;
+    surface[0].loose=65535;
+    surface[1].materials=1;
+    auto put=[](size_t off,auto value) { memcpy((void*)(g_site+off),&value,sizeof value); };
+    put(G_CELL,1.f);
+    put(G_W,256);
+    put(G_H,256);
+    put(G_STRIDE,8);
+    put(G_PTAB,uintptr_t(pages));
+    put(G_PAGES,uintptr_t(surface));
+    put(G_MATS,uintptr_t(materials));
+    put(G_MATS+8,uintptr_t(2));
+    guidance::reset();
+}
 void ml_free_mouse() {}
 void ml_tool_away() {}
 int ml_belt(MlBelt*) { return 0; }
@@ -112,6 +148,77 @@ int main() {
     assert(!memcmp(received,manual,IN_SIZE));
     for (int i=0;i<5;++i) tick(1);
     assert(received[IN_THROTTLE/4]>0 && !received[IN_BRAKE/4]);
+    {
+        using namespace prairie::nav;
+        auto& d=drives[0];
+        auto approach=[&]() { return plan(d,20,30,0,j.st[1],0,0); };
+        auto deviation=[&]() {
+            float peak=0;
+            for (int i=0;i<d.np;++i) peak=fmaxf(peak,fabsf(d.path[i].x-20));
+            return peak;
+        };
+        assert(!nn && approach() && deviation()<1);
+        // On level ground a slightly longer route the player traversed
+        // recently should beat an equally firm and untested straight line.
+        for (int z=30;z<=90;z+=2)
+            guidance::tracks.sample(fleet[0],{20+std::min({6.f,(z-30)*.4f,(90-z)*.4f}),float(z)},z);
+        assert(approach() && deviation()>3);
+        guidance::reset();
+        course=1;
+        assert(approach());
+        printf("Rough shortcut detour %.2f m\n",deviation());
+        assert(deviation()>8);
+        // Extending the same ruts into the required final line-up must
+        // refuse the stop, even if the rest of the journey is easy.
+        course=5;
+        assert(!approach() && !d.np);
+        guidance::reset();
+        course=2;
+        bool ok=approach();
+        printf("Washed shoulder %s\n",ok ? "detoured" : "refused");
+        assert(ok && deviation()>2);
+        course=3;
+        assert(!approach() && !d.np);
+        assert(!approach() && !approach() && j.paused && guidance::nav[d.idx].help);
+        guidance::newDriver(d.idx);
+        j.paused=RUNNING;
+        course=0;
+        guidance::reset();
+        guidance::obstacles.insert({20,60},2);
+        assert(approach() && deviation()>4);
+        guidance::reset();
+        assert(approach());
+        course=4;
+        tick(1);
+        assert(d.replan && !d.np && received[IN_BRAKE/4]>0 && !received[0]);
+        course=0;
+        guidance::reset();
+        d.phase=TO_UNLOAD;
+        arrived(d);
+        assert(d.phase==TO_UNLOAD && d.replan && !d.np);
+        d.phase=TO_LOAD;
+        d.replan=0;
+        assert(approach());
+        guidance::nav[d.idx]={};
+        for (int i=0;i<190 && d.np;++i) tick(1);
+        assert(d.replan && !d.np && received[IN_BRAKE/4]>0);
+        assert(guidance::trouble.contains({20,37},guidance::clockTick));
+        guidance::reset();
+        assert(approach());
+        materialSite();
+        assert(soil(20,60)>2*soil(32,60));
+        assert(approach() && deviation()>=7);
+        printf("Unmarked firm dirt detour around loose sand %.2f m\n",deviation());
+        Way route[256];
+        const int count=level_way(fleet[4],20,39,20,90,0,route,256,nullptr);
+        float lateral=0;
+        for (int k=0;k<count;++k) lateral=fmaxf(lateral,fabsf(route[k].x-20));
+        printf("Loader passed sand at %.2f m offset\n",lateral);
+        assert(count>=3 && lateral>7);
+        memset((void*)(g_site+G_CELL),0,4);
+        guidance::reset();
+        puts("Driver checks passed: reroute, live washout, no short dump, stall memory");
+    }
     jobs[dig].paused=RUNNING;
     pauseAll();
     assert(j.paused==PAUSED && jobs[dig].paused==PAUSED && jobs[gradeJob].paused==STOPPED);
@@ -151,11 +258,10 @@ int main() {
     assert(wakes==3 && !nd && j.paused==STOPPED);
     owners[3]=1;
     assert(assign(2,haul));
-    uint32_t guest=1;
-    memcpy((void*)(g_site+WOOD_PEER),&guest,4);
-    assert(!guard(g_site) && !nd);
-    guest=0;
-    memcpy((void*)(g_site+WOOD_PEER),&guest,4);
+    for (uint32_t tick=1;tick<=120;++tick) {
+        memcpy((void*)(g_site+0x162fc),&tick,4);
+        assert(guard(g_site) && nd==1);
+    }
     switch_site("Other");
     switch_site("Test");
     assert(nj==3 && !nd && jobs[0].paused==STOPPED && jobs[0].st[1].set);

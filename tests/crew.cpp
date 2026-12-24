@@ -1,9 +1,75 @@
+#include "../native/crew_obstacles.hpp"
 #include "../native/crew_points.hpp"
 #include "../native/crew.hpp"
 #include <cassert>
 #include <cstdio>
 
+static void navigation() {
+    using namespace prairie::nav;
+    auto no=[](Pos,float) { return false; };
+    auto slope=[](float x,float) { return x*.22f; };
+    auto crest=[](float x,float) { return std::abs(x)<.8f ? .55f : 0.f; };
+    auto level=[](float,float) { return 0.f; };
+    Pos a{0,0},b{0,20};
+    assert(inspect(a,b,limits(true),slope,no).risk==Danger::bank);
+    auto empty=inspect(a,b,limits(false),slope,no);
+    assert(empty.risk==Danger::none && empty.speed<4);
+    assert(inspect(a,b,limits(true),crest,no).risk==Danger::rut);
+    auto edge=[](float x,float z) { return z>12 && x>1.5f ? NAN : 0.f; };
+    assert(inspect(a,b,limits(false),edge,no).risk==Danger::missing);
+    assert(inspect(a,b,limits(true),level,no).risk==Danger::none);
+    Trouble history;
+    history.mark(b,40);
+    assert(history.contains(b,100) && !history.contains(b,5500));
+    Tracks trails;
+    trails.sample(11,a,1);
+    trails.sample(12,{0,8},31);
+    assert(!trails.used({0,4},31));
+    trails.sample(12,{0,14},61);
+    assert(trails.used({0,11},62) && !trails.used({0,11},37000));
+    trails.sample(12,{0,72},91);
+    assert(!trails.used({0,40},91));
+    Effort effort;
+    for (int i=0;i<240;++i) {
+        assert(!effort.stalled(a,1,1,1.f/60));
+        assert(!effort.stalled({0,i*.05f},.99f,0,1.f/60));
+    }
+    // Simulate the CF5E body handle table with one rock and a standing tree.
+    static uintptr_t site[0x12000/8],world[8],system[64],manager[3],table[2];
+    static uint64_t tree[0x2e0/8],rock[0x480/8],bodies[2][32];
+    site[(0x47c0+0x28)/8]=(uintptr_t)world;
+    world[7]=(uintptr_t)system;
+    system[0x1a8/8]=(uintptr_t)manager;
+    manager[0]=manager[1]=2;
+    manager[2]=(uintptr_t)table;
+    for (int k=0;k<2;++k) {
+        table[k]=(uintptr_t)bodies[k];
+        bodies[k][16]=k;
+        double x=k ? -7 : 12,z=k ? 4 : 25;
+        memcpy(&bodies[k][0],&x,8);
+        memcpy(&bodies[k][2],&z,8);
+    }
+    site[0xffc0/8]=(uintptr_t)tree;
+    site[0xffc0/8+1]=1;
+    tree[0xe0/8]=1;
+    site[0x11040/8]=(uintptr_t)rock;
+    site[0x11040/8+1]=1;
+    rock[0]=1;
+    double volume=1;
+    memcpy(&rock[4],&volume,8);
+    Obstacles objects;
+    surveyObjects((uintptr_t)site,objects);
+    assert(objects.near({12,25},2) && objects.near({-9,4},2));
+    assert(!objects.near(a,2));
+    bodies[0][16]=0x1000000;
+    table[1]=1;
+    surveyObjects((uintptr_t)site,objects);
+    assert(!objects.near({12,25},2) && !objects.near({-9,4},2));
+    puts("Crew wheel clearance, loaded limits, traffic memory and obstacle handles passed");
+}
+
 int main() {
+    navigation();
     using namespace prairie::crew;
     uintptr_t machines[]={101,102,103,104,105};
     int32_t owners[]={7,7,7,7,-1};

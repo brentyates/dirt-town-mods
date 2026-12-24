@@ -20,11 +20,19 @@ def prepare(path, temp):
     for name, digest in EXPECTED.items():
         if hashlib.sha256((path/name).read_bytes()).hexdigest() != digest:
             raise ValueError(f'Unsupported Autopilot source: {name}')
-    source = (path/'autopilot.cpp').read_text()
+    source = (path/'autopilot.cpp').read_text().replace(
+        '#include "autopath.h"', (path/'autopath.h').read_text())
+    # Keep route search and steering in the external backend. Intercept
+    # cost/arrival decisions, including the loader's local search lambda.
+    source, count = re.subn(r'(return )(1 [^;\n]+along[^;\n]+side[^;\n]+);',
+                            r'\1crewLoaderCost(c,qx,qz,fr,\2);', source)
+    if count != 1:
+        raise ValueError('Cannot adapt loader costs')
     for name in ('window', 'machines', 'use', 'work', 'hook_vtable', 'switch_site', 'save',
-                 'read_sticks', 'del_job'):
-        pattern = rf'(?m)^static void {name}(\([^\n]*?\)) *\{{'
-        source, count = re.subn(pattern, rf'static void {name}\1; static void ap_{name}\1 {{', source)
+                 'read_sticks', 'del_job', 'free_at', 'cell_cost', 'plan', 'drive', 'wload', 'arrived',
+                 'way_tips', 'level_way'):
+        pattern = rf'(?m)^static (void|int|float|bool) {name}(\([^\n]*?\)) *\{{'
+        source, count = re.subn(pattern, rf'static \1 {name}\2; static \1 ap_{name}\2 {{', source)
         if count != 1:
             raise ValueError(f'Cannot adapt {name}')
     (temp/'crew_backend.inc').write_text(source)

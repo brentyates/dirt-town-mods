@@ -16,6 +16,16 @@ Review every grading technique or defect for both the Prairie Cut PS14 and Prair
 
 [Operator guide, external build and test boundaries](crew.md). The CF5E3BC2 Mac adapter passed its five-operator synthetic host, including manual handoff and the first truck approach. The quick-order build adds two cab-based terrain picks, a fixed private pile polygon, paired operator handoff and single or repeating trips. The synthetic host passed overlapping orders, partial-load dispatch and temporary job removal with saved links intact. All 94 requested loader symbols resolved locally. Test mouse picking and bed alignment in a real cab first. The loader checks for an attached tool but cannot identify a suitable bucket. The fleet passed python3 verify.py --retail for nine archives. The optional R30 Rapier bed was skipped. Live crew driving, loading and grading remain unverified.
 
+### Unmarked routes
+
+The private build intercepts the pinned backend's grid costs, final hauler plan, arrival and travel controls. The loader's search caches its soil and obstacle multiplier per cell for each search. The truck uses the original material and density cost, checks the shoulder materials and rewards recent player travel only on relatively smooth, low-gradient ground. Terrain checks include the start and the compulsory final alignment. The final sweep samples three lines at intervals up to 0.6 m. Hauler lateral limits start at 19% loaded and 25% empty. These values need driving measurements.
+
+On CF5E3BC2, the value at site +0x162fc is used as a tick in the fleet. The executable writes a base plus loop index there in the replay path at 0x10084bf54. Testing two low bits of that value for guest status was inappropriate. Crew now relies on the local roster and drops assignments when another owner appears. The fixture runs 120 consecutive tick values and separately checks owner changes. This is still a solo prototype. Roster ownership alone cannot detect every network session.
+
+The rock and timber scan follows the CF5E physics body lookup at 0x100353150 and 0x100f00468 and checks the generation before reading a centre. Its circles are estimates, refreshed at roughly 1 Hz during driving jobs. Invalid handles are skipped. Profile this scan on a forested map. Look for dormant objects missing from the physics roster, partly buried rocks, articulated tail swing, bridges and water. The loader can still disturb a pile during the intentional final bite.
+
+The isolated host rerouted around ruts, loose sand and a collapsed shoulder, rejected ruts extending into the final line-up, braked for changed terrain, and remembered a simulated stall. The loose-sand case supplies synthetic ground columns to the actual backend material reader. No vehicle was driven live. The external build and signature checks passed, as did python3 verify.py --retail for nine archives. Optional R30 Rapier bed skipped.
+
 ## Prairie Switch on foot
 
 On CF5E3BC2 the loader returns the walker as the controlled roster entry when the player is on foot. Removed the early return that discarded the request in that state. The existing seat filter, owner check and native entry call still apply. A missing or stale controlled slot cancels the request. No previous seat is cached across exits.

@@ -21,6 +21,15 @@ The board suggests nearby idle operators. Review the markers for the bed and cab
 - For a pile, the loader picks targets in an 8 m diameter area. The highest of 16 edge samples sets a fixed floor. The centre must stand at least 25 cm above it. This avoids chasing a lowering surface on repeated trips. The loader can disturb soil beyond the selected area through physical bucket contact. No grade sticks are needed or changed.
 - Pick two points at least 12 m apart. Loading a pile puts the bed 14 m to one side. The board checks slopes at both stops. Leave room to turn and check that the loader has a bucket. The tool check detects an attachment and does not classify it. A spot on the ground identifies a location, so mixed material can go into the same truck.
 
+## Driving without marked roads
+
+Leave automatic routing enabled (the default). Pick the two stops and give the driver room to line up at each end. The truck can prefer a strip you bulldozed if it is smoother, firmer or wider than the alternatives. The game does not need to classify that strip as a road. Marked routes remain optional.
+
+- The hauler compares soil, density, slope and roughness. The loader considers material and shoulder conditions on its approaches. A recently driven stretch of smooth ground gets a small preference in the truck search for about ten minutes. The crew forgets it on site changes. No trail is required.
+- A loaded truck takes fewer chances on side slopes and looks farther ahead to brake. It checks the planned centre and wheel lines again while moving. Some body-backed rocks and timber are treated as obstacles. Watch for water, low branches, long logs, objects without active physics bodies and other moving equipment, especially around the stops.
+- After sustained throttle without progress, a truck brakes and replans around the suspected obstruction. Nearby drivers also avoid that patch for about 90 seconds. Repeated failures pause the job with a reason on the board. A wheel loader pauses on an unsafe approach. If the truck cannot line up, it should hold the load. Check the obstruction, move the machine yourself if needed and reassign after takeover.
+- The limits and clearances are estimates. A truck can still get stuck. There is no verified water-depth check, guarantee of bridge support, or general reverse recovery. Avoid routes across water or critical edges until tested in the game.
+
 ## First saved job
 
 Try operating the excavator yourself with one stock hauler on an open, short haul.
@@ -46,8 +55,10 @@ The builder verifies the two backend source hashes, adapts the private functions
 
 ## Evidence and remaining work
 
-The portable ownership and job tests run in verify.py. The Mac host simulates a roster, site memory, poses and a flat surface. It runs the actual dispatch UI and driver code, with a recorder replacing the game's final physics call. Tests cover five assignments across three jobs, a route to pickup, throttle and braking, separate lever records, manual takeover, other owners, guest mode and an unstaffed reload. The installed executable's wake prologue, owner and input offsets and 228-byte input stride were checked separately.
+The portable ownership and job tests run in verify.py. The Mac host simulates a roster, site memory, poses and several terrain courses. It runs the actual dispatch UI and driver code, with a recorder replacing the game's final physics call. Tests cover five assignments across three jobs, a route to pickup, throttle and braking, separate lever records, manual takeover, other owners, consecutive tick values and an unstaffed reload. The installed executable's wake prologue, owner and input offsets and 228-byte input stride were checked separately.
 
 The quick-order checks cover ground picking on slopes and behind ridges, rejection of bad stops, cab offsets, pile boundaries, empty trucks, attached tools, concurrent orders, takeover and save isolation. The host exercises the loader's actual target selection against synthetic terrain and supplies simulated phase changes for the trip and partial-load checks.
+
+With no networks or waypoints the host planned a near-straight 60 m trip on flat dirt, detoured up to 9 m sideways around loose sand and rerouted around a washed shoulder. The loader detoured 8.94 m around the sand. The host also changed the ground after route selection, held a truck stationary under power, and tested refusal to tip early. These checks exercise planner and lever outputs on synthetic data. They do not measure physical trips completed.
 
 No in-game validation yet. Verify the pointer, seat handoff, first approach, two-truck queuing, digger reach, tip clearance, slopes and loaded braking on an expendable single-player site. Watch for an idle or blocked driver and use Pause all before intervening. Do not rely on collision avoidance around the player. The synthetic tests cannot show whether a real machine stays awake under load, fills a bucket or makes a safe pass.
